@@ -8,7 +8,7 @@ same ground.
 ## `evic serve`
 
 ```sh
-evic serve [--addr 127.0.0.1:4010] [--contracts dir] [--buffer 1000] [--quiet]
+evic serve [--bus name [--pattern file]] [--addr 127.0.0.1:4010] [--contracts dir] [--buffer 1000] [--quiet]
 ```
 
 Listens for events and serves the [HTTP API](http-api.md) until
@@ -16,6 +16,8 @@ interrupted, then cleans up and exits `0`.
 
 | Flag | Default | Means |
 | --- | --- | --- |
+| `--bus` | none | Listen on this Amazon EventBridge bus, by name or ARN, instead of `POST /v1/ingest`. See [Listening on a bus](#listening-on-a-bus) |
+| `--pattern` | every event | A file holding an [EventBridge event pattern](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-patterns.html); only matching events are caught. Needs `--bus` |
 | `--addr` | `127.0.0.1:4010` | Where to listen. Port `0` picks a free one; the first line on stderr says which |
 | `--contracts` | none | A directory of AsyncAPI 3 documents to [validate payloads](validation.md) against |
 | `--buffer` | `1000` | How many events to keep; the oldest are dropped first |
@@ -25,22 +27,87 @@ stdout stays empty. stderr gets a line saying where evic is listening,
 then one line per event: its time, type and id, and `valid` or `INVALID`
 with the reason when a contract covers it. With `--json` each of those is
 a JSON object instead, the first being
-`{"listening": "http://127.0.0.1:4010", "adapter": "webhook", "contracts": [...]}`.
+`{"listening": "http://127.0.0.1:4010", "adapter": "webhook", "contracts": [...]}`;
+`adapter` is `eventbridge` with `--bus`. That line is written only once
+events will be caught.
 
-Events reach it at `POST /v1/ingest`: see
-[Ingest](http-api.md#ingest).
+Without `--bus`, events reach it at `POST /v1/ingest`: see
+[Ingest](http-api.md#ingest). With `--bus` there is no `/v1/ingest`.
+
+## Listening on a bus
+
+A bus cannot be read, only subscribed to. So `--bus` puts a rule on the
+bus with an SQS queue as its target, both named `evic-<8 hex digits>`,
+long-polls the queue, and removes the target, the rule and the queue when
+evic stops: on Ctrl-C, on `SIGTERM`, and when starting fails partway.
+Killed outright (`SIGKILL`, a lost machine) it cannot, so look for
+`evic-` among the bus's rules and the SQS queues; the queue's messages
+expire after an hour.
+
+evic is ready when it says it is listening, and not before. EventBridge
+applies a new rule a moment after accepting it, so evic publishes a probe
+event (source `evic.probe`) to the bus each second until one comes back
+through its own rule and queue, and gives up after a minute. Probes never
+appear in `/v1/events`, but **other rules on the bus that match every
+event will see them**. A `--pattern` is widened with `$or` to let the
+probe through, so it must be a pattern `$or` can hold.
+
+AWS is found as the AWS CLI finds it, the environment first:
+
+| Setting | From |
+| --- | --- |
+| Credentials | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN`; else static keys in the shared credentials file (`AWS_SHARED_CREDENTIALS_FILE`, `~/.aws/credentials`) or config file, for `AWS_PROFILE` or `default` |
+| Region | `AWS_REGION`, `AWS_DEFAULT_REGION`, or `region` in the config file (`AWS_CONFIG_FILE`, `~/.aws/config`) |
+| Endpoint | `AWS_ENDPOINT_URL_EVENTBRIDGE` and `AWS_ENDPOINT_URL_SQS`, `AWS_ENDPOINT_URL`, or `endpoint_url` in the config file: how an emulator is reached |
+| CA bundle | `AWS_CA_BUNDLE`, or `ca_bundle` in the config file: for an emulator serving HTTPS with a CA of its own |
+
+evic signs its own requests and holds no AWS SDK, so only static keys
+are read: not SSO, assumed roles, `credential_process` or instance and
+container roles. Bridge those with the AWS CLI:
+
+```sh
+eval "$(aws configure export-credentials --format env)"
+evic serve --bus payments
+```
+
+The permissions it needs, and nothing wider:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["events:PutRule", "events:PutTargets", "events:RemoveTargets", "events:DeleteRule"],
+      "Resource": "arn:aws:events:*:*:rule/payments/evic-*"
+    },
+    { "Effect": "Allow", "Action": "events:PutEvents", "Resource": "arn:aws:events:*:*:event-bus/payments" },
+    {
+      "Effect": "Allow",
+      "Action": ["sqs:CreateQueue", "sqs:GetQueueAttributes", "sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:DeleteQueue"],
+      "Resource": "arn:aws:sqs:*:*:evic-*"
+    }
+  ]
+}
+```
+
+`payments` is the bus; on the default bus a rule's ARN is
+`rule/evic-*`. `events:PutEvents` is for the probe. The queue's policy
+lets `events.amazonaws.com` send to it only on behalf of evic's own rule.
 
 ## `evic tail`
 
 ```sh
-evic tail [--addr 127.0.0.1:4010] [--contracts dir]
-evic tail | jq 'select(.valid == false)'
+evic tail [bus] [--pattern file] [--addr 127.0.0.1:4010] [--contracts dir]
+evic tail payments | jq 'select(.valid == false)'
 ```
 
-Listens as `serve` does and writes each event to stdout as one line of
-JSON, in the shape `/v1/events` returns them. Nothing is kept: there is
-`/v1/ingest` and `/v1/health`, and no `/v1/events`. It runs until
-interrupted.
+Writes each event to stdout as one line of JSON, in the shape
+`/v1/events` returns them. With a bus it listens there exactly as
+`serve --bus` does, `--pattern` included; with none it listens for
+deliveries to `POST /v1/ingest`. Nothing is kept: there is `/v1/health`
+(and `/v1/ingest` when there is no bus), and no `/v1/events`. It runs
+until interrupted, then cleans up and exits `0`.
 
 ## `evic init --apic`
 

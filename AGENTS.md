@@ -8,8 +8,9 @@ the end say when to open anything else. `CLAUDE.md` is `@AGENTS.md`.
 ## Layout
 
 `cmd/evic` is the entry point; `internal/broker` is the adapter interface
-every bus sits behind, with `webhook` (events delivered over HTTP) beneath
-it; `internal/envelope` reads a bus message as an event, CloudEvents and
+every bus sits behind, with `webhook` (events delivered over HTTP) and
+`eventbridge` (a temporary rule and SQS queue, over its own signed HTTPS
+client) beneath it; `internal/envelope` reads a bus message as an event, CloudEvents and
 EventBridge alike; `internal/filter` is the `where` syntax;
 `internal/store` holds the events with their cursors and absent windows;
 `internal/contracts` reads AsyncAPI 3 documents and validates payloads;
@@ -27,7 +28,7 @@ them), and the AsyncAPI reader is a hand-written walker, not a library.
 
 - `task build` / `go build -o bin/evic ./cmd/evic`
 - `task test` / `go test ./...`: tests use `net/http/httptest`, no network needed
-- `task test:integration`: builds evic and the example API and has apic run `examples/payments` against them; needs `apic` on PATH, or `APIC` set to its path
+- `task test:integration`: starts the AWS Emulator, the example API and evic on its bus, and has apic run `examples/payments` against them; needs `apic` on PATH (or `APIC` set to its path), and `aws-emulator` on PATH or Docker
 - `task lint`: gofmt, go vet, golangci-lint (config in `.golangci.yml`); `task fmt` actually formats the tree (`lint` only checks)
 - `task race`, `task cover`, `task vuln`: the race detector, `coverage.out` with a per-package summary, govulncheck
 - `task check`: what CI runs bar the integration test — lint, test, race and licences

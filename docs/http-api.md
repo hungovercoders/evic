@@ -226,6 +226,9 @@ excludes nothing, so a file can default its cursor variable to it.
 { "status": "ok", "version": "0.1.0", "adapter": "webhook", "buffered": 3 }
 ```
 
+`adapter` is `webhook`, or `eventbridge` when evic is listening on a bus
+(`evic serve --bus`).
+
 `200` with `"status": "ok"` once evic is listening for events; `503` with
 `"status": "starting"` before that. Wait for `200` before running tests:
 an event published before then may not be caught. `buffered` is how many
@@ -233,8 +236,9 @@ events evic holds.
 
 ## Ingest
 
-The webhook adapter is how events reach evic when there is no bus to
-listen on: the service under test, an EventBridge API destination or an
+When evic listens on a bus (`evic serve --bus`) there is no
+`/v1/ingest`, and a request for it is `not-found`. Otherwise, the webhook
+adapter is how events reach evic when there is no bus to listen on: the service under test, an EventBridge API destination or an
 SNS HTTP subscription posts them.
 
 ```sh

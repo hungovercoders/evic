@@ -17,6 +17,7 @@ contracts a change is checked against.
 | `internal/envelope` | Reading a message as an event: CloudEvents, EventBridge | `broker` |
 | `internal/broker` | `Adapter` and `Message`: the seam a bus sits behind | nothing of evic's |
 | `internal/broker/webhook` | The adapter with no bus: events delivered to `POST /v1/ingest` | `broker`, `envelope` |
+| `internal/broker/eventbridge` | The EventBridge adapter: a temporary rule and SQS queue, and the signed HTTPS client that makes them | `broker` |
 
 Nothing imports apic. `scripts/integration` runs apic as a program, and
 `examples/payments` is a project apic reads; that is the whole of the
@@ -75,14 +76,39 @@ adapter); its flags in [cli.md](cli.md); and a line in `CHANGELOG.md`. If the
 bus delivers an envelope evic does not read yet, that is a change to
 `internal/envelope` and a row in the envelope table of `http-api.md`.
 
+## The EventBridge adapter
+
+`evic serve --bus <name>` and `evic tail <bus>` select it
+(`cli/listen.go`); [cli.md](cli.md#listening-on-a-bus) has what a user
+sees, the settings it reads and the permissions it needs.
+
+- **No SDK.** `client.go` speaks the two services' JSON protocols and
+  `sigv4.go` signs, both written from AWS's documentation; `config.go`
+  resolves the standard `AWS_*` names and the shared files. The adapter
+  itself is written against the `api` interface in `client.go`, which is
+  also what its tests fake.
+- **Open** is `PutRule`, `CreateQueue` (with the policy that lets the
+  rule send to it), `GetQueueAttributes`, `PutTargets`, then the probe.
+  A rule is not live the moment AWS accepts it, so Open publishes a probe
+  event to the bus and looks for it in the queue, each second, until one
+  arrives. A caller's `--pattern` is wrapped as `{"$or": [pattern,
+  probe]}` so the probe travels the same rule and target real events do.
+- **Receive** long-polls for twenty seconds, deletes what it took, and
+  drops probes: the one time an adapter looks at a body, and only for
+  this run's random token. A failed poll is retried; three in a row end
+  the run.
+- **Close** removes the target, the rule and the queue, each whatever
+  became of the one before, counting "not there" as removed. Open records
+  a thing before the call that creates it, so a call whose answer was
+  lost is still cleaned up, and runs Close itself when it fails.
+- Names are `evic-<8 hex>`, new each run: SQS refuses a queue name for a
+  minute after one is deleted.
+
 ## What is planned
 
-The first pass ships the webhook adapter only. The second is EventBridge:
-`evic serve --bus <name> [--pattern file]` creates a temporary rule and
-SQS queue in `Open`, long-polls the queue in `Receive` and removes both
-in `Close`, working against any emulator through `AWS_ENDPOINT_URL`;
-`evic tail <bus>` follows. SNS and Kafka adapters would sit beside it.
-None of that changes the HTTP API.
+SNS and Kafka adapters would sit beside EventBridge, and the EventBridge
+client would grow the rest of AWS's credential chain if static keys
+prove too little. None of that changes the HTTP API.
 
 ## The contracts
 
@@ -99,7 +125,7 @@ Three things are public and are changed only deliberately:
    stdout; an error is `{"error", "exit"}` on stderr; `serve --json` logs
    one JSON object per line on stderr, the first being `{"listening",
    "adapter", "contracts"}`, which `scripts/integration` reads to find the
-   port. `tail` prints events as JSON lines on stdout with or without it.
+   port; it is written only once events will be caught. `tail` prints events as JSON lines on stdout with or without it.
 
 ## Adding a command
 

@@ -1,9 +1,9 @@
 # Security policy
 
 evic listens on a socket, holds the events it hears in memory and serves
-them to whoever asks. Events can carry personal data, and a later version
-will hold cloud credentials to listen on a bus. Bugs in any of that are
-worth reporting.
+them to whoever asks. Events can carry personal data, and with `--bus`
+evic holds AWS credentials and creates resources in an AWS account. Bugs
+in any of that are worth reporting.
 
 ## Reporting a vulnerability
 
@@ -29,11 +29,40 @@ In scope, and the areas most worth looking at:
 - **A request that makes evic read or write somewhere it should not**, or
   crash, hang or exhaust memory: the `where` parser, the envelope reader
   and the ingest endpoint all take untrusted input.
+- **AWS credentials** reaching anywhere but the `Authorization` and
+  `X-Amz-Security-Token` headers of a request to the configured AWS
+  endpoint: a log line, an error message, `/v1/health`, an event.
+- **The EventBridge adapter** creating, changing or deleting anything
+  not named `evic-<its own random suffix>`, leaving its rule or queue
+  behind after a clean stop, or writing a queue policy that lets anything
+  but its own rule send to the queue.
+- **The request signer** (`internal/broker/eventbridge/sigv4.go`): it is
+  evic's own code, not an SDK's.
 - **The AsyncAPI reader** following a reference out of the contracts
   directory.
 - **`evic init`** writing outside the directory it was given.
 - **The release pipeline**, including anything that would let someone else
   produce an artefact that verifies as ours.
+
+## Credentials
+
+With `--bus`, evic reads AWS credentials from the environment or the
+shared credentials file, keeps them in memory for the run and uses them
+only to sign requests to EventBridge and SQS. It never writes, logs or
+serves them. Some things follow from that, and are yours to arrange:
+
+- **Give it its own narrow credentials**: the policy in
+  [docs/cli.md](docs/cli.md#listening-on-a-bus) is all it needs, scoped
+  to `evic-*` resources and one bus. It is a test tool; point it at a
+  test account, not production.
+- **Whoever can reach evic's address can read every event on the bus**
+  that the pattern lets through, because the API has no authentication.
+- **`AWS_ENDPOINT_URL` and `AWS_CA_BUNDLE` are trusted**: requests go
+  where they say, signed, and the bundle's CA is believed. They are for
+  an emulator on your own machine.
+- A temporary queue holds a copy of each matching event, encrypted at
+  rest as SQS does by default, until evic takes it; a leftover queue's
+  messages expire after an hour.
 
 Out of scope:
 

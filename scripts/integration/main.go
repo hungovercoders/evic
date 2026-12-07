@@ -1,8 +1,14 @@
 // Command integration proves evic end to end with the payments example:
-// it builds evic and the example's API, starts both on free ports, and
+// it starts the AWS Emulator, builds evic and the example's API, starts
+// the API publishing to an EventBridge bus and evic listening on it, and
 // has apic validate and run examples/payments against them. apic is not a
 // dependency of evic (the HTTP API is the only contract between them), so
 // it is found on PATH, or at the path in APIC.
+//
+// The emulator is run from the aws-emulator command when that is on
+// PATH, and otherwise with docker compose (examples/payments/compose.yaml).
+// EVIC_EMULATOR=native or =compose insists on one; =running uses an
+// emulator that is already up on port 9297.
 //
 //	task test:integration
 package main
@@ -24,7 +30,10 @@ import (
 	"time"
 )
 
-const project = "examples/payments"
+const (
+	project = "examples/payments"
+	bus     = "payments"
+)
 
 func main() {
 	if err := run(); err != nil {
@@ -50,21 +59,29 @@ func run() error {
 		}
 	}
 
-	serve, evicLog, evicURL, err := startEvic(evic)
+	aws, stop, err := startEmulator()
 	if err != nil {
 		return err
 	}
-	defer func() { _ = serve.Process.Kill() }() // a no-op once it has exited
-	service, apiLog, apiURL, err := startAPI(api, evicURL)
+	defer stop()
+
+	// The API first: it creates the bus evic is about to listen on.
+	service, apiLog, apiURL, err := startAPI(api, aws)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = service.Process.Kill() }()
+	if err := healthy(apiURL + "/health"); err != nil {
+		return fmt.Errorf("%w\napi: %s", err, apiLog)
+	}
+	serve, evicLog, evicURL, err := startEvic(evic, aws)
+	if err != nil {
+		return fmt.Errorf("%w\napi: %s", err, apiLog)
+	}
+	defer func() { _ = serve.Process.Kill() }() // a no-op once it has exited
 	logs := func(err error) error { return fmt.Errorf("%w\nevic: %s\napi: %s", err, evicLog, apiLog) }
-	for _, url := range []string{evicURL + "/v1/health", apiURL + "/health"} {
-		if err := healthy(url); err != nil {
-			return logs(err)
-		}
+	if err := healthy(evicURL + "/v1/health"); err != nil {
+		return logs(err)
 	}
 
 	for _, args := range [][]string{
@@ -94,11 +111,13 @@ func findApic() (string, error) {
 	return path, nil
 }
 
-// startEvic runs evic serve on a port of its own choosing and returns
-// the base URL it announced on stderr.
-func startEvic(evic string) (*exec.Cmd, *log, string, error) {
+// startEvic runs evic serve --bus on a port of its own choosing and
+// returns the base URL it announced on stderr, which it does only once
+// its rule on the bus is live.
+func startEvic(evic string, aws []string) (*exec.Cmd, *log, string, error) {
 	out := &log{}
-	serve := exec.Command(evic, "serve", "--json", "--addr", "127.0.0.1:0", "--contracts", filepath.Join(project, "asyncapi")) //nolint:gosec // the binary this script has just built
+	serve := exec.Command(evic, "serve", "--json", "--bus", bus, "--addr", "127.0.0.1:0", "--contracts", filepath.Join(project, "asyncapi")) //nolint:gosec // the binary this script has just built
+	serve.Env = aws
 	serve.Stderr = out
 	if err := serve.Start(); err != nil {
 		return nil, nil, "", err
@@ -111,15 +130,15 @@ func startEvic(evic string) (*exec.Cmd, *log, string, error) {
 	return serve, out, url, nil
 }
 
-// startAPI runs the example's API on a free port, publishing to evic.
-func startAPI(api, evicURL string) (*exec.Cmd, *log, string, error) {
+// startAPI runs the example's API on a free port, publishing to the bus.
+func startAPI(api string, aws []string) (*exec.Cmd, *log, string, error) {
 	addr, err := freeAddr()
 	if err != nil {
 		return nil, nil, "", err
 	}
 	out := &log{}
 	service := exec.Command(api) //nolint:gosec // the binary this script has just built
-	service.Env = append(os.Environ(), "PAYMENTS_ADDR="+addr, "EVENTS_URL="+evicURL+"/v1/ingest")
+	service.Env = append(append([]string{}, aws...), "PAYMENTS_ADDR="+addr, "EVENT_BUS="+bus)
 	service.Stderr = out
 	if err := service.Start(); err != nil {
 		return nil, nil, "", err
@@ -179,7 +198,7 @@ func (l *log) String() string {
 
 // listening waits for the line evic serve --json writes once it is up.
 func listening(l *log) (string, error) {
-	for range 100 {
+	for range 900 {
 		first, _, _ := strings.Cut(l.String(), "\n")
 		var line struct{ Listening string }
 		if json.Unmarshal([]byte(first), &line) == nil && line.Listening != "" {
@@ -187,7 +206,7 @@ func listening(l *log) (string, error) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	return "", errors.New("no listening line within 10s")
+	return "", errors.New("no listening line within 90s")
 }
 
 func freeAddr() (string, error) {

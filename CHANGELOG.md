@@ -6,9 +6,11 @@ What changed in each release of evic, newest first. A release's notes on GitHub 
 
 ### Added
 
+- `evic serve --bus <name>` listens on an Amazon EventBridge bus instead of `POST /v1/ingest`. It puts a temporary rule and SQS queue on the bus, named `evic-<random>`, is ready only once a probe event has come back through them, and removes them on Ctrl-C and `SIGTERM`. `--pattern <file>` narrows it to an EventBridge event pattern; the default is every event. `evic tail <bus>` prints the bus's events as JSON lines. [docs/cli.md](docs/cli.md#listening-on-a-bus) has the settings it reads and the IAM permissions it needs.
+- AWS is reached with the standard settings (`AWS_REGION`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` or static keys in the shared credentials file, `AWS_PROFILE`, `AWS_ENDPOINT_URL`, `AWS_CA_BUNDLE`), so an emulator works as AWS does. There is no AWS SDK in the binary; SSO, assumed-role and instance credentials are not read yet.
 - `evic serve` listens for events delivered to `POST /v1/ingest`, keeps the latest in memory (`--buffer`, 1000 by default) and answers questions about them. CloudEvents, structured or binary mode, and EventBridge events are both read, and either way the payload is under `data`.
 - The HTTP API: `GET /v1/events` filtered by `type`, by `where=<path>:<value>` (repeatable, ANDed) and by `since=<cursor>`; `absent=<window>` asks that nothing matching turns up; `POST /v1/events/search` takes the same query as a JSON body, for values a URL would need encoding for; `GET /v1/health`. [docs/http-api.md](docs/http-api.md) is the contract.
 - `--contracts <dir>` validates each event's payload against the AsyncAPI 3 message named after its type, and reports the verdict as `valid` and `errors`.
 - `evic tail` prints events as JSON lines as they arrive.
 - `evic init --apic` writes `events.http` into an apic project, with step phrases for "a {type} event is published for {field} {value}" (polling with `# @retry`) and "no {type} event is published for {field} {value}".
-- `examples/payments`: an API that publishes `PaymentSettled`, its contract, and a feature that `apic test` runs against evic; `task test:integration` runs it.
+- `examples/payments`: an API that publishes `PaymentSettled` to an EventBridge bus with `PutEvents`, its contract, a feature that `apic test` runs against evic listening on that bus, and a compose file for the AWS Emulator; `task test:integration` runs it.

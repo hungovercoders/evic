@@ -53,8 +53,9 @@ func New() *App {
 		Use:   "evic",
 		Short: "Catch events and serve what was heard over HTTP",
 		Long: `evic is the event client that pairs with apic: apic calls, evic catches.
-It listens for events, keeps what it heard in memory and answers questions
-about them over a small HTTP API, so a test can say "this command caused
+It listens for events, on an Amazon EventBridge bus (--bus) or delivered to
+it over HTTP, keeps what it heard in memory and answers questions about
+them over a small HTTP API, so a test can say "this command caused
 that event" with the HTTP client it already has.
 
 The API is GET /v1/events (or POST /v1/events/search), filtered by type and
@@ -64,7 +65,8 @@ With --contracts each payload is checked against its AsyncAPI 3 message.
 Exit codes: 0 ok · 1 evic could not do what was asked · 2 usage`,
 		Example: `  evic serve                              # listen on 127.0.0.1:4010
   evic serve --contracts ./asyncapi       # and check payloads against their contracts
-  evic tail                               # print events as JSON lines instead
+  evic serve --bus payments               # listen on an EventBridge bus
+  evic tail payments                      # print the bus's events as JSON lines instead
   evic init --apic -C ./api               # write events.http into an apic project`,
 		SilenceUsage:  true,
 		SilenceErrors: true,

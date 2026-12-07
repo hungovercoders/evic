@@ -9,9 +9,11 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/hungovercoders/evic/internal/broker"
+	"github.com/hungovercoders/evic/internal/broker/eventbridge"
 	"github.com/hungovercoders/evic/internal/broker/webhook"
 	"github.com/hungovercoders/evic/internal/contracts"
 	"github.com/hungovercoders/evic/internal/envelope"
@@ -69,8 +71,44 @@ func (a *App) closeAdapter(adapter broker.Adapter) {
 	}
 }
 
+// source says where events come from: a bus, or deliveries over HTTP when
+// no bus is named.
+type source struct {
+	bus     string
+	pattern string // a file holding an EventBridge event pattern
+}
+
+// adapter builds the source's adapter, and the handler for POST
+// /v1/ingest when it has one.
+func (s source) adapter() (broker.Adapter, http.Handler, error) {
+	if s.bus == "" {
+		if s.pattern != "" {
+			return nil, nil, usagef("--pattern filters a bus: give --bus as well")
+		}
+		hook := webhook.New()
+		return hook, hook.Handler(), nil
+	}
+	var pattern []byte
+	if s.pattern != "" {
+		raw, err := os.ReadFile(s.pattern)
+		if err != nil {
+			return nil, nil, usagef("--pattern: %v", err)
+		}
+		if _, err := eventbridge.CheckPattern(raw); err != nil {
+			return nil, nil, usagef("--pattern: %s: %v", s.pattern, err)
+		}
+		pattern = raw
+	}
+	bus, err := eventbridge.New(eventbridge.Options{Bus: s.bus, Pattern: pattern})
+	if err != nil {
+		return nil, nil, fmt.Errorf("eventbridge: %w", err)
+	}
+	return bus, nil, nil
+}
+
 // listening is one run of serve or tail.
 type listening struct {
+	source source
 	addr   string
 	set    *contracts.Set
 	buffer int
@@ -84,12 +122,15 @@ type listening struct {
 // listen opens the adapter, serves HTTP and pumps events until the
 // context ends (Ctrl-C) or something fails, then cleans up.
 func (a *App) listen(l listening) error {
+	adapter, ingest, err := l.source.adapter()
+	if err != nil {
+		return err
+	}
 	ctx, stop := a.context()
 	defer stop()
 
-	adapter := webhook.New()
 	st := store.New(l.buffer)
-	srv := &server.Server{Store: st, Version: Version, Adapter: adapter.Name(), Ingest: adapter.Handler()}
+	srv := &server.Server{Store: st, Version: Version, Adapter: adapter.Name(), Ingest: ingest}
 	ln, err := net.Listen("tcp", l.addr)
 	if err != nil {
 		return usagef("--addr: %v", err)
@@ -100,6 +141,9 @@ func (a *App) listen(l listening) error {
 
 	if err := adapter.Open(ctx); err != nil {
 		_ = httpServer.Close()
+		if ctx.Err() != nil {
+			return nil // interrupted while opening; Open has cleaned up
+		}
 		return fmt.Errorf("%s: %w", adapter.Name(), err)
 	}
 	defer a.closeAdapter(adapter)

@@ -4,29 +4,57 @@
 
 | File | Is |
 | --- | --- |
-| `api/` | A small payments API. Settling or cancelling a payment publishes an event, a moment after it answers |
+| `api/` | A small payments API. Settling or cancelling a payment publishes an event to an EventBridge bus with `PutEvents`, a moment after it answers |
 | `asyncapi/payments.yaml` | The contract for those events; evic validates each payload against it |
 | `payments.http` | The API's requests, with step phrases |
 | `events.http` | What `evic init --apic` wrote: requests against evic, with step phrases |
 | `features/settlement.feature` | Scenarios that use both |
+| `compose.yaml`, `emulator/` | The [AWS Emulator](https://docs.aws.amazon.com/emulator/latest/userguide/), standing in for an AWS account |
 
 ```sh
 task test:integration
 ```
 
-builds evic and the API, starts both on free ports and runs `apic test`
-against them. It needs `apic` on PATH, or `APIC` set to its path.
+starts the emulator, builds evic and the API, starts the API publishing
+to the bus `payments` and evic listening on it, and runs `apic test`
+against them. It needs `apic` on PATH (or `APIC` set to its path), and
+either Docker or `aws-emulator` on PATH.
 
-To poke at it by hand, from the repository root:
+Nothing in `events.http` or the feature knows there is a bus: the API
+puts events on it, evic takes them off it, and the tests ask evic.
+
+## By hand
+
+From the repository root, the emulator first:
 
 ```sh
-task example                       # terminal 1: evic on 4010, the API on 4020
-apic test -C examples/payments     # terminal 2
-apic run create-payment settle-payment -C examples/payments --var amount=10 --var currency=GBP
-curl 'http://127.0.0.1:4010/v1/events?type=PaymentSettled'
+mkdir -p ~/.aws/emulator
+EMULATOR_UID=$(id -u) EMULATOR_GID=$(id -g) docker compose -f examples/payments/compose.yaml up --build
 ```
 
-The API posts its events straight to evic's `POST /v1/ingest`
-(`EVENTS_URL`). With an event bus in between, that call would be the bus's
-own publish call and evic would listen on the bus instead; nothing in
-`events.http` or the feature would change.
+It serves HTTPS on `127.0.0.1:9297` with a CA of its own, wants requests
+signed with keys it makes up each run, and writes all of that to
+`~/.aws/emulator/9297/` in the AWS CLI's file format. Point the API and
+evic at those files, in each terminal that runs one:
+
+```sh
+export AWS_CONFIG_FILE=~/.aws/emulator/9297/config
+export AWS_SHARED_CREDENTIALS_FILE=~/.aws/emulator/9297/emulator_credentials
+unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_PROFILE AWS_CA_BUNDLE
+
+go run ./examples/payments/api                                              # terminal 2: creates the bus, serves on 4020
+evic serve --bus payments --contracts examples/payments/asyncapi            # terminal 3: on 4010, once its rule is live
+apic test -C examples/payments                                              # terminal 4
+apic run create-payment settle-payment -C examples/payments --var amount=10 --var currency=GBP
+curl 'http://127.0.0.1:4010/v1/events?type=PaymentSettled'
+evic tail payments --addr 127.0.0.1:4011                                    # or watch the bus go by
+```
+
+Start the API before evic: it creates the bus, as the example's
+infrastructure would have. Against a real AWS account, leave the two
+files out, give both your own credentials and region, and nothing else
+changes.
+
+The emulator is AWS's, downloaded from AWS when the image is built, and
+is not part of evic. It collects usage telemetry unless told not to; the
+compose file tells it not to (`-t off`).

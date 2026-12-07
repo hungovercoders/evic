@@ -9,7 +9,7 @@
 </div>
 
 ```sh
-evic serve --contracts ./asyncapi      # terminal 1: listen on 127.0.0.1:4010
+evic serve --bus payments --contracts ./asyncapi   # terminal 1: listen on the bus
 evic init --apic                       # terminal 2: events.http, in your apic project
 apic test                              # features that assert on events
 ```
@@ -35,9 +35,11 @@ go install github.com/hungovercoders/evic/cmd/evic@latest         # Go 1.26+
 
 ## What it does
 
-- **`evic serve`** keeps the events it hears and answers questions about
-  them at `/v1/events`: by `type`, by `where=<path>:<value>` on any field
-  of the payload, and since a cursor. `absent=3s` asks that nothing
+- **`evic serve --bus payments`** listens on an Amazon EventBridge bus
+  through a temporary rule and queue; with no `--bus`, events are posted
+  to `/v1/ingest`. Your tests call the same API either way.
+- **`/v1/events`** answers by `type`, by `where=<path>:<value>` on any
+  field of the payload, and since a cursor; `absent=3s` asks that nothing
   matching turns up.
 - **One shape for every envelope.** CloudEvents and EventBridge events
   both come out with the payload under `data`.
@@ -45,9 +47,6 @@ go install github.com/hungovercoders/evic/cmd/evic@latest         # Go 1.26+
   AsyncAPI 3 message and reports `valid` and `errors`.
 - **`evic tail`** prints events as JSON lines; **`evic init --apic`**
   writes `events.http` with the phrases above.
-
-Events reach evic over HTTP today (`POST /v1/ingest`); listening on
-EventBridge directly is next, and changes nothing your tests call.
 
 ## Documentation
 

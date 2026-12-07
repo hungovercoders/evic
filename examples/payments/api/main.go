@@ -1,10 +1,11 @@
 // Command api is the payments example's service: a few endpoints that
-// change a payment's state and publish an event when they do. It exists
-// to give evic something to catch; see ../README.md.
+// change a payment's state and publish an event to an EventBridge bus
+// when they do. It exists to give evic something to catch; see
+// ../README.md.
 package main
 
 import (
-	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -23,7 +24,7 @@ type payment struct {
 }
 
 type api struct {
-	eventsURL string
+	bus *bus
 
 	mu       sync.Mutex
 	payments map[string]*payment
@@ -31,7 +32,16 @@ type api struct {
 
 func main() {
 	addr := env("PAYMENTS_ADDR", "127.0.0.1:4020")
-	a := &api{eventsURL: env("EVENTS_URL", "http://127.0.0.1:4010/v1/ingest"), payments: map[string]*payment{}}
+	events, err := newBus(env("EVENT_BUS", "payments"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	if err := events.create(ctx); err != nil {
+		log.Fatalf("creating the bus %s: %v", events.name, err)
+	}
+	cancel()
+	a := &api{bus: events, payments: map[string]*payment{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		reply(w, http.StatusOK, map[string]string{"status": "ok"})
@@ -39,7 +49,7 @@ func main() {
 	mux.HandleFunc("POST /payments", a.create)
 	mux.HandleFunc("POST /payments/{id}/settle", a.transition("settled", "PaymentSettled"))
 	mux.HandleFunc("POST /payments/{id}/cancel", a.transition("cancelled", "PaymentCancelled"))
-	log.Printf("payments api on http://%s, publishing to %s", addr, a.eventsURL)
+	log.Printf("payments api on http://%s, publishing to the bus %s at %s", addr, events.name, events.endpoint)
 	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	log.Fatal(srv.ListenAndServe())
 }
@@ -82,27 +92,15 @@ func (a *api) transition(status, eventType string) http.HandlerFunc {
 	}
 }
 
-// publish sends a CloudEvent to evic. With an event bus in between, this
-// would be the bus's PutEvents call and evic would be listening on the bus.
+// publish puts the event on the bus, which is all the API knows: who is
+// listening, evic included, is the bus's business.
 func (a *api) publish(eventType string, p payment) {
 	time.Sleep(200 * time.Millisecond)
-	event := map[string]any{
-		"specversion": "1.0",
-		"id":          newID(),
-		"type":        eventType,
-		"source":      "payments-api",
-		"time":        time.Now().UTC().Format(time.RFC3339Nano),
-		"data":        map[string]any{"paymentId": p.ID, "amount": p.Amount, "currency": p.Currency},
-	}
-	body, _ := json.Marshal(event)
-	resp, err := http.Post(a.eventsURL, "application/cloudevents+json", bytes.NewReader(body)) //nolint:gosec // the URL is this example's own configuration
-	if err != nil {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	detail := map[string]any{"paymentId": p.ID, "amount": p.Amount, "currency": p.Currency}
+	if err := a.bus.put(ctx, "payments-api", eventType, detail); err != nil {
 		log.Printf("publishing %s: %v", eventType, err)
-		return
-	}
-	_ = resp.Body.Close()
-	if resp.StatusCode >= 300 {
-		log.Printf("publishing %s: %s", eventType, resp.Status)
 	}
 }
 
