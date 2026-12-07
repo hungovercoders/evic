@@ -71,7 +71,7 @@ package: nothing outside `internal/broker/<name>` may import one.
 To add an adapter: a package under `internal/broker` implementing the
 interface, with a test that asserts `var _ broker.Adapter`; a flag on
 `serve` and `tail` that selects it (`cli/listen.go` constructs the
-adapter); a section in the README; and a line in `CHANGELOG.md`. If the
+adapter); its flags in [cli.md](cli.md); and a line in `CHANGELOG.md`. If the
 bus delivers an envelope evic does not read yet, that is a change to
 `internal/envelope` and a row in the envelope table of `http-api.md`.
 
@@ -106,4 +106,4 @@ Three things are public and are changed only deliberately:
 One file in `internal/cli`, added to the root in `root.go`; it must work
 with no terminal and honour `--json`; a usage mistake returns
 `usagef(...)` so it exits `2`; a test in `cli_test.go` that runs it
-through `App.Run`; a section in the README and a line in `CHANGELOG.md`.
+through `App.Run`; a section in [cli.md](cli.md) and a line in `CHANGELOG.md`.

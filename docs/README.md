@@ -8,7 +8,10 @@ everything else.
 | When you are… | Do this |
 | --- | --- |
 | calling evic, or changing a route, a parameter, a response field, an error code or the `where` syntax | Read [http-api.md](http-api.md): the contract between evic and its callers, with examples |
+| writing or reading a `where` condition, or changing how one is parsed or matched | Read [where.md](where.md): paths, how values compare, quoting and URL encoding |
+| changing what `valid` and `errors` mean, or which AsyncAPI documents are read | Read [validation.md](validation.md): how an event finds its message and what each verdict means |
+| adding or changing a command or a flag | Read [cli.md](cli.md): every command, its flags and what it prints; keep it in step with `--help` |
 | adding an adapter, a command or an envelope, or touching `--json` or an exit code | Read [architecture.md](architecture.md): the package map, an event's path through them, the adapter interface and what is planned next |
-| changing a workflow or a linter setting, or adding a `//nolint` | Read [ci.md](ci.md): what CI runs and why each linter is on |
+| changing a workflow or a linter setting, adding a `//nolint`, or fixing a failing slopstopper check | Read [ci.md](ci.md): what CI runs, why each linter is on, and the quality suite's config |
 | adding a dependency, or touching a licence or notices file | Read [licensing.md](licensing.md): the permissive-only rule and the notices generator |
 | cutting a release, or changing the installers | Read [releasing.md](releasing.md): signing, SBOMs and the archive names the installers depend on |

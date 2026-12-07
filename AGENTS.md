@@ -31,11 +31,13 @@ them), and the AsyncAPI reader is a hand-written walker, not a library.
 - `task lint`: gofmt, go vet, golangci-lint (config in `.golangci.yml`); `task fmt` actually formats the tree (`lint` only checks)
 - `task race`, `task cover`, `task vuln`: the race detector, `coverage.out` with a per-package summary, govulncheck
 - `task check`: what CI runs bar the integration test — lint, test, race and licences
+- `task ss:hygiene:test`: the slopstopper hygiene suite, which the pre-push hook runs once `git config core.hooksPath .githooks` is set; `task --list` shows every `ss:*` check
 - `task example:init`: rewrites `examples/payments/events.http` from `evic init --apic`; a test fails when it is stale
 
 ## Conventions
 
 - The HTTP API under `/v1` is a public contract, and `events.http` files in other people's repositories depend on it. Within `/v1` a change may only add. `internal/server/contract_test.go` pins every response byte for byte: a change to an existing expectation there is a breaking change and belongs under `/v2`. Document any addition in `docs/http-api.md` in the same change.
+- New commands need a section in `docs/cli.md`; a new or changed flag needs its row there.
 - The `where` syntax is part of that contract. New operators arrive as new parameters, never as new syntax inside `where`.
 - Broker code stays behind `broker.Adapter`. An adapter moves bytes and nothing else: reading an envelope is `internal/envelope`'s job, so every bus shares one reading. Nothing outside `internal/broker/<name>` may import a broker's SDK.
 - Exit codes (0 ok, 1 failed, 2 usage) and `--json` output are a public contract too. Every command works non-interactively. `serve` and `tail` run until interrupted and must clean up and exit 0 on Ctrl-C.
@@ -51,8 +53,11 @@ them), and the AsyncAPI reader is a hand-written walker, not a library.
 | When you are… | Do this |
 | --- | --- |
 | changing a route, a parameter, a response field, an error code or the `where` syntax | Read [docs/http-api.md](docs/http-api.md): the contract, and what may and may not change within `/v1` |
+| writing or changing a `where` condition | Read [docs/where.md](docs/where.md): paths, how values compare, quoting and URL encoding |
+| changing what `valid` and `errors` mean | Read [docs/validation.md](docs/validation.md): how an event finds its AsyncAPI message and what each verdict means |
+| adding or changing a command or a flag | Read [docs/cli.md](docs/cli.md): every command, its flags and what it prints |
 | adding an adapter, a command or an envelope, or touching `--json` or an exit code | Read [docs/architecture.md](docs/architecture.md): the package map, an event's path through them and the adapter interface |
-| changing a workflow or a linter setting, or adding a `//nolint` | Read [docs/ci.md](docs/ci.md): what CI runs and why each linter is on |
+| changing a workflow or a linter setting, adding a `//nolint`, or fixing a failing slopstopper check | Read [docs/ci.md](docs/ci.md): what CI runs, why each linter is on, and the quality suite's config |
 | adding a dependency, or touching a licence or notices file | Read [docs/licensing.md](docs/licensing.md): the permissive-only rule and the notices generator |
 | cutting a release, or changing the installers | Read [docs/releasing.md](docs/releasing.md): signing, SBOMs and the archive names the installers depend on |
 

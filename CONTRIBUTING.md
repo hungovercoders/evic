@@ -17,6 +17,7 @@ You need Go (the version in `go.mod`) and, for the shortcuts below,
 ```sh
 git clone https://github.com/hungovercoders/evic
 cd evic
+git config core.hooksPath .githooks   # the pre-push hygiene gate (task ss:hygiene:test)
 task build          # -> bin/evic
 task test
 ```
@@ -39,7 +40,7 @@ so a green run locally usually means a green run there.
   actually checking by reverting the fix and watching it go red.
 - **Docs updated in the same change.** A route, a parameter, a response
   field or an error code needs [docs/http-api.md](docs/http-api.md); a
-  command or a flag needs the README's table.
+  command or a flag needs [docs/cli.md](docs/cli.md).
 - **A line in the changelog.** A change a user would notice gets a line
   under Unreleased in [CHANGELOG.md](CHANGELOG.md), in the same pull
   request, one line per bullet: the file is not hard-wrapped, since a

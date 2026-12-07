@@ -36,9 +36,26 @@ local equivalent of `ci.yml`, bar the integration job.
 
 ## The slopstopper quality suite
 
-apic runs the [slopstopper](https://github.com/hungovercoders/slopstopper)
-suite (`ss-*.yml`, `Taskfile.ss.yml`). evic does not have it yet: the
-installer writes some forty files and wants its own commit and a local
-verification pass, so it is a change of its own. The `library` profile is
-the one to install; evic has no site for the browser checks to visit.
-When it lands, this section says how it is configured.
+The `ss-*.yml` workflows, the `task ss:*` shims in `Taskfile.ss.yml`, the
+composite actions under `.github/actions/ss-*/` and the two
+`.claude/skills/slopstopper-*` playbooks come from
+[slopstopper](https://github.com/hungovercoders/slopstopper) and are
+refreshed wholesale by its installer, so customise `.slopstopper.yml`,
+never those files. `mise.toml` pins the CLI, `task` and Node for CI and
+local runs alike; `.ss/.workflows-installed` records which workflows the
+installer put in place, so a deliberately deleted one does not come back.
+
+- The profile is `library`: evic is a CLI with nothing deployed, so the
+  browser, SEO, DAST and API checks are not installed. What runs is
+  hygiene (docs size, structure and accuracy, the entry files, complexity,
+  PR labels) and security (SAST, secrets, vulnerabilities, licences).
+- The doc-updater workflows are deleted and listed under
+  `workflows.disabled`: they need a `COPILOT_GITHUB_TOKEN` secret, and
+  without one the weekly run fails on `main`.
+- The hygiene checks hold the docs to a shape: `AGENTS.md` under 2,000
+  tokens and `README.md` under 600, every file in `docs/` under 300 lines
+  and routed from `docs/README.md`, and no function above a cyclomatic
+  complexity of 15. When one fails, split the doc or the function; do not
+  raise the limit.
+- `task ss:hygiene:test` runs the static hygiene checks, and the pre-push
+  hook runs the same once `git config core.hooksPath .githooks` is set.

@@ -1,0 +1,38 @@
+# Validating events against their contracts
+
+What `valid` and `errors` in a response mean, and which AsyncAPI
+documents evic can read. The fields themselves are part of the contract
+in [http-api.md](http-api.md).
+
+`evic serve --contracts <dir>` reads the AsyncAPI 3 documents in the
+directory (`.yaml`, `.yml`, `.json`) and checks each event's `data`
+against the payload schema of the message **named after the event's
+type**: the message's `name`, or failing that its key under
+`components.messages` or a channel's `messages`.
+
+| `valid` | Means | `errors` |
+| --- | --- | --- |
+| `true` | The payload satisfies its message's schema | `[]` |
+| `false` | It does not | What broke |
+| `null` | No message is named after this type, the message has no payload, or evic was started without `--contracts` | `[]` |
+
+`null` rather than `true` for an unchecked event, so `valid == true`
+cannot pass by accident; assert `valid != false` to accept unchecked
+events.
+
+```json
+"valid": false,
+"errors": [
+  { "path": "data.amount", "message": "type: ten has type \"string\", want \"number\"" }
+]
+```
+
+`path` is where in the event, written as a `where` path with `[]` for "an
+element of" (`data.lines[].sku`). `message` is the rule that failed, for a
+person to read. The validator stops at the first failure, so there is one
+entry today; treat `errors` as a list all the same.
+
+Payload schemas are JSON Schema (2020-12 or draft-07). `$ref`s within the
+document are followed; a `$ref` to another file, and a `schemaFormat`
+that is not JSON Schema (Avro, say), stop evic at start-up with a message
+naming them.

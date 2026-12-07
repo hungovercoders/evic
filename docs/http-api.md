@@ -54,7 +54,7 @@ curl 'http://127.0.0.1:4010/v1/events?type=PaymentSettled&where=data.paymentId:p
 | `events[].source` | Who said so |
 | `events[].time` | RFC 3339, UTC: the event's own time, or when evic received it if it carries none |
 | `events[].data` | The payload: a CloudEvent's `data`, an EventBridge event's `detail`; `null` when there is none |
-| `events[].valid` | `true` or `false` against the event's contract; `null` when no contract covers its type (see [Validation](#validation)) |
+| `events[].valid` | `true` or `false` against the event's contract; `null` when no contract covers its type (see [validation.md](validation.md)) |
 | `events[].errors` | Why `valid` is `false`, as `{path, message}`; always an array |
 
 With apic's selectors that reads `body.$.count`, `body.$.events[0].data.paymentId`
@@ -93,88 +93,10 @@ no longer match anything.
 
 ## The `where` syntax
 
-```text
-where=<path>:<value>
-```
-
-The path ends at the first colon outside brackets. Everything after it is
-the value, further colons included, so a timestamp or an ARN needs no
-escaping:
-
-```text
-where=data.settledAt:2026-12-07T10:00:00Z
-where=data.rule:arn:aws:events:eu-west-2:123456789012:rule/settled
-```
-
-### Paths
-
-A path starts with one of five names:
-
-| Path | Is |
-| --- | --- |
-| `id`, `type`, `source`, `time` | The event's own fields, as the response shows them |
-| `data` | The payload, with a path into it |
-| `detail` | Another name for `data`, for those who think in EventBridge |
-
-Beneath `data` the path is the subset of JSONPath that names one value,
-written as apic writes a body path:
-
-| Path | Selects |
-| --- | --- |
-| `data.customer.address.city` | A key, at any depth |
-| `data.items[0].sku`, `data.items[-1].sku` | An array element, from the start or the end |
-| `data["key.with.dots"]`, `data["a:b"]` | A key that holds a dot, a bracket or a colon |
-
-Any other first name is `bad-where`: `where=paymentId:p-1` is a mistake
-for `where=data.paymentId:p-1`, and says so.
-
-### Values
-
-A condition is an equality test against one scalar.
-
-| The field is | It matches when |
-| --- | --- |
-| a string | the value is the same text, case included |
-| a number | the value is the same number: `10.5`, `10.50` and `1.05e1` all match `10.5` |
-| `true` or `false` | the value is `true` or `false` |
-| `null` | the value is `null` |
-| an object or an array | never |
-| not there | never: a missing field is not `null` |
-
-So `where=data.ref:42` matches both the number `42` and the string `"42"`.
-To match only the string, quote the value: `where=data.ref:"42"`. A quoted
-value is a JSON string, so `\"` and `\\` work inside it, and it never
-matches a number, a boolean or `null`. An empty value (`where=data.note:`)
-matches the empty string.
-
-Several conditions are ANDed, with each other and with `type`:
-
-```text
-/v1/events?type=PaymentSettled&where=data.paymentId:p-1&where=data.currency:GBP
-```
-
-There is no OR and no operator but equality. If later versions add
-`contains` or a pattern, they will arrive as new parameters: what
-`where` means will not change.
-
-### URL encoding
-
-The query string is decoded once, as any query string is, before `where`
-is read. `%20` and `+` are both a space; a literal `&`, `#`, `+` or `%` in
-a value must be percent-encoded (`%26`, `%23`, `%2B`, `%25`). A colon may
-be encoded or not.
-
-```text
-where=data.customer.name:Jo%20Bloggs
-where=data.customer.name:Jo+Bloggs
-```
-
-**apic substitutes `{{variables}}` into a URL as they are**, without
-encoding them. An id passes through untouched, but a value with a space in
-it produces a request line the HTTP server refuses before evic sees it
-(`400 Bad Request`, with no JSON body). For a value that comes from a
-variable and may hold anything, use the body form below, which has no
-encoding to get wrong.
+`where=<path>:<value>` is an equality test on one field of an event:
+`where=data.paymentId:p-1`. It is repeatable, and every condition must
+hold. Paths, how values compare, quoting and URL encoding are in
+[where.md](where.md), which is part of this contract.
 
 ## Search: the same query in a body
 
@@ -297,41 +219,6 @@ The cursor in a response excludes everything heard up to that moment, not
 only what the request matched. It is opaque: do not build one or do
 arithmetic on it. The one value you may write yourself is `start`, which
 excludes nothing, so a file can default its cursor variable to it.
-
-## Validation
-
-`evic serve --contracts <dir>` reads the AsyncAPI 3 documents in the
-directory (`.yaml`, `.yml`, `.json`) and checks each event's `data`
-against the payload schema of the message **named after the event's
-type**: the message's `name`, or failing that its key under
-`components.messages` or a channel's `messages`.
-
-| `valid` | Means | `errors` |
-| --- | --- | --- |
-| `true` | The payload satisfies its message's schema | `[]` |
-| `false` | It does not | What broke |
-| `null` | No message is named after this type, the message has no payload, or evic was started without `--contracts` | `[]` |
-
-`null` rather than `true` for an unchecked event, so `valid == true`
-cannot pass by accident; assert `valid != false` to accept unchecked
-events.
-
-```json
-"valid": false,
-"errors": [
-  { "path": "data.amount", "message": "type: ten has type \"string\", want \"number\"" }
-]
-```
-
-`path` is where in the event, written as a `where` path with `[]` for "an
-element of" (`data.lines[].sku`). `message` is the rule that failed, for a
-person to read. The validator stops at the first failure, so there is one
-entry today; treat `errors` as a list all the same.
-
-Payload schemas are JSON Schema (2020-12 or draft-07). `$ref`s within the
-document are followed; a `$ref` to another file, and a `schemaFormat`
-that is not JSON Schema (Avro, say), stop evic at start-up with a message
-naming them.
 
 ## Health
 
