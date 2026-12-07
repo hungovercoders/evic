@@ -1,0 +1,38 @@
+name: Bug report
+description: Something evic does that it should not, or does not do that it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A security problem is not a bug report: please use the
+        [private advisory form](https://github.com/hungovercoders/evic/security/advisories/new) instead.
+  - type: input
+    id: version
+    attributes:
+      label: evic version
+      description: The output of `evic version`
+    validations:
+      required: true
+  - type: textarea
+    id: did
+    attributes:
+      label: What you ran
+      description: The command, the request to evic and the smallest event that shows it
+      render: sh
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: The response body and status, or the output and the exit code
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true

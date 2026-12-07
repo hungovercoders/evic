@@ -1,0 +1,27 @@
+version: "2"
+linters:
+  default: standard
+  # Beyond the standard set (errcheck, govet, ineffassign, staticcheck,
+  # unused). The same list apic runs, for the same reasons; docs/ci.md has
+  # them.
+  enable:
+    - bodyclose # evic serves and makes HTTP requests; a leaked body is a real bug
+    - copyloopvar
+    - errorlint # exit codes are a public contract, so error identity matters
+    - gosec # it listens on a socket and will hold cloud credentials
+    - misspell
+    - unparam
+  settings:
+    errcheck:
+      exclude-functions:
+        - fmt.Fprintf
+        - fmt.Fprintln
+        - fmt.Fprint
+  exclusions:
+    rules:
+      # Test fixtures write 0644 temp files and pass fixed arguments to
+      # helpers; neither is a finding worth a nolint on every line.
+      - path: _test\.go
+        linters:
+          - gosec
+          - unparam

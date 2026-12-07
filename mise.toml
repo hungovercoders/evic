@@ -1,0 +1,4 @@
+# Toolchain pins. mise installs these locally and jdx/mise-action installs
+# the same versions in CI (see docs/ci.md).
+[tools]
+task = "3"

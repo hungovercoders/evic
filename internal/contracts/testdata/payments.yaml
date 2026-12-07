@@ -1,0 +1,43 @@
+asyncapi: 3.0.0
+info:
+  title: Payments events
+  version: 1.0.0
+  description: What the payments API publishes when a payment reaches a final state.
+channels:
+  payments:
+    address: payments
+    messages:
+      PaymentSettled:
+        $ref: "#/components/messages/PaymentSettled"
+      PaymentCancelled:
+        $ref: "#/components/messages/PaymentCancelled"
+operations:
+  publishPayments:
+    action: send
+    channel:
+      $ref: "#/channels/payments"
+components:
+  messages:
+    PaymentSettled:
+      summary: A payment was settled.
+      payload:
+        $ref: "#/components/schemas/Payment"
+    PaymentCancelled:
+      summary: A payment was cancelled before it settled.
+      payload:
+        $ref: "#/components/schemas/Payment"
+  schemas:
+    Payment:
+      type: object
+      required: [paymentId, amount, currency]
+      properties:
+        paymentId:
+          type: string
+          pattern: "^p-[0-9a-f]+$"
+        amount:
+          type: number
+          exclusiveMinimum: 0
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3

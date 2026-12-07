@@ -1,0 +1,59 @@
+# Working in this repository
+
+evic is a Go CLI that catches events and serves what it heard over HTTP,
+for humans and AI agents. It pairs with [apic](https://apic.sh/): apic
+calls, evic catches. This file carries what most tasks need; the routes at
+the end say when to open anything else. `CLAUDE.md` is `@AGENTS.md`.
+
+## Layout
+
+`cmd/evic` is the entry point; `internal/broker` is the adapter interface
+every bus sits behind, with `webhook` (events delivered over HTTP) beneath
+it; `internal/envelope` reads a bus message as an event, CloudEvents and
+EventBridge alike; `internal/filter` is the `where` syntax;
+`internal/store` holds the events with their cursors and absent windows;
+`internal/contracts` reads AsyncAPI 3 documents and validates payloads;
+`internal/server` is the HTTP API; `internal/cli` holds the commands (one
+file per command, plus `events.http`, the file `evic init --apic` writes);
+`examples/payments` is the sample project the integration test runs, with
+its API under `api/`; `scripts/integration` is that test; `docs/` is
+reference for working on evic and for the API.
+
+Two things worth knowing: evic never imports apic and apic knows nothing
+of evic (the HTTP API in `docs/http-api.md` is the only contract between
+them), and the AsyncAPI reader is a hand-written walker, not a library.
+
+## Commands
+
+- `task build` / `go build -o bin/evic ./cmd/evic`
+- `task test` / `go test ./...`: tests use `net/http/httptest`, no network needed
+- `task test:integration`: builds evic and the example API and has apic run `examples/payments` against them; needs `apic` on PATH, or `APIC` set to its path
+- `task lint`: gofmt, go vet, golangci-lint (config in `.golangci.yml`); `task fmt` actually formats the tree (`lint` only checks)
+- `task race`, `task cover`, `task vuln`: the race detector, `coverage.out` with a per-package summary, govulncheck
+- `task check`: what CI runs bar the integration test — lint, test, race and licences
+- `task example:init`: rewrites `examples/payments/events.http` from `evic init --apic`; a test fails when it is stale
+
+## Conventions
+
+- The HTTP API under `/v1` is a public contract, and `events.http` files in other people's repositories depend on it. Within `/v1` a change may only add. `internal/server/contract_test.go` pins every response byte for byte: a change to an existing expectation there is a breaking change and belongs under `/v2`. Document any addition in `docs/http-api.md` in the same change.
+- The `where` syntax is part of that contract. New operators arrive as new parameters, never as new syntax inside `where`.
+- Broker code stays behind `broker.Adapter`. An adapter moves bytes and nothing else: reading an envelope is `internal/envelope`'s job, so every bus shares one reading. Nothing outside `internal/broker/<name>` may import a broker's SDK.
+- Exit codes (0 ok, 1 failed, 2 usage) and `--json` output are a public contract too. Every command works non-interactively. `serve` and `tail` run until interrupted and must clean up and exit 0 on Ctrl-C.
+- A change a user would notice gets a line under Unreleased in `CHANGELOG.md`: the release's notes are that section.
+- A flag's usage text must not contain backticks: cobra reads the first backticked word as the value's name (a test checks).
+- Keep the dependency list small: prefer a few hundred lines of code over a large SDK, written from the spec rather than copied from another project. Permissive licences only (MIT, BSD, Apache-2.0). Check the stripped binary size with `task build && ls -la bin/evic` when adding a dependency.
+- Add a test next to any filter, envelope, store or contracts change.
+- `examples/payments/events.http` is exactly what `evic init --apic` writes; edit `internal/cli/events.http` and run `task example:init`.
+- Prose is British English, and codespell runs over the whole tree in CI. Keep `LICENSE` at the root: CI's `licences` job fails without it.
+
+## Routes: read before you act
+
+| When you are… | Do this |
+| --- | --- |
+| changing a route, a parameter, a response field, an error code or the `where` syntax | Read [docs/http-api.md](docs/http-api.md): the contract, and what may and may not change within `/v1` |
+| adding an adapter, a command or an envelope, or touching `--json` or an exit code | Read [docs/architecture.md](docs/architecture.md): the package map, an event's path through them and the adapter interface |
+| changing a workflow or a linter setting, or adding a `//nolint` | Read [docs/ci.md](docs/ci.md): what CI runs and why each linter is on |
+| adding a dependency, or touching a licence or notices file | Read [docs/licensing.md](docs/licensing.md): the permissive-only rule and the notices generator |
+| cutting a release, or changing the installers | Read [docs/releasing.md](docs/releasing.md): signing, SBOMs and the archive names the installers depend on |
+
+For any task not covered above, read [docs/README.md](docs/README.md) for the routing table for every doc in this repo.

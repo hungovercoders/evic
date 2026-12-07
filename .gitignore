@@ -1,0 +1,7 @@
+/bin/
+/dist/
+coverage.out
+/evic
+/evic.exe
+/THIRD_PARTY_NOTICES.md
+/completions/

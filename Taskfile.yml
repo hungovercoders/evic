@@ -1,0 +1,123 @@
+# https://taskfile.dev — developer tasks for evic itself.
+version: "3"
+
+vars:
+  BIN: bin/evic
+  VERSION:
+    sh: git describe --tags --always --dirty 2>/dev/null || echo dev
+  LDFLAGS: -s -w -X github.com/hungovercoders/evic/internal/cli.Version={{.VERSION}}
+
+tasks:
+  default:
+    cmds:
+      - task --list
+
+  build:
+    desc: Build the evic binary into bin/
+    cmds:
+      - go build -ldflags "{{.LDFLAGS}}" -o {{.BIN}} ./cmd/evic
+
+  install:
+    desc: Install evic into $GOPATH/bin
+    cmds:
+      - go install -ldflags "{{.LDFLAGS}}" ./cmd/evic
+
+  test:
+    desc: Run the unit and contract tests (httptest only, no network)
+    cmds:
+      - go test ./...
+
+  test:integration:
+    desc: Prove evic end to end; apic runs examples/payments against evic and the example API (needs apic on PATH, or APIC set to its path)
+    cmds:
+      - go run ./scripts/integration
+
+  lint:
+    desc: Run gofmt check, go vet and golangci-lint
+    cmds:
+      - test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - go vet ./...
+      - golangci-lint run ./...
+
+  race:
+    desc: Run the tests under the race detector
+    cmds:
+      - go test -race ./...
+
+  cover:
+    desc: Write coverage.out and print the per-package summary
+    cmds:
+      - go test -coverprofile=coverage.out ./...
+      - go tool cover -func=coverage.out
+
+  vuln:
+    desc: Check the dependency tree for known vulnerabilities
+    cmds:
+      - go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  fmt:
+    desc: Format the tree (lint only checks)
+    cmds:
+      - gofmt -w .
+
+  clean:
+    desc: Remove build and coverage output
+    cmds:
+      - rm -rf bin dist completions coverage.out THIRD_PARTY_NOTICES.md
+
+  check:
+    desc: Everything CI runs, bar the integration test (task test:integration)
+    deps: [lint, test, race, licences]
+
+  licences:
+    desc: Check LICENSE is present and every compiled-in module has one
+    cmds:
+      - test -f LICENSE || (echo "LICENSE is missing" >&2; exit 1)
+      - sh scripts/notices.sh /tmp/THIRD_PARTY_NOTICES.md
+
+  example:
+    desc: Serve the payments example, evic on 4010 and its API on 4020, until interrupted; then apic test -C examples/payments
+    deps: [build]
+    cmds:
+      # Task's built-in shell has no job control, so the background server
+      # and its trap need a real shell.
+      - |
+        sh -c "
+        {{.BIN}} serve --contracts examples/payments/asyncapi &
+        pid=\$!
+        trap 'kill \$pid 2>/dev/null || true' EXIT
+        go run ./examples/payments/api
+        "
+
+  example:init:
+    desc: Rewrite examples/payments/events.http from evic init --apic (a test fails when it is stale)
+    cmds:
+      - go run ./cmd/evic init --apic -C examples/payments --force
+
+  docs:check:
+    desc: Spelling (codespell), as CI runs it; needs codespell on PATH
+    cmds:
+      - codespell
+
+  notices:
+    desc: Generate THIRD_PARTY_NOTICES.md from the modules compiled into evic
+    cmds:
+      - sh scripts/notices.sh THIRD_PARTY_NOTICES.md
+
+  notes:
+    desc: Print a version's section of CHANGELOG.md, the notes release.yml attaches to its release (task notes -- 0.1.0; no version prints Unreleased)
+    cmds:
+      - sh scripts/notes.sh {{.CLI_ARGS}}
+
+  snapshot:
+    desc: Build release archives for every platform without publishing
+    cmds:
+      # Signing and SBOMs are skipped: they need cosign and syft, which the
+      # release runner installs, and a snapshot signature would mean nothing.
+      - go run github.com/goreleaser/goreleaser/v2@latest release --snapshot --clean --skip=sign,sbom
+
+  cross:
+    desc: Cross-compile for every release target (quick sanity check)
+    cmds:
+      - for: { matrix: { OS: [linux, darwin, windows], ARCH: [amd64, arm64] } }
+        cmd: GOOS={{.ITEM.OS}} GOARCH={{.ITEM.ARCH}} go build -o /dev/null ./cmd/evic

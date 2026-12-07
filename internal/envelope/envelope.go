@@ -1,0 +1,134 @@
+// Package envelope reads a bus message as an event. Whatever carried it,
+// a CloudEvent or a raw EventBridge event, the payload ends up in Data
+// and the name of what happened in Type, so one filter fits both.
+package envelope
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"time"
+
+	"github.com/hungovercoders/evic/internal/broker"
+)
+
+// Event is a message with its envelope read.
+type Event struct {
+	ID     string
+	Type   string
+	Source string
+	// Time is RFC 3339 in UTC: the event's own time when it carries a
+	// readable one, otherwise when evic received it.
+	Time string
+	// Data is the payload as JSON; "null" when the event has none.
+	Data json.RawMessage
+}
+
+// ErrUnknown reports a message that is neither a CloudEvent nor an
+// EventBridge event.
+var ErrUnknown = errors.New("not a CloudEvent (no specversion) or an EventBridge event (no detail-type and detail)")
+
+// Read interprets a message. The event's ID may be empty: not every
+// envelope requires one.
+func Read(m broker.Message) (Event, error) {
+	if m.Attributes["ce-specversion"] != "" {
+		ev := binaryCloudEvent(m)
+		if ev.Type == "" {
+			return Event{}, errors.New("the event has no type")
+		}
+		return ev, nil
+	}
+	var fields map[string]json.RawMessage
+	if err := decode(m.Body, &fields); err != nil {
+		return Event{}, errors.New("not a JSON object")
+	}
+	var ev Event
+	switch {
+	case fields["specversion"] != nil:
+		ev = cloudEvent(fields)
+	case fields["detail-type"] != nil && fields["detail"] != nil:
+		ev = eventBridge(fields)
+	default:
+		return Event{}, ErrUnknown
+	}
+	if ev.Type == "" {
+		return Event{}, errors.New("the event has no type")
+	}
+	ev.Time = normaliseTime(ev.Time, m.Received)
+	return ev, nil
+}
+
+func cloudEvent(f map[string]json.RawMessage) Event {
+	ev := Event{ID: text(f["id"]), Type: text(f["type"]), Source: text(f["source"]), Time: text(f["time"])}
+	switch {
+	case f["data"] != nil:
+		ev.Data = f["data"]
+	case f["data_base64"] != nil:
+		ev.Data = f["data_base64"]
+	default:
+		ev.Data = json.RawMessage("null")
+	}
+	return ev
+}
+
+// eventBridge reads the envelope EventBridge delivers to a target. A
+// CloudEvent carried in detail is unwrapped, with the outer envelope
+// filling whatever it leaves out.
+func eventBridge(f map[string]json.RawMessage) Event {
+	outer := Event{ID: text(f["id"]), Type: text(f["detail-type"]), Source: text(f["source"]), Time: text(f["time"]), Data: f["detail"]}
+	var detail map[string]json.RawMessage
+	if decode(f["detail"], &detail) != nil || detail["specversion"] == nil {
+		return outer
+	}
+	inner := cloudEvent(detail)
+	if inner.ID == "" {
+		inner.ID = outer.ID
+	}
+	if inner.Type == "" {
+		inner.Type = outer.Type
+	}
+	if inner.Source == "" {
+		inner.Source = outer.Source
+	}
+	if inner.Time == "" {
+		inner.Time = outer.Time
+	}
+	return inner
+}
+
+func binaryCloudEvent(m broker.Message) Event {
+	a := m.Attributes
+	ev := Event{ID: a["ce-id"], Type: a["ce-type"], Source: a["ce-source"], Time: normaliseTime(a["ce-time"], m.Received)}
+	body := bytes.TrimSpace(m.Body)
+	switch {
+	case len(body) == 0:
+		ev.Data = json.RawMessage("null")
+	case json.Valid(body):
+		ev.Data = body
+	default:
+		ev.Data, _ = json.Marshal(string(body))
+	}
+	return ev
+}
+
+func decode(raw []byte, into any) error {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	return dec.Decode(into)
+}
+
+// text reads a JSON string; anything else is no value.
+func text(raw json.RawMessage) string {
+	var s string
+	if json.Unmarshal(raw, &s) != nil {
+		return ""
+	}
+	return s
+}
+
+func normaliseTime(s string, fallback time.Time) string {
+	if t, err := time.Parse(time.RFC3339Nano, s); err == nil {
+		return t.UTC().Format(time.RFC3339Nano)
+	}
+	return fallback.UTC().Format(time.RFC3339Nano)
+}

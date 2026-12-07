@@ -1,0 +1,65 @@
+version: 2
+project_name: evic
+
+before:
+  hooks:
+    - sh scripts/notices.sh THIRD_PARTY_NOTICES.md
+    # Shell completions, shipped in the archives.
+    - sh -c 'mkdir -p completions && for s in bash zsh fish; do go run ./cmd/evic completion $s > completions/evic.$s; done'
+
+builds:
+  - main: ./cmd/evic
+    binary: evic
+    env: [CGO_ENABLED=0]
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    ldflags:
+      - -s -w -X github.com/hungovercoders/evic/internal/cli.Version={{.Version}}
+
+# install.sh and install.ps1 build these names from the version, the OS
+# and the architecture: change one and change the others.
+archives:
+  - formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files: [README.md, LICENSE, THIRD_PARTY_NOTICES.md, completions/*]
+
+checksum:
+  name_template: checksums.txt
+
+# Keyless signing: cosign gets a short-lived certificate from Fulcio, bound
+# to this workflow's OIDC identity, and the signature is logged in Rekor.
+# Only checksums.txt is signed. It names every archive with its SHA-256, so
+# one signature covers the whole release. `task snapshot` passes
+# --skip=sign,sbom: both need tools the release runner installs.
+signs:
+  - cmd: cosign
+    certificate: "${artifact}.pem"
+    args:
+      - sign-blob
+      - "--output-certificate=${certificate}"
+      - "--output-signature=${signature}"
+      - "${artifact}"
+      - "--yes"
+    artifacts: checksum
+    output: true
+
+# One SPDX SBOM per archive, since the module set differs by platform:
+# cobra pulls in mousetrap on Windows only.
+sboms:
+  - artifacts: archive
+
+# release.yml passes the tag's section of CHANGELOG.md as --release-notes,
+# which replaces this list.
+changelog:
+  use: github
+  filters:
+    exclude: ["^docs:", "^chore:"]
+
+release:
+  draft: false
+  # A tag with a suffix (v0.3.0-rc.1) is marked a prerelease, so it never
+  # becomes releases/latest, which the installers resolve "latest" through.
+  prerelease: auto

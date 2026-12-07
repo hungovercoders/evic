@@ -1,0 +1,281 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+// safeBuffer is a buffer a command may write to while the test reads it.
+type safeBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *safeBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+
+func (s *safeBuffer) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
+}
+
+func run(t *testing.T, args ...string) (code int, stdout, stderr string) {
+	t.Helper()
+	var out, errs safeBuffer
+	a := New()
+	a.Stdout, a.Stderr = &out, &errs
+	code = a.Run(args)
+	return code, out.String(), errs.String()
+}
+
+// start runs a listening command until the test ends and returns its
+// base URL and its streams.
+func start(t *testing.T, args ...string) (url string, stdout, stderr *safeBuffer, wait func() int) {
+	t.Helper()
+	stdout, stderr = &safeBuffer{}, &safeBuffer{}
+	ctx, cancel := context.WithCancel(context.Background())
+	a := New()
+	a.Stdout, a.Stderr, a.Context = stdout, stderr, ctx
+	addr := make(chan string, 1)
+	a.Listening = func(s string) { addr <- s }
+	done := make(chan int, 1)
+	go func() { done <- a.Run(append(args, "--addr", "127.0.0.1:0")) }()
+	wait = func() int {
+		cancel()
+		select {
+		case code := <-done:
+			return code
+		case <-time.After(10 * time.Second):
+			t.Fatal("the command did not stop when its context ended")
+			return -1
+		}
+	}
+	t.Cleanup(func() { cancel() })
+	select {
+	case s := <-addr:
+		return "http://" + s, stdout, stderr, wait
+	case code := <-done:
+		t.Fatalf("the command exited %d before listening: %s", code, stderr.String())
+	case <-time.After(10 * time.Second):
+		t.Fatal("the command never listened")
+	}
+	return "", nil, nil, nil
+}
+
+func send(t *testing.T, method, url, body string) (int, string) {
+	t.Helper()
+	req, _ := http.NewRequest(method, url, strings.NewReader(body))
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	raw, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, string(raw)
+}
+
+// eventually polls until check passes: events cross a goroutine between
+// being accepted and being queryable.
+func eventually(t *testing.T, what string, check func() bool) {
+	t.Helper()
+	for range 200 {
+		if check() {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("never happened: %s", what)
+}
+
+const settled = `{"specversion":"1.0","id":"e-1","type":"PaymentSettled","source":"payments-api","time":"2026-12-07T10:00:00Z","data":{"paymentId":"p-1a","amount":10.5,"currency":"GBP"}}`
+
+func TestServeCatchesValidatesAndStops(t *testing.T) {
+	url, _, stderr, wait := start(t, "serve", "--contracts", filepath.Join("..", "contracts", "testdata"))
+	if code, body := send(t, "GET", url+"/v1/health", ""); code != 200 || !strings.Contains(body, `"status":"ok"`) {
+		t.Fatalf("health: %d %s", code, body)
+	}
+	if code, body := send(t, "POST", url+"/v1/ingest", settled); code != 202 {
+		t.Fatalf("ingest: %d %s", code, body)
+	}
+	bad := strings.Replace(strings.Replace(settled, "10.5", `"ten"`, 1), "e-1", "e-2", 1)
+	send(t, "POST", url+"/v1/ingest", bad)
+
+	var got struct {
+		Count  int
+		Events []struct {
+			ID     string
+			Valid  *bool
+			Errors []struct{ Path, Message string }
+		}
+	}
+	eventually(t, "both events are queryable", func() bool {
+		_, body := send(t, "GET", url+"/v1/events?type=PaymentSettled&where=data.paymentId:p-1a", "")
+		_ = json.Unmarshal([]byte(body), &got)
+		return got.Count == 2
+	})
+	if e := got.Events[0]; e.ID != "e-1" || e.Valid == nil || !*e.Valid || len(e.Errors) != 0 {
+		t.Errorf("the valid event: %+v", e)
+	}
+	if e := got.Events[1]; e.Valid == nil || *e.Valid || len(e.Errors) != 1 || e.Errors[0].Path != "data.amount" {
+		t.Errorf("the invalid event: %+v", e)
+	}
+	if code := wait(); code != exitOK {
+		t.Errorf("stopping exited %d, want 0: %s", code, stderr.String())
+	}
+	log := stderr.String()
+	for _, want := range []string{"listening on http://127.0.0.1:", "validating: OrderPlaced, PaymentCancelled, PaymentSettled", "PaymentSettled  e-1 · valid", "e-2 · INVALID (data.amount:"} {
+		if !strings.Contains(log, want) {
+			t.Errorf("the log lacks %q:\n%s", want, log)
+		}
+	}
+}
+
+func TestServeQuietAndJSONLogs(t *testing.T) {
+	url, _, stderr, wait := start(t, "serve", "--quiet")
+	send(t, "POST", url+"/v1/ingest", settled)
+	eventually(t, "the event is held", func() bool {
+		_, body := send(t, "GET", url+"/v1/events", "")
+		return strings.Contains(body, `"count":1`)
+	})
+	wait()
+	if strings.Contains(stderr.String(), "PaymentSettled") {
+		t.Errorf("--quiet logged the event:\n%s", stderr.String())
+	}
+
+	url, _, stderr, wait = start(t, "serve", "--json")
+	send(t, "POST", url+"/v1/ingest", settled)
+	eventually(t, "the event is logged", func() bool { return strings.Contains(stderr.String(), `"type":"PaymentSettled"`) })
+	wait()
+	for _, line := range strings.Split(strings.TrimSpace(stderr.String()), "\n") {
+		if !json.Valid([]byte(line)) {
+			t.Errorf("--json logged a line that is not JSON: %s", line)
+		}
+	}
+}
+
+func TestTailPrintsJSONLines(t *testing.T) {
+	url, stdout, _, wait := start(t, "tail")
+	send(t, "POST", url+"/v1/ingest", settled)
+	eventually(t, "the event is printed", func() bool { return strings.HasSuffix(stdout.String(), "\n") })
+	want := `{"id":"e-1","type":"PaymentSettled","source":"payments-api","time":"2026-12-07T10:00:00Z","data":{"paymentId":"p-1a","amount":10.5,"currency":"GBP"},"valid":null,"errors":[]}` + "\n"
+	if got := stdout.String(); got != want {
+		t.Errorf("tail printed\n%s\nwant\n%s", got, want)
+	}
+	if code, _ := send(t, "GET", url+"/v1/events", ""); code != 404 {
+		t.Errorf("tail answered /v1/events with %d, want 404: it keeps nothing", code)
+	}
+	if code := wait(); code != exitOK {
+		t.Errorf("stopping exited %d", code)
+	}
+}
+
+func TestInitApic(t *testing.T) {
+	dir := t.TempDir()
+	code, stdout, stderr := run(t, "init", "--apic", "-C", dir, "--url", "http://localhost:9999/")
+	if code != exitOK {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	path := filepath.Join(dir, EventsFile)
+	if !strings.Contains(stdout, "wrote "+path) {
+		t.Errorf("stdout: %s", stdout)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"@evicUrl = http://localhost:9999\n",
+		"@evicCursor = start\n",
+		"# @step I am watching for events",
+		"# @step a {type} event is published for {field} {value}",
+		"# @retry 20 250ms",
+		"# @step no {type} event is published for {field} {value}",
+		`"absent": "3s"`,
+		"POST {{evicUrl}}/v1/events/search",
+	} {
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("events.http lacks %q", want)
+		}
+	}
+
+	// It never overwrites without being told to.
+	if code, _, stderr := run(t, "init", "--apic", "-C", dir); code != exitUsage || !strings.Contains(stderr, "--force") {
+		t.Errorf("a second init: exit %d %s, want 2 and a mention of --force", code, stderr)
+	}
+	code, stdout, _ = run(t, "init", "--apic", "-C", dir, "--force", "--json")
+	var out struct{ Written []string }
+	if code != exitOK || json.Unmarshal([]byte(stdout), &out) != nil || len(out.Written) != 1 || out.Written[0] != path {
+		t.Errorf("--force --json: exit %d %s", code, stdout)
+	}
+}
+
+// The example's events.http is what init writes: a reader copying the
+// example gets the same file the command would give them.
+func TestExampleEventsFileIsInitsOutput(t *testing.T) {
+	got, err := os.ReadFile(filepath.Join("..", "..", "examples", "payments", EventsFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != EventsHTTP("http://"+DefaultAddr) {
+		t.Error("examples/payments/events.http is stale: run `task example:init`")
+	}
+}
+
+func TestUsageErrorsExitTwo(t *testing.T) {
+	cases := map[string][]string{
+		"init without a target":  {"init"},
+		"an unknown flag":        {"serve", "--nope"},
+		"an unknown command":     {"catch"},
+		"a stray argument":       {"serve", "extra"},
+		"a buffer of nothing":    {"serve", "--buffer", "0"},
+		"contracts that are not": {"serve", "--contracts", t.TempDir()},
+		"an unusable address":    {"serve", "--addr", "not-an-address"},
+	}
+	for name, args := range cases {
+		if code, _, stderr := run(t, args...); code != exitUsage || !strings.HasPrefix(stderr, "evic: ") {
+			t.Errorf("%s: exit %d %q, want 2 and a message", name, code, stderr)
+		}
+	}
+	code, _, stderr := run(t, "init", "--json")
+	var out struct {
+		Error string
+		Exit  int
+	}
+	if code != exitUsage || json.Unmarshal([]byte(stderr), &out) != nil || out.Exit != 2 || out.Error == "" {
+		t.Errorf("--json error: exit %d %s", code, stderr)
+	}
+}
+
+func TestVersion(t *testing.T) {
+	if code, stdout, _ := run(t, "version"); code != exitOK || stdout != "evic dev\n" {
+		t.Errorf("version: %d %q", code, stdout)
+	}
+	if code, stdout, _ := run(t, "version", "--json"); code != exitOK || !strings.Contains(stdout, `"version": "dev"`) {
+		t.Errorf("version --json: %d %q", code, stdout)
+	}
+}
+
+// Cobra reads the first backticked word of a flag's usage as the value's
+// name, which garbles --help.
+func TestFlagUsageHasNoBackticks(t *testing.T) {
+	for _, cmd := range New().Root.Commands() {
+		for _, text := range []string{cmd.Flags().FlagUsages(), cmd.PersistentFlags().FlagUsages()} {
+			if strings.Contains(text, "`") {
+				t.Errorf("%s: a flag's usage contains a backtick", cmd.Name())
+			}
+		}
+	}
+}

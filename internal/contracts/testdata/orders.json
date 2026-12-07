@@ -1,0 +1,32 @@
+{
+  "asyncapi": "3.0.0",
+  "info": {"title": "Orders", "version": "1.0.0"},
+  "channels": {
+    "orders": {
+      "messages": {
+        "placed": {
+          "name": "OrderPlaced",
+          "payload": {
+            "schemaFormat": "application/vnd.aai.asyncapi+json;version=3.0.0",
+            "schema": {
+              "type": "object",
+              "required": ["orderId", "lines"],
+              "properties": {
+                "orderId": {"type": "string"},
+                "lines": {"type": "array", "minItems": 1, "items": {"$ref": "#/components/schemas/Line"}},
+                "parent": {"$ref": "#/components/schemas/Tree"}
+              }
+            }
+          }
+        },
+        "noted": {"name": "OrderNoted"}
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Line": {"type": "object", "required": ["sku"], "properties": {"sku": {"type": "string"}, "qty": {"type": "integer", "minimum": 1}}},
+      "Tree": {"type": "object", "properties": {"child": {"$ref": "#/components/schemas/Tree"}, "depth": {"type": "integer"}}}
+    }
+  }
+}

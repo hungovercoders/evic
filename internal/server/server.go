@@ -1,0 +1,249 @@
+// Package server is evic's HTTP API. Its routes, parameters, response
+// bodies and error codes are the contract with the .http files that call
+// it: docs/http-api.md states it and contract_test.go pins it. Within
+// /v1 a change may only add; anything else is a new prefix.
+package server
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"maps"
+	"net/http"
+	"net/url"
+	"slices"
+	"sync/atomic"
+	"time"
+
+	"github.com/hungovercoders/evic/internal/contracts"
+	"github.com/hungovercoders/evic/internal/filter"
+	"github.com/hungovercoders/evic/internal/store"
+)
+
+// MaxAbsent is the longest absent window a request may ask for.
+const MaxAbsent = 5 * time.Minute
+
+// Server answers queries about the events in a store.
+type Server struct {
+	Store   *store.Store
+	Version string
+	// Adapter names what evic is listening with, for /v1/health.
+	Adapter string
+	// Ingest, when set, receives deliveries at POST /v1/ingest.
+	Ingest http.Handler
+
+	ready atomic.Bool
+}
+
+// Ready marks the adapter as listening: /v1/health answers 503 until it
+// is called.
+func (s *Server) Ready() { s.ready.Store(true) }
+
+// Handler returns the API's routes.
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/v1/events", only(http.MethodGet, s.events))
+	mux.HandleFunc("/v1/events/search", only(http.MethodPost, s.search))
+	mux.HandleFunc("/v1/health", only(http.MethodGet, s.health))
+	if s.Ingest != nil {
+		mux.Handle("/v1/ingest", only(http.MethodPost, s.Ingest.ServeHTTP))
+	}
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		fail(w, http.StatusNotFound, "not-found", "", "there is no "+r.URL.Path+": the API is /v1/events, /v1/events/search and /v1/health")
+	})
+	return mux
+}
+
+// The response bodies. Field order and names are the contract.
+
+type eventsBody struct {
+	Count  int         `json:"count"`
+	Cursor string      `json:"cursor"`
+	Events []Event     `json:"events"`
+	Absent *absentBody `json:"absent,omitempty"`
+}
+
+// Event is one event as the API, and evic tail, write it.
+type Event struct {
+	ID     string              `json:"id"`
+	Type   string              `json:"type"`
+	Source string              `json:"source"`
+	Time   string              `json:"time"`
+	Data   json.RawMessage     `json:"data"`
+	Valid  *bool               `json:"valid"`
+	Errors []contracts.Problem `json:"errors"`
+}
+
+type absentBody struct {
+	Window string `json:"window"`
+	Held   bool   `json:"held"`
+}
+
+type errorBody struct {
+	Error errorDetail `json:"error"`
+}
+
+type errorDetail struct {
+	Code    string `json:"code"`
+	Param   string `json:"param,omitempty"`
+	Message string `json:"message"`
+}
+
+type healthBody struct {
+	Status   string `json:"status"`
+	Version  string `json:"version"`
+	Adapter  string `json:"adapter"`
+	Buffered int    `json:"buffered"`
+}
+
+// request is a query in either transport: the parameters of GET
+// /v1/events or the JSON body of POST /v1/events/search.
+type request struct {
+	Type   string   `json:"type"`
+	Where  []string `json:"where"`
+	Since  string   `json:"since"`
+	Absent string   `json:"absent"`
+}
+
+// problem is a refused request: the error code and the parameter at fault.
+type problem struct {
+	code, param, message string
+}
+
+func (s *Server) events(w http.ResponseWriter, r *http.Request) {
+	req, bad := fromQuery(r.URL.RawQuery)
+	if bad != nil {
+		fail(w, http.StatusBadRequest, bad.code, bad.param, bad.message)
+		return
+	}
+	s.answer(w, r, req)
+}
+
+func (s *Server) search(w http.ResponseWriter, r *http.Request) {
+	var req request
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
+		fail(w, http.StatusBadRequest, "bad-body", "", "the body must be a JSON object with type, where (an array of <path>:<value> strings), since and absent, all optional: "+err.Error())
+		return
+	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		fail(w, http.StatusBadRequest, "bad-body", "", "the body must be one JSON object")
+		return
+	}
+	s.answer(w, r, req)
+}
+
+func fromQuery(raw string) (request, *problem) {
+	values, err := url.ParseQuery(raw)
+	if err != nil {
+		return request{}, &problem{"bad-query", "", "the query string is not valid: " + err.Error()}
+	}
+	var req request
+	for _, name := range slices.Sorted(maps.Keys(values)) {
+		v := values[name]
+		var single *string
+		switch name {
+		case "where":
+			req.Where = v
+			continue
+		case "type":
+			single = &req.Type
+		case "since":
+			single = &req.Since
+		case "absent":
+			single = &req.Absent
+		default:
+			return req, &problem{"unknown-param", name, fmt.Sprintf("unknown parameter %q: the parameters are type, where, since and absent", name)}
+		}
+		if len(v) > 1 {
+			return req, &problem{"bad-" + name, name, name + " may be given once; where is the parameter that repeats"}
+		}
+		*single = v[0]
+	}
+	return req, nil
+}
+
+func (s *Server) answer(w http.ResponseWriter, r *http.Request, req request) {
+	q := store.Query{Type: req.Type, Since: req.Since}
+	for _, text := range req.Where {
+		cond, err := filter.Parse(text)
+		if err != nil {
+			fail(w, http.StatusBadRequest, "bad-where", "where", err.Error())
+			return
+		}
+		q.Where = append(q.Where, cond)
+	}
+	var window time.Duration
+	if req.Absent != "" {
+		var err error
+		if window, err = time.ParseDuration(req.Absent); err != nil || window <= 0 || window > MaxAbsent {
+			fail(w, http.StatusBadRequest, "bad-absent", "absent", fmt.Sprintf("%q is not a window: use a duration such as 500ms or 3s, at most %s", req.Absent, MaxAbsent))
+			return
+		}
+	}
+
+	var (
+		records []store.Record
+		body    eventsBody
+		err     error
+	)
+	if window > 0 {
+		var held bool
+		records, body.Cursor, held, err = s.Store.Absent(r.Context(), q, window)
+		body.Absent = &absentBody{Window: window.String(), Held: held}
+	} else {
+		records, body.Cursor, err = s.Store.Find(q)
+	}
+	switch {
+	case errors.Is(err, store.ErrCursor):
+		fail(w, http.StatusBadRequest, "bad-since", "since", fmt.Sprintf("%q is %v", req.Since, err))
+		return
+	case err != nil:
+		return // the caller went away during an absent window
+	}
+	body.Count = len(records)
+	body.Events = make([]Event, len(records))
+	for i, rec := range records {
+		body.Events[i] = EventOf(rec)
+	}
+	write(w, http.StatusOK, body)
+}
+
+// EventOf renders a stored event.
+func EventOf(rec store.Record) Event {
+	return Event{ID: rec.ID, Type: rec.Type, Source: rec.Source, Time: rec.Time, Data: rec.Data, Valid: rec.Valid, Errors: rec.Errors}
+}
+
+func (s *Server) health(w http.ResponseWriter, _ *http.Request) {
+	body := healthBody{Status: "ok", Version: s.Version, Adapter: s.Adapter, Buffered: s.Store.Len()}
+	status := http.StatusOK
+	if !s.ready.Load() {
+		body.Status, status = "starting", http.StatusServiceUnavailable
+	}
+	write(w, status, body)
+}
+
+func only(method string, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != method {
+			w.Header().Set("Allow", method)
+			fail(w, http.StatusMethodNotAllowed, "method-not-allowed", "", r.URL.Path+" takes "+method)
+			return
+		}
+		next(w, r)
+	}
+}
+
+func fail(w http.ResponseWriter, status int, code, param, message string) {
+	write(w, status, errorBody{Error: errorDetail{Code: code, Param: param, Message: message}})
+}
+
+func write(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(body)
+}

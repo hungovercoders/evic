@@ -1,0 +1,55 @@
+# Requests for the events evic heard (https://github.com/hungovercoders/evic).
+# Written by `evic init --apic`; yours to edit. The API is documented in
+# https://github.com/hungovercoders/evic/blob/main/docs/http-api.md
+#
+# evicUrl is where `evic serve` listens: override it per environment in
+# http-client.env.json. evicCursor is "start", every event evic holds, until
+# "I am watching for events" captures one; from then on only later events
+# count.
+@evicUrl = http://127.0.0.1:4010
+@evicCursor = start
+
+### Start watching: events heard before this are ignored from now on
+# @name events-watch
+# @step I am watching for events
+# @assert status == 200
+# @capture evicCursor = body.$.cursor
+GET {{evicUrl}}/v1/events
+
+### An event was published: polls until it arrives
+# @name event-published
+# @step a {type} event is published for {field} {value}
+# @retry 20 250ms
+# @assert status == 200
+# @assert body.$.count >= 1
+# @assert body.$.events[0].valid != false
+POST {{evicUrl}}/v1/events/search
+Content-Type: application/json
+
+{
+  "type": "{{type}}",
+  "where": ["data.{{field}}:{{value}}"],
+  "since": "{{evicCursor}}"
+}
+
+### No event was published: watches for three seconds
+# @name event-not-published
+# @step no {type} event is published for {field} {value}
+# @assert status == 200
+# @assert body.$.count == 0
+POST {{evicUrl}}/v1/events/search
+Content-Type: application/json
+
+{
+  "type": "{{type}}",
+  "where": ["data.{{field}}:{{value}}"],
+  "since": "{{evicCursor}}",
+  "absent": "3s"
+}
+
+### Every event heard since watching began
+# @name events-heard
+# @step I list the events
+# @assert status == 200
+GET {{evicUrl}}/v1/events
+    ?since={{evicCursor}}

@@ -1,0 +1,26 @@
+# The payments API (./api). Events it publishes are checked in events.http.
+
+### Take a payment
+# @name create-payment
+# @step a payment of {amount} {currency} is taken
+# @assert status == 201
+# @assert body.$.status == pending
+# @capture paymentId = body.$.id
+POST {{baseUrl}}/payments
+Content-Type: application/json
+
+{"amount": {{amount}}, "currency": "{{currency}}"}
+
+### Settle it
+# @name settle-payment
+# @step the payment is settled
+# @assert status == 200
+# @assert body.$.status == settled
+POST {{baseUrl}}/payments/{{paymentId}}/settle
+
+### Cancel it
+# @name cancel-payment
+# @step the payment is cancelled
+# @assert status == 200
+# @assert body.$.status == cancelled
+POST {{baseUrl}}/payments/{{paymentId}}/cancel
