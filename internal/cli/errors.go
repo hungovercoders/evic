@@ -23,6 +23,7 @@ const (
 	CodeSkill     Code = "E106"
 	CodeNATS      Code = "E107"
 	CodeKafka     Code = "E108"
+	CodeTerminal  Code = "E109"
 	CodeFailure   Code = "E200"
 	CodeAWS       Code = "E201"
 	CodeOpen      Code = "E202"
@@ -84,6 +85,9 @@ var Catalogue = []Entry{
 	{CodeKafka, exitUsage, "Kafka cluster or topic cannot be used",
 		"Give --kafka a broker such as localhost:9092, and --topic a topic to read with it.",
 		"`--kafka` is not a list of brokers evic can use (`host:port` or `tls://host:port`, separated by commas), no `--topic` was given with it or one is not a name Kafka allows, `--topic` was given without `--kafka`, `--kafka` was given together with a bus or `--nats`, `KAFKA_SASL_MECHANISM` is not one evic speaks, or the file `KAFKA_CA` names cannot be read. Nothing has been connected to when this is reported; a cluster that cannot be reached, refuses evic or has no such topic is [E202](#e202). See [listening on Kafka](cli.md#listening-on-kafka)."},
+	{CodeTerminal, exitUsage, "not a terminal",
+		"Run evic ui in a terminal; in a script or a pipeline use evic serve, or evic tail for JSON lines.",
+		"`evic ui` draws on a terminal and reads keys from one, and its input or output is something else: a pipe, a file, a CI job. It is the one command that is interactive, and it has no `--json`. Everything it shows is there without it: `evic serve` logs each event and answers at `/v1/events`, and `evic tail` prints each as a line of JSON."},
 	{CodeFailure, exitFailure, "failed",
 		"The message says what went wrong; if it is unclear, please open an issue.",
 		"evic could not do what was asked, without a more specific code. It should be rare: if you meet one, the message is worth an issue so it can get a code of its own."},

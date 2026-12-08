@@ -16,7 +16,9 @@
 - Keep new dependencies permissive (MIT, BSD, Apache-2.0). Anything
   reciprocal — GPL or LGPL — would change evic's own terms, so it is off
   the table for a statically linked binary. Today the binary holds cobra
-  and pflag, `google/jsonschema-go` and `yaml.v3`.
+  and pflag, `google/jsonschema-go`, `yaml.v3`, and `golang.org/x/term`
+  with `golang.org/x/sys` beneath it (BSD-3-Clause, the Go project's),
+  which `evic ui` needs for raw mode and the terminal's size.
 - The EventBridge adapter adds nothing to that list: it signs its own
   requests and speaks AWS's JSON protocols with the standard library,
   written from AWS's documentation. An AWS SDK would be Apache-2.0 and

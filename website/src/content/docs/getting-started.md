@@ -99,6 +99,10 @@ It joins no consumer group and leaves nothing on the cluster. A message
 that is not a CloudEvent is named after its topic:
 see [Listening on Kafka](cli.md#listening-on-kafka).
 
+`evic ui` takes the same flags as `evic serve` and does the same job
+with a screen: events are listed as they arrive, and the one under the
+cursor is opened beside them. See [`evic ui`](cli.md#evic-ui).
+
 `evic tail payments`, `evic tail --nats …` or `evic tail --kafka …` prints events as JSON
 lines, for looking rather than testing.
 

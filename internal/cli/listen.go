@@ -43,7 +43,7 @@ func loadContracts(dir string) (*contracts.Set, error) {
 // pump moves events from the adapter into the store until ctx ends,
 // telling heard about each one. A message evic cannot read is reported
 // and skipped: one bad event must not end a test run.
-func (a *App) pump(ctx context.Context, adapter broker.Adapter, set *contracts.Set, st *store.Store, heard func(store.Record)) error {
+func (a *App) pump(ctx context.Context, adapter broker.Adapter, set *contracts.Set, st *store.Store, heard func(store.Record), skipped func(error)) error {
 	for {
 		msgs, err := adapter.Receive(ctx)
 		if err != nil {
@@ -55,7 +55,7 @@ func (a *App) pump(ctx context.Context, adapter broker.Adapter, set *contracts.S
 		for _, m := range msgs {
 			ev, err := envelope.Read(m)
 			if err != nil {
-				fmt.Fprintf(a.Stderr, "skipped a message: %v\n", err)
+				skipped(err)
 				continue
 			}
 			valid, problems := set.Validate(ev.Type, ev.Data)
@@ -188,6 +188,11 @@ type listening struct {
 	// started is told the base URL and the adapter once events will be caught.
 	started func(url, adapter string)
 	heard   func(store.Record)
+	// skipped is told about a message evic could not read; nil says so
+	// on stderr.
+	skipped func(error)
+	// ctx, when set, ends the run when it ends, as well as Ctrl-C.
+	ctx context.Context
 }
 
 // listen opens the adapter, serves HTTP and pumps events until the
@@ -199,6 +204,12 @@ func (a *App) listen(l listening) error {
 	}
 	ctx, stop := a.context()
 	defer stop()
+	if l.ctx != nil {
+		defer context.AfterFunc(l.ctx, stop)()
+	}
+	if l.skipped == nil {
+		l.skipped = func(err error) { fmt.Fprintf(a.Stderr, "skipped a message: %v\n", err) }
+	}
 
 	st := store.New(l.buffer)
 	srv := &server.Server{Store: st, Version: Version, Adapter: adapter.Name(), Ingest: ingest}
@@ -225,7 +236,7 @@ func (a *App) listen(l listening) error {
 	}
 
 	pumped := make(chan error, 1)
-	go func() { pumped <- a.pump(ctx, adapter, l.set, st, l.heard) }()
+	go func() { pumped <- a.pump(ctx, adapter, l.set, st, l.heard, l.skipped) }()
 	select {
 	case err = <-pumped:
 	case err = <-served:

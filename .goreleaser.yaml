@@ -112,6 +112,7 @@ homebrew_casks:
       - man/evic-skill-install.1
       - man/evic-skill.1
       - man/evic-tail.1
+      - man/evic-ui.1
       - man/evic-version.1
       - man/evic.1
     completions:

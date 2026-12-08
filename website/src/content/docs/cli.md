@@ -221,6 +221,41 @@ deliveries to `POST /v1/ingest`. Nothing is kept: there is `/v1/health` (and
 `/v1/ingest` when there is no bus or server), and no `/v1/events`. It runs
 until interrupted, then cleans up and exits `0`.
 
+## `evic ui`
+
+```sh
+evic ui [the flags of evic serve, bar --quiet]
+```
+
+`ui` is `serve` with a screen. It listens exactly as `serve` does, on
+`POST /v1/ingest`, a bus, NATS or Kafka, and answers the same
+[HTTP API](http-api.md) at the same address, so tests run against it
+unchanged. What it adds is something to watch:
+
+![evic ui: three events listed, the second one selected and marked as breaking its contract, with its envelope, the contract error and its payload beside the list](assets/evic-ui.svg)
+
+The list is every event evic holds, newest last, marked `✓` when it
+matches its contract, `✗` when it breaks it and `·` when no contract
+covers its type. Beside it (beneath it on a narrow terminal) is the
+event under the cursor: its envelope, what its contract says, its
+payload, and the request that asks evic for events of its type.
+
+| Key | Does |
+| --- | --- |
+| `↑` `↓`, or `k` `j` | Move. `PgUp`, `PgDn` and space move a screen; `g` and `G`, or `Home` and `End`, go to the oldest and the newest |
+| `/` | Filter. Text matches an event's type, source or id; text with a colon in it is a [`where` condition](where.md), such as `data.paymentId:p-1`. `Enter` applies it and `Esc` leaves it as it was |
+| `i` | Show only events that break their contract |
+| `Esc` | Clear the filter |
+| `f` | Stop following the newest event, or start again. Moving up stops it, and reaching the newest starts it |
+| `Tab` or `Enter` | Move to the detail, where the same keys scroll it, and back |
+| `q` or `Ctrl-C` | Quit; evic cleans up as `serve` does and exits `0` |
+
+`ui` is the one interactive command. It needs a terminal on its input
+and its output, it has no `--json`, and without a terminal it exits `2`
+with [E109](errors.md#e109): in a script or a pipeline use `serve`, or
+`tail` for JSON lines. It draws in colour unless `NO_COLOR` is set. The
+list holds `--buffer` events, as the API does.
+
 ## `evic init --apic`
 
 ```sh
@@ -381,6 +416,26 @@ evic tail [bus] [flags]
 | `--kafka` |  | read from this Kafka cluster (host:port or tls://host:port, comma-separated) instead of a bus or POST /v1/ingest |
 | `--nats` |  | listen on this NATS server (nats://host:port or tls://host:port) instead of a bus or POST /v1/ingest |
 | `--pattern` |  | file holding an EventBridge event pattern; with a bus, only matching events are printed |
+| `--subject` | `[]` | NATS subject to listen on, wildcards allowed; repeat for more (with --nats; default every subject) |
+| `--topic` | `[]` | Kafka topic to read, from where it ends now; repeat for more (with --kafka) |
+
+### `evic ui`
+
+Listen as serve does, and watch the events arrive on a full-screen terminal UI.
+
+```sh
+evic ui [flags]
+```
+
+| Flag | Default | Means |
+| --- | --- | --- |
+| `--addr` | `127.0.0.1:4010` | address to listen on (port 0 picks a free one) |
+| `--buffer` | `1000` | how many events to keep; the oldest are dropped first |
+| `--bus` |  | listen on this EventBridge bus (a name or an ARN) instead of POST /v1/ingest |
+| `--contracts` |  | directory of AsyncAPI 3 documents to validate payloads against |
+| `--kafka` |  | read from this Kafka cluster (host:port or tls://host:port, comma-separated) instead of POST /v1/ingest |
+| `--nats` |  | listen on this NATS server (nats://host:port or tls://host:port) instead of POST /v1/ingest |
+| `--pattern` |  | file holding an EventBridge event pattern; with --bus, only matching events are caught |
 | `--subject` | `[]` | NATS subject to listen on, wildcards allowed; repeat for more (with --nats; default every subject) |
 | `--topic` | `[]` | Kafka topic to read, from where it ends now; repeat for more (with --kafka) |
 
