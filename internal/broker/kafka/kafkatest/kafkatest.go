@@ -313,7 +313,7 @@ func (c *Cluster) metadata(in *reader, out *writer) {
 	out.int32(int32(len(c.listeners))) //nolint:gosec // a handful of brokers
 	for id, ln := range c.listeners {
 		host, port, _ := net.SplitHostPort(ln.Addr().String())
-		number, _ := strconv.Atoi(port)
+		number, _ := strconv.ParseInt(port, 10, 32)
 		out.int32(int32(id)) //nolint:gosec // a handful of brokers
 		out.str(host)
 		out.int32(int32(number)) //nolint:gosec // a port
