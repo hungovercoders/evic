@@ -2,8 +2,10 @@
 
 What each evic command does, its flags and what it prints. Every command
 takes `--json` and works with no terminal. Exit codes: `0` ok, `1` evic
-could not do what was asked, `2` usage. `evic <command> --help` has the
-same ground.
+could not do what was asked, `2` usage; an error carries a stable code,
+listed in [errors.md](errors.md). `evic <command> --help` has the same
+ground, [the last section](#commands-and-flags) is generated from it, and
+[cheatsheet.md](cheatsheet.md) is the one-page version.
 
 ## `evic serve`
 
@@ -134,3 +136,142 @@ an environment in `http-client.env.json` can override. An existing
 ## `evic version`
 
 Prints `evic <version>`, or `{"version": "..."}` with `--json`.
+
+## `evic mcp`
+
+```sh
+evic mcp [--url http://127.0.0.1:4010]
+claude mcp add evic -- evic mcp
+```
+
+A [Model Context Protocol](https://modelcontextprotocol.io/) server on
+stdin and stdout, for an agent that calls tools rather than running
+commands. It holds nothing itself: its tools ask the `evic serve`
+listening at `--url`, over the same [HTTP API](http-api.md) an
+`events.http` file uses.
+
+| Tool | Takes | Returns |
+| --- | --- | --- |
+| `events` | `type`, `where` (an array of `<path>:<value>`), `since`, `absent`, all optional | What `POST /v1/events/search` returns: `count`, `cursor`, `events`, and `absent` when a window was asked for |
+| `health` | nothing | What `GET /v1/health` returns |
+
+Both only read. A request evic refuses (a bad `where`, say) comes back as
+a tool error carrying evic's own error body, so the agent can correct
+it; when evic cannot be reached the error carries the code
+[E205](errors.md#e205), and `evic mcp` keeps running, so start `evic
+serve` and call again. `--json` changes nothing: the protocol is JSON
+already. evic speaks the protocol itself rather than through an SDK.
+
+## `evic skill`
+
+```sh
+evic skill [--json]
+evic skill install [-C dir] [--force]
+```
+
+Prints `SKILL.md` of the evic [Agent Skill](https://agentskills.io/),
+the briefing an AI agent reads before working with events; `--json`
+gives every file of it. `install` writes it into `.claude/skills/evic`
+and `.agents/skills/evic` of the project, where agents that load skills
+find it, and leaves an installed copy alone unless `--force` is given.
+The skill is `skills/evic` of this repository, compiled into the binary;
+its `references/cheatsheet.md` is [the cheat sheet](cheatsheet.md).
+
+## Commands and flags
+
+<!-- BEGIN GENERATED: go run ./scripts/clidocs (task docs:cli) rewrites this section; edit the flags in internal/cli instead -->
+
+Every command also takes the global flags:
+
+| Flag | Default | Means |
+| --- | --- | --- |
+| `--json` |  | machine-readable JSON output |
+
+### `evic init`
+
+Write events.http into an apic project.
+
+```sh
+evic init [flags]
+```
+
+| Flag | Default | Means |
+| --- | --- | --- |
+| `--apic` |  | write events.http for an apic project |
+| `-C, --dir` | `.` | the apic project's directory |
+| `--force` |  | overwrite an existing events.http |
+| `--url` | `http://127.0.0.1:4010` | where evic serve listens, for the file's evicUrl |
+
+### `evic mcp`
+
+Serve evic's events to an AI agent as Model Context Protocol tools.
+
+```sh
+evic mcp [flags]
+```
+
+| Flag | Default | Means |
+| --- | --- | --- |
+| `--url` | `http://127.0.0.1:4010` | where evic serve is listening |
+
+### `evic serve`
+
+Listen for events and answer questions about them over HTTP.
+
+```sh
+evic serve [flags]
+```
+
+| Flag | Default | Means |
+| --- | --- | --- |
+| `--addr` | `127.0.0.1:4010` | address to listen on (port 0 picks a free one) |
+| `--buffer` | `1000` | how many events to keep; the oldest are dropped first |
+| `--bus` |  | listen on this EventBridge bus (a name or an ARN) instead of POST /v1/ingest |
+| `--contracts` |  | directory of AsyncAPI 3 documents to validate payloads against |
+| `--pattern` |  | file holding an EventBridge event pattern; with --bus, only matching events are caught |
+| `--quiet` |  | do not log each event to stderr |
+
+### `evic skill`
+
+Print the Agent Skill that briefs an AI agent on evic.
+
+```sh
+evic skill [name]
+```
+
+### `evic skill install`
+
+Write the skill into a project, where agents that load skills find it.
+
+```sh
+evic skill install [name] [flags]
+```
+
+| Flag | Default | Means |
+| --- | --- | --- |
+| `-C, --dir` | `.` | the project's directory |
+| `--force` |  | replace an installed skill |
+
+### `evic tail`
+
+Print events as JSON lines as they arrive.
+
+```sh
+evic tail [bus] [flags]
+```
+
+| Flag | Default | Means |
+| --- | --- | --- |
+| `--addr` | `127.0.0.1:4010` | address to listen on (port 0 picks a free one) |
+| `--contracts` |  | directory of AsyncAPI 3 documents to validate payloads against |
+| `--pattern` |  | file holding an EventBridge event pattern; with a bus, only matching events are printed |
+
+### `evic version`
+
+Print the version.
+
+```sh
+evic version
+```
+
+<!-- END GENERATED -->

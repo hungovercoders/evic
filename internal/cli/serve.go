@@ -46,7 +46,7 @@ It runs until interrupted. Each event is logged to stderr as it arrives;
 		Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			if buffer < 1 {
-				return usagef("--buffer must be at least 1")
+				return usagef(CodeFlag, "--buffer must be at least 1")
 			}
 			set, err := loadContracts(contractsDir)
 			if err != nil {

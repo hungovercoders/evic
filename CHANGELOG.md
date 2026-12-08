@@ -6,6 +6,11 @@ What changed in each release of evic, newest first. A release's notes on GitHub 
 
 ### Added
 
+- `evic mcp` serves what evic heard to an AI agent as Model Context Protocol tools, `events` and `health`, asking a running `evic serve`.
+- `evic skill` prints the evic Agent Skill and `evic skill install` writes it into a project's `.claude/skills` and `.agents/skills`.
+- Every error a command reports carries a stable code (`E101`, `E202`, …), with a hint and a link; [docs/errors.md](docs/errors.md) lists them. With `--json` the error object gains `code`, `hint` and `docs` beside `error` and `exit`.
+- JSON Schemas for the API's answers, an event, the search body and the `--json` error object, in `schemas/`.
+- Man pages in the release archives, and a one-page [cheat sheet](docs/cheatsheet.md).
 - `evic serve --bus <name>` listens on an Amazon EventBridge bus instead of `POST /v1/ingest`. It puts a temporary rule and SQS queue on the bus, named `evic-<random>`, is ready only once a probe event has come back through them, and removes them on Ctrl-C and `SIGTERM`. `--pattern <file>` narrows it to an EventBridge event pattern; the default is every event. `evic tail <bus>` prints the bus's events as JSON lines. [docs/cli.md](docs/cli.md#listening-on-a-bus) has the settings it reads and the IAM permissions it needs.
 - AWS is reached with the standard settings (`AWS_REGION`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` or static keys in the shared credentials file, `AWS_PROFILE`, `AWS_ENDPOINT_URL`, `AWS_CA_BUNDLE`), so an emulator works as AWS does. There is no AWS SDK in the binary; SSO, assumed-role and instance credentials are not read yet.
 - `evic serve` listens for events delivered to `POST /v1/ingest`, keeps the latest in memory (`--buffer`, 1000 by default) and answers questions about them. CloudEvents, structured or binary mode, and EventBridge events are both read, and either way the payload is under `data`.

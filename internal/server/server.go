@@ -97,6 +97,14 @@ type healthBody struct {
 	Buffered int    `json:"buffered"`
 }
 
+// Shapes are the bodies the API reads and writes, by name, for the
+// generator that publishes their JSON Schemas (scripts/schemas).
+func Shapes() map[string]any {
+	return map[string]any{
+		"events": eventsBody{}, "event": Event{}, "error": errorBody{}, "health": healthBody{}, "search": request{},
+	}
+}
+
 // request is a query in either transport: the parameters of GET
 // /v1/events or the JSON body of POST /v1/events/search.
 type request struct {

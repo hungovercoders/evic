@@ -1,0 +1,137 @@
+package cli
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// mcpSession runs evic mcp over the given lines of input and returns the
+// result of each answer, by request id.
+func mcpSession(t *testing.T, url string, lines ...string) map[float64]map[string]any {
+	t.Helper()
+	var out, errs safeBuffer
+	a := New()
+	a.Stdout, a.Stderr, a.Stdin = &out, &errs, strings.NewReader(strings.Join(lines, "\n")+"\n")
+	if code := a.Run([]string{"mcp", "--url", url}); code != exitOK {
+		t.Fatalf("evic mcp exited %d: %s", code, errs.String())
+	}
+	answers := map[float64]map[string]any{}
+	for _, line := range strings.Split(strings.TrimSpace(out.String()), "\n") {
+		var msg struct {
+			ID     float64
+			Result map[string]any
+		}
+		if err := json.Unmarshal([]byte(line), &msg); err != nil {
+			t.Fatalf("stdout holds a line that is not a protocol message: %s", line)
+		}
+		answers[msg.ID] = msg.Result
+	}
+	return answers
+}
+
+func call(id int, tool, arguments string) string {
+	return `{"jsonrpc":"2.0","id":` + string(rune('0'+id)) + `,"method":"tools/call","params":{"name":"` + tool + `","arguments":` + arguments + `}}`
+}
+
+func TestMCP(t *testing.T) {
+	url, _, _, wait := start(t, "serve", "--quiet")
+	defer wait()
+	send(t, "POST", url+"/v1/ingest", settled)
+	eventually(t, "the event is held", func() bool {
+		_, body := send(t, "GET", url+"/v1/events", "")
+		return strings.Contains(body, `"count":1`)
+	})
+
+	got := mcpSession(t, url,
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`,
+		`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
+		call(3, "health", `{}`),
+		call(4, "events", `{"type":"PaymentSettled","where":["data.paymentId:p-1a"]}`),
+		call(5, "events", `{"type":"PaymentFailed","absent":"10ms"}`),
+		call(6, "events", `{"where":["nonsense"]}`))
+
+	if info := got[1]["serverInfo"].(map[string]any); info["name"] != "evic" || !strings.Contains(got[1]["instructions"].(string), "cursor") {
+		t.Errorf("initialize: %v", got[1])
+	}
+	var names []string
+	for _, tool := range got[2]["tools"].([]any) {
+		names = append(names, tool.(map[string]any)["name"].(string))
+	}
+	if strings.Join(names, ",") != "events,health" {
+		t.Errorf("the tools are %v", names)
+	}
+	if health := got[3]["structuredContent"].(map[string]any); health["status"] != "ok" || health["adapter"] != "webhook" || got[3]["isError"] != false {
+		t.Errorf("health: %v", got[3])
+	}
+	found := got[4]["structuredContent"].(map[string]any)
+	if found["count"] != float64(1) || found["cursor"] == "" || found["events"].([]any)[0].(map[string]any)["id"] != "e-1" {
+		t.Errorf("events: %v", found)
+	}
+	if absent := got[5]["structuredContent"].(map[string]any)["absent"].(map[string]any); absent["held"] != true {
+		t.Errorf("an absent window: %v", got[5])
+	}
+	// evic refusing the question is a tool error carrying evic's own body.
+	refused := got[6]
+	if refused["isError"] != true || refused["structuredContent"].(map[string]any)["error"].(map[string]any)["code"] != "bad-where" {
+		t.Errorf("a bad where: %v", refused)
+	}
+}
+
+func TestMCPSaysWhenEvicIsNotThere(t *testing.T) {
+	got := mcpSession(t, "http://127.0.0.1:1", call(1, "health", `{}`))
+	result := got[1]["structuredContent"].(map[string]any)
+	if got[1]["isError"] != true || result["code"] != string(CodeServer) || !strings.Contains(result["error"].(string), "not reachable at http://127.0.0.1:1") {
+		t.Errorf("an unreachable evic: %v", got[1])
+	}
+}
+
+func TestSkill(t *testing.T) {
+	code, stdout, _ := run(t, "skill")
+	if code != exitOK || !strings.HasPrefix(stdout, "---\nname: evic\n") {
+		t.Errorf("skill: exit %d %.60q", code, stdout)
+	}
+	code, stdout, _ = run(t, "skill", "--json")
+	var out struct {
+		Name   string
+		Files  map[string]string
+		Skills []string
+	}
+	if code != exitOK || json.Unmarshal([]byte(stdout), &out) != nil || out.Name != "evic" || len(out.Skills) != 1 ||
+		out.Files["SKILL.md"] == "" || !strings.Contains(out.Files["references/cheatsheet.md"], "# Cheat sheet") {
+		t.Errorf("skill --json: exit %d %.200s", code, stdout)
+	}
+
+	dir := t.TempDir()
+	code, stdout, stderr := run(t, "skill", "install", "-C", dir)
+	if code != exitOK || !strings.Contains(stdout, filepath.Join(dir, ".claude", "skills", "evic")) {
+		t.Fatalf("install: exit %d %s %s", code, stdout, stderr)
+	}
+	for _, base := range SkillDirs {
+		for _, file := range []string{"SKILL.md", filepath.Join("references", "cheatsheet.md")} {
+			if _, err := os.Stat(filepath.Join(dir, base, "evic", file)); err != nil {
+				t.Errorf("install did not write %s under %s", file, base)
+			}
+		}
+	}
+	// It leaves an installed skill alone, and writes nothing at all.
+	mine := filepath.Join(dir, ".claude", "skills", "evic", "SKILL.md")
+	_ = os.WriteFile(mine, []byte("edited"), 0o600)
+	if code, _, stderr := run(t, "skill", "install", "-C", dir); code != exitUsage || !strings.Contains(stderr, "--force") {
+		t.Errorf("a second install: exit %d %s", code, stderr)
+	}
+	if got, _ := os.ReadFile(mine); string(got) != "edited" {
+		t.Error("a refused install overwrote the skill")
+	}
+	code, stdout, _ = run(t, "skill", "install", "-C", dir, "--force", "--json")
+	var installed struct{ Written []string }
+	if code != exitOK || json.Unmarshal([]byte(stdout), &installed) != nil || len(installed.Written) != 4 {
+		t.Errorf("install --force --json: exit %d %s", code, stdout)
+	}
+	if got, _ := os.ReadFile(mine); string(got) == "edited" {
+		t.Error("--force did not replace the skill")
+	}
+}

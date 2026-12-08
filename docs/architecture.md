@@ -9,7 +9,9 @@ contracts a change is checked against.
 | Package | Owns | Imports |
 | --- | --- | --- |
 | `cmd/evic` | `main`: calls `cli.Main` | `cli` |
-| `internal/cli` | The commands, flags, exit codes and what is printed; the listen loop `serve` and `tail` share (`listen.go`) | everything below |
+| `internal/cli` | The commands, flags, exit codes, the error catalogue (`errors.go`) and what is printed; the listen loop `serve` and `tail` share (`listen.go`) | everything below |
+| `internal/mcp` | A Model Context Protocol server over stdio: `initialize`, `tools/list`, `tools/call`. No SDK | nothing of evic's |
+| `skills` | The Agent Skill `evic skill` prints and installs, embedded | nothing of evic's |
 | `internal/server` | The HTTP API: routes, parameters, response and error bodies | `store`, `filter`, `contracts` |
 | `internal/store` | The events held, cursors, queries and absent windows | `envelope`, `filter`, `contracts` |
 | `internal/filter` | The `where` syntax: parsing and matching | nothing of evic's |
@@ -121,8 +123,10 @@ Three things are public and are changed only deliberately:
    adapter failed, a file could not be written); `2` usage (a bad flag, a
    contracts directory with nothing in it, an address that cannot be
    bound). `serve` and `tail` exit `0` when interrupted.
-3. **`--json` output**: `version` and `init` print one JSON document on
-   stdout; an error is `{"error", "exit"}` on stderr; `serve --json` logs
+3. **`--json` output**: `version`, `init` and `skill` print one JSON
+   document on stdout; an error is `{"error", "exit", "code", "hint",
+   "docs"}` on stderr, `code` being its entry in the catalogue
+   ([errors.md](errors.md)); `serve --json` logs
    one JSON object per line on stderr, the first being `{"listening",
    "adapter", "contracts"}`, which `scripts/integration` reads to find the
    port; it is written only once events will be caught. `tail` prints events as JSON lines on stdout with or without it.
@@ -131,5 +135,32 @@ Three things are public and are changed only deliberately:
 
 One file in `internal/cli`, added to the root in `root.go`; it must work
 with no terminal and honour `--json`; a usage mistake returns
-`usagef(...)` so it exits `2`; a test in `cli_test.go` that runs it
-through `App.Run`; a section in [cli.md](cli.md) and a line in `CHANGELOG.md`.
+`usagef(CodeX, ...)` so it exits `2`, and a failure `failf(CodeX, ...)`;
+a test that runs it through `App.Run`; a section in [cli.md](cli.md),
+`task docs:cli`, a line in [cheatsheet.md](cheatsheet.md) and one in
+`CHANGELOG.md`.
+
+## Errors and generated files
+
+Every error a command returns carries a code from `Catalogue` in
+`internal/cli/errors.go`: E1xx is the command line (exit 2), E2xx a
+failure (exit 1). A new code needs its entry there and a case in
+`errors_test.go`, which runs a real command for every code. A code never
+changes meaning.
+
+Four things are generated, each with a test that fails when the
+committed copy is stale: `docs/errors.md` from the catalogue (`task
+docs:errors`), the last section of `docs/cli.md` from the command tree
+(`task docs:cli`), `schemas/` from the server's response types (`task
+schemas`) and the skill's `references/cheatsheet.md` from
+`docs/cheatsheet.md` (`task skill`). `task man` writes man pages from the
+command tree, for the release archives.
+
+## The agent surface
+
+`evic mcp` (`cli/mcp.go` on `internal/mcp`) serves two read-only tools,
+`events` and `health`, that ask a running `evic serve` over the HTTP
+API: it is a client of the contract, not a second way in, so it cannot
+drift from what `events.http` sees. `skills/evic` is the Agent Skill;
+`SKILL.md` is hand-written and a test checks every command it shows
+exists.

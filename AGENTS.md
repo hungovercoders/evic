@@ -15,7 +15,11 @@ EventBridge alike; `internal/filter` is the `where` syntax;
 `internal/store` holds the events with their cursors and absent windows;
 `internal/contracts` reads AsyncAPI 3 documents and validates payloads;
 `internal/server` is the HTTP API; `internal/cli` holds the commands (one
-file per command, plus `events.http`, the file `evic init --apic` writes);
+file per command, plus `events.http`, the file `evic init --apic` writes)
+and the error catalogue; `internal/mcp` is the protocol behind `evic mcp`;
+`skills/evic` is the Agent Skill `evic skill` installs; `schemas/` are the
+generated JSON Schemas of the API's bodies; the generators are under
+`scripts/`;
 `examples/payments` is the sample project the integration test runs, with
 its API under `api/`; `scripts/integration` is that test; `docs/` is
 reference for working on evic and for the API.
@@ -33,12 +37,14 @@ them), and the AsyncAPI reader is a hand-written walker, not a library.
 - `task race`, `task cover`, `task vuln`: the race detector, `coverage.out` with a per-package summary, govulncheck
 - `task check`: what CI runs bar the integration test — lint, test, race and licences
 - `task ss:hygiene:test`: the slopstopper hygiene suite, which the pre-push hook runs once `git config core.hooksPath .githooks` is set; `task --list` shows every `ss:*` check
+- Generated files each have a task and a test that fails when they are stale: `task docs:cli` (the last section of `docs/cli.md`), `task docs:errors` (`docs/errors.md`), `task schemas` (`schemas/`), `task skill` (the skill's cheat sheet)
 - `task example:init`: rewrites `examples/payments/events.http` from `evic init --apic`; a test fails when it is stale
 
 ## Conventions
 
 - The HTTP API under `/v1` is a public contract, and `events.http` files in other people's repositories depend on it. Within `/v1` a change may only add. `internal/server/contract_test.go` pins every response byte for byte: a change to an existing expectation there is a breaking change and belongs under `/v2`. Document any addition in `docs/http-api.md` in the same change.
-- New commands need a section in `docs/cli.md`; a new or changed flag needs its row there.
+- New commands need a section in `docs/cli.md` and a line in `docs/cheatsheet.md`; a new or changed flag needs its row there and `task docs:cli`.
+- A new error gets a code from the catalogue: `usagef(CodeX, …)` or `failf(CodeX, …)`, never a bare error; a new code needs an entry in `Catalogue` and a case in `internal/cli/errors_test.go`, which runs a real command for every code.
 - The `where` syntax is part of that contract. New operators arrive as new parameters, never as new syntax inside `where`.
 - Broker code stays behind `broker.Adapter`. An adapter moves bytes and nothing else: reading an envelope is `internal/envelope`'s job, so every bus shares one reading. Nothing outside `internal/broker/<name>` may import a broker's SDK.
 - Exit codes (0 ok, 1 failed, 2 usage) and `--json` output are a public contract too. Every command works non-interactively. `serve` and `tail` run until interrupted and must clean up and exit 0 on Ctrl-C.

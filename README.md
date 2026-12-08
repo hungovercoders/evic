@@ -46,7 +46,9 @@ go install github.com/hungovercoders/evic/cmd/evic@latest         # Go 1.26+
 - **Contracts.** `--contracts <dir>` checks each payload against its
   AsyncAPI 3 message and reports `valid` and `errors`.
 - **`evic tail`** prints events as JSON lines; **`evic init --apic`**
-  writes `events.http` with the phrases above.
+  writes `events.http`.
+- **For agents**: `evic mcp` serves the events as tools, `evic skill
+  install` briefs an agent, and every error has a stable code.
 
 ## Documentation
 

@@ -21,6 +21,7 @@ type fakeAWS struct {
 	calls    []string
 	pattern  string
 	messages []string
+	gone     bool // the queue has been deleted underneath evic
 }
 
 func (f *fakeAWS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -53,6 +54,14 @@ func (f *fakeAWS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.mu.Unlock()
 		fmt.Fprint(w, `{"FailedEntryCount":0,"Entries":[{"EventId":"eb-1"}]}`)
 	case "ReceiveMessage":
+		f.mu.Lock()
+		gone := f.gone
+		f.mu.Unlock()
+		if gone {
+			w.WriteHeader(http.StatusBadRequest)
+			fmt.Fprint(w, `{"__type":"com.amazonaws.sqs#QueueDoesNotExist","message":"The specified queue does not exist."}`)
+			return
+		}
 		f.receive(w, r, in.WaitTimeSeconds)
 	default: // PutTargets, DeleteMessageBatch, RemoveTargets, DeleteRule, DeleteQueue
 		fmt.Fprint(w, `{}`)

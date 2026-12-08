@@ -32,7 +32,7 @@ func loadContracts(dir string) (*contracts.Set, error) {
 	}
 	set, err := contracts.Load(dir)
 	if err != nil {
-		return nil, usagef("--contracts: %v", err)
+		return nil, usagef(CodeContracts, "--contracts: %v", err)
 	}
 	return set, nil
 }
@@ -47,7 +47,7 @@ func (a *App) pump(ctx context.Context, adapter broker.Adapter, set *contracts.S
 			if ctx.Err() != nil {
 				return nil
 			}
-			return fmt.Errorf("%s: %w", adapter.Name(), err)
+			return failf(CodeListen, "%s: %w", adapter.Name(), err)
 		}
 		for _, m := range msgs {
 			ev, err := envelope.Read(m)
@@ -83,7 +83,7 @@ type source struct {
 func (s source) adapter() (broker.Adapter, http.Handler, error) {
 	if s.bus == "" {
 		if s.pattern != "" {
-			return nil, nil, usagef("--pattern filters a bus: give --bus as well")
+			return nil, nil, usagef(CodePattern, "--pattern filters a bus: give --bus as well")
 		}
 		hook := webhook.New()
 		return hook, hook.Handler(), nil
@@ -92,16 +92,16 @@ func (s source) adapter() (broker.Adapter, http.Handler, error) {
 	if s.pattern != "" {
 		raw, err := os.ReadFile(s.pattern)
 		if err != nil {
-			return nil, nil, usagef("--pattern: %v", err)
+			return nil, nil, usagef(CodePattern, "--pattern: %v", err)
 		}
 		if _, err := eventbridge.CheckPattern(raw); err != nil {
-			return nil, nil, usagef("--pattern: %s: %v", s.pattern, err)
+			return nil, nil, usagef(CodePattern, "--pattern: %s: %v", s.pattern, err)
 		}
 		pattern = raw
 	}
 	bus, err := eventbridge.New(eventbridge.Options{Bus: s.bus, Pattern: pattern})
 	if err != nil {
-		return nil, nil, fmt.Errorf("eventbridge: %w", err)
+		return nil, nil, failf(CodeAWS, "eventbridge: %w", err)
 	}
 	return bus, nil, nil
 }
@@ -133,7 +133,7 @@ func (a *App) listen(l listening) error {
 	srv := &server.Server{Store: st, Version: Version, Adapter: adapter.Name(), Ingest: ingest}
 	ln, err := net.Listen("tcp", l.addr)
 	if err != nil {
-		return usagef("--addr: %v", err)
+		return usagef(CodeAddr, "--addr: %v", err)
 	}
 	httpServer := &http.Server{Handler: l.routes(srv.Handler()), ReadHeaderTimeout: 10 * time.Second}
 	served := make(chan error, 1)
@@ -144,7 +144,7 @@ func (a *App) listen(l listening) error {
 		if ctx.Err() != nil {
 			return nil // interrupted while opening; Open has cleaned up
 		}
-		return fmt.Errorf("%s: %w", adapter.Name(), err)
+		return failf(CodeOpen, "%s: %w", adapter.Name(), err)
 	}
 	defer a.closeAdapter(adapter)
 	srv.Ready()

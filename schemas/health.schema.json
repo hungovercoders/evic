@@ -1,0 +1,30 @@
+{
+  "type": "object",
+  "properties": {
+    "status": {
+      "type": "string",
+      "description": "ok once events published from now on will be caught; starting before that."
+    },
+    "version": {
+      "type": "string",
+      "description": "evic's version."
+    },
+    "adapter": {
+      "type": "string",
+      "description": "What evic is listening with: webhook or eventbridge."
+    },
+    "buffered": {
+      "type": "integer",
+      "description": "How many events evic holds."
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/hungovercoders/evic/main/schemas/health.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The answer to GET /v1/health",
+  "required": [
+    "status",
+    "version",
+    "adapter",
+    "buffered"
+  ]
+}

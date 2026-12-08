@@ -1,0 +1,142 @@
+package cli
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+)
+
+// Code identifies a kind of error evic reports. Codes are stable: a
+// script or an agent can branch on one, and docs/errors.md (generated
+// from Catalogue) explains each.
+type Code string
+
+// The codes. E1xx is the command line (exit 2); E2xx is evic failing to
+// do what a well-formed command asked (exit 1).
+const (
+	CodeUsage     Code = "E100"
+	CodeFlag      Code = "E101"
+	CodeContracts Code = "E102"
+	CodeAddr      Code = "E103"
+	CodePattern   Code = "E104"
+	CodeInit      Code = "E105"
+	CodeSkill     Code = "E106"
+	CodeFailure   Code = "E200"
+	CodeAWS       Code = "E201"
+	CodeOpen      Code = "E202"
+	CodeListen    Code = "E203"
+	CodeWrite     Code = "E204"
+	CodeServer    Code = "E205"
+)
+
+// Entry is one row of the error catalogue.
+type Entry struct {
+	Code  Code
+	Exit  int
+	Title string // a few words, e.g. "bad flag or argument"
+	Hint  string // one line: what to do about it
+	About string // what it means and how it comes about, for docs/errors.md
+}
+
+// RepoURL is the repository, and DocsBase where its docs are published.
+const (
+	RepoURL  = "https://github.com/hungovercoders/evic"
+	DocsBase = RepoURL + "/blob/main/docs/"
+)
+
+// DocsURL is the errors page; an entry's anchor is its code in lower case.
+const DocsURL = DocsBase + "errors.md"
+
+// URL is the entry's address in the documentation.
+func (c Code) URL() string { return DocsURL + "#" + strings.ToLower(string(c)) }
+
+// Catalogue is every code, in order. docs/errors.md is generated from it
+// (task docs:errors), so a message and its documentation cannot drift.
+var Catalogue = []Entry{
+	{CodeUsage, exitUsage, "usage error",
+		"The message says what was wrong with the command; evic <command> --help shows what it takes.",
+		"A mistake on the command line without a more specific code. It should be rare: if you meet one, the message is worth an issue so it can get a code of its own."},
+	{CodeFlag, exitUsage, "bad flag or argument",
+		"Check the command's flags with evic <command> --help.",
+		"The command line could not be read: an unknown command or flag, a flag given a value of the wrong kind, an argument a command does not take (`evic serve extra`, two buses to `evic tail`), or a value out of range such as `--buffer 0`."},
+	{CodeContracts, exitUsage, "contracts cannot be read",
+		"Point --contracts at a directory holding at least one AsyncAPI 3 document (.yaml, .yml or .json).",
+		"`--contracts` names a directory that does not exist, holds no AsyncAPI 3 document, or holds one evic cannot use: not YAML or JSON, an `asyncapi` version other than 3, or a payload schema that does not compile. The message names the file. See [validation](validation.md)."},
+	{CodeAddr, exitUsage, "address cannot be bound",
+		"Give --addr a host:port that is free; port 0 picks one.",
+		"`--addr` is not an address (`host:port`), or the port is taken or not yours to bind. Another `evic serve` on the default `127.0.0.1:4010` is the usual cause: stop it, or give this one `--addr 127.0.0.1:0` and read the port from the first line it logs."},
+	{CodePattern, exitUsage, "event pattern cannot be used",
+		"Give --pattern a file holding one JSON object, an EventBridge event pattern, together with --bus.",
+		"`--pattern` was given without a bus to filter, names a file that cannot be read, or the file is not a JSON object. evic checks no more than that before it starts; whether EventBridge accepts the pattern is [E202](#e202)."},
+	{CodeInit, exitUsage, "nothing written",
+		"Say what to write (evic init --apic), and pass --force to replace a file that is already there.",
+		"`evic init` was given nothing to write, or the file it would write already exists. evic never overwrites a file unless told to: `events.http` is yours to edit once written."},
+	{CodeSkill, exitUsage, "skill cannot be installed",
+		"evic skill --json lists the skills evic carries; pass --force to replace an installed one.",
+		"`evic skill` or `evic skill install` was asked for a skill evic does not carry, or the skill is already installed in the directory and `--force` was not given."},
+	{CodeFailure, exitFailure, "failed",
+		"The message says what went wrong; if it is unclear, please open an issue.",
+		"evic could not do what was asked, without a more specific code. It should be rare: if you meet one, the message is worth an issue so it can get a code of its own."},
+	{CodeAWS, exitFailure, "AWS settings are incomplete",
+		"Set AWS_REGION, and AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY or static keys in the shared credentials file.",
+		"`--bus` needs to know where AWS is and who evic is to it, and something is missing or unusable: no credentials, no region, or a CA bundle that cannot be read. evic reads the standard `AWS_*` variables and the shared credentials and config files, static keys only: SSO, assumed roles and instance roles are not read, and `eval \"$(aws configure export-credentials --format env)\"` bridges them. Nothing has been created when this is reported. See [listening on a bus](cli.md#listening-on-a-bus)."},
+	{CodeOpen, exitFailure, "could not start listening",
+		"Check the bus's name, the region and the permissions the message names; evic has removed what it created.",
+		"The adapter could not be opened. With `--bus` that is AWS refusing a call (the bus does not exist in this account and region, the credentials are wrong or lack a permission, the event pattern is not one EventBridge accepts), the endpoint not answering, or the rule not delivering a probe event to its queue within a minute. The message carries AWS's own error code. evic removes the rule and the queue before it reports this; if that failed too, the message says so and names what to look for."},
+	{CodeListen, exitFailure, "stopped listening",
+		"Start evic again; if it keeps happening, the message says which call failed.",
+		"evic was listening and had to stop: three polls of the queue in a row failed, the queue was deleted underneath it, or a message could not be deleted. evic removes its rule and queue on the way out. Events published while it was not listening were not caught."},
+	{CodeWrite, exitFailure, "file cannot be written",
+		"Check the directory exists and is yours to write to.",
+		"A file evic was asked to write could not be: `events.http` for `evic init --apic`, or a skill for `evic skill install`. The message carries the operating system's reason."},
+	{CodeServer, exitFailure, "evic is not reachable",
+		"Start evic serve, or point --url at where it is listening.",
+		"A tool of `evic mcp` could not reach the `evic serve` it asks, at `--url`, or what answered there was not evic. It is reported in the tool's result, with this code, so the agent can start evic and call again; `evic mcp` itself keeps running."},
+}
+
+// Lookup returns a code's entry.
+func Lookup(c Code) (Entry, bool) {
+	for _, e := range Catalogue {
+		if e.Code == c {
+			return e, true
+		}
+	}
+	return Entry{}, false
+}
+
+// codedError is an error with its catalogue code.
+type codedError struct {
+	code Code
+	msg  string
+	err  error // what it wraps, if anything
+}
+
+func (e *codedError) Error() string { return e.msg }
+func (e *codedError) Unwrap() error { return e.err }
+
+// usagef is a mistake on the command line: its code is an E1xx.
+func usagef(code Code, format string, args ...any) error { return coded(code, format, args...) }
+
+// failf is evic failing to do what was asked: its code is an E2xx. A %w
+// in the format keeps the cause for errors.Is.
+func failf(code Code, format string, args ...any) error { return coded(code, format, args...) }
+
+func coded(code Code, format string, args ...any) error {
+	wrapped := fmt.Errorf(format, args...)
+	return &codedError{code: code, msg: wrapped.Error(), err: errors.Unwrap(wrapped)}
+}
+
+// entryFor finds the catalogue entry for whatever a command returned: its
+// own code, cobra's complaints as a bad flag, anything else as a failure.
+func entryFor(err error) Entry {
+	code := CodeFailure
+	var known *codedError
+	switch {
+	case errors.As(err, &known):
+		code = known.code
+	case isCobraUsage(err):
+		code = CodeFlag
+	}
+	entry, _ := Lookup(code)
+	return entry
+}

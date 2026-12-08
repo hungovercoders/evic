@@ -1,0 +1,31 @@
+{
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "description": "Only events of exactly this type."
+    },
+    "where": {
+      "type": [
+        "null",
+        "array"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "description": "Conditions as \u003cpath\u003e:\u003cvalue\u003e; every one must hold."
+    },
+    "since": {
+      "type": "string",
+      "description": "A cursor from an earlier answer: only events heard after it."
+    },
+    "absent": {
+      "type": "string",
+      "description": "A window such as 3s, above zero and at most 5m."
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/hungovercoders/evic/main/schemas/search.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The body of POST /v1/events/search",
+  "additionalProperties": false
+}

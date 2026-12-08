@@ -6,6 +6,8 @@ before:
     - sh scripts/notices.sh THIRD_PARTY_NOTICES.md
     # Shell completions, shipped in the archives.
     - sh -c 'mkdir -p completions && for s in bash zsh fish; do go run ./cmd/evic completion $s > completions/evic.$s; done'
+    # Man pages, from the same command tree as docs/cli.md.
+    - go run ./scripts/clidocs -man man
 
 builds:
   - main: ./cmd/evic
@@ -24,7 +26,7 @@ archives:
     format_overrides:
       - goos: windows
         formats: [zip]
-    files: [README.md, LICENSE, THIRD_PARTY_NOTICES.md, completions/*]
+    files: [README.md, LICENSE, THIRD_PARTY_NOTICES.md, completions/*, man/*]
 
 checksum:
   name_template: checksums.txt

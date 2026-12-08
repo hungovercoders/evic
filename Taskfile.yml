@@ -68,7 +68,7 @@ tasks:
   clean:
     desc: Remove build and coverage output
     cmds:
-      - rm -rf bin dist completions coverage.out THIRD_PARTY_NOTICES.md
+      - rm -rf bin dist man completions coverage.out THIRD_PARTY_NOTICES.md
 
   check:
     desc: Everything CI runs, bar the integration test (task test:integration)
@@ -84,6 +84,31 @@ tasks:
     desc: Rewrite examples/payments/events.http from evic init --apic (a test fails when it is stale)
     cmds:
       - go run ./cmd/evic init --apic -C examples/payments --force
+
+  docs:cli:
+    desc: Regenerate the Commands and flags section of docs/cli.md from the command tree (a test fails when it is stale)
+    cmds:
+      - go run ./scripts/clidocs
+
+  docs:errors:
+    desc: Regenerate docs/errors.md from the error catalogue in internal/cli/errors.go (a test fails when it is stale)
+    cmds:
+      - go run ./scripts/errdocs
+
+  schemas:
+    desc: Regenerate schemas/ from the server's response types (a test fails when it is stale)
+    cmds:
+      - go run ./scripts/schemas
+
+  skill:
+    desc: Regenerate skills/evic/references/cheatsheet.md from docs/cheatsheet.md (a test fails when it is stale)
+    cmds:
+      - go run ./scripts/skilldocs
+
+  man:
+    desc: Write the man pages into man/ (not committed; goreleaser ships them)
+    cmds:
+      - go run ./scripts/clidocs -man man
 
   docs:check:
     desc: Spelling (codespell), as CI runs it; needs codespell on PATH
