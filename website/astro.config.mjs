@@ -23,8 +23,15 @@ export default defineConfig({
 			title: 'evic',
 			description:
 				'evic catches events and serves what it heard over HTTP, so a test can say that a command caused an event.',
+			logo: { src: './src/assets/logo.svg' },
+			favicon: '/favicon.svg',
 			head: [
 				{ tag: 'link', attrs: { rel: 'alternate', type: 'text/plain', title: 'llms.txt', href: base + 'llms.txt' } },
+				// The colour a phone's browser paints its own bar: Starlight's header
+				// background in each scheme, so the bar does not sit as a pale strip
+				// above a dark header.
+				{ tag: 'meta', attrs: { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#f6f7f9' } },
+				{ tag: 'meta', attrs: { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#23262f' } },
 			],
 			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/hungovercoders/evic' }],
 			editLink: {

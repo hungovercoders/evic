@@ -9,8 +9,11 @@ that depend on it, and how it is built and published.
 
 - Astro with Starlight. Pages are Markdown in `src/content/docs/`
   (`index.mdx` is MDX for its link cards), the sidebar is
-  `src/sidebar.mjs`, which `llms.txt` reads too, and the one style
-  override is `src/styles/custom.css`.
+  `src/sidebar.mjs`, which `llms.txt` reads too. The look is apic.sh's:
+  `src/styles/custom.css` puts the purple-to-pink identity on
+  Starlight's palette, and `src/assets/logo.svg` is the mark in the
+  header and the landing page's hero, with `public/favicon.svg` a copy
+  of it.
 - Every page needs a `title:` and a one-line `description:` in its front
   matter, not an H1. The description is the page's summary in `llms.txt`
   and its meta description.
@@ -32,8 +35,10 @@ address. `SITE_URL` and `SITE_BASE` move a build elsewhere.
 `cli.DocsBase` in `internal/cli/errors.go` must say the same, because the
 binary links to the site: an error's `docs` field and hint, and the
 skill's cheat sheet. A test in `scripts/errdocs` fails when the two
-differ. To move the site to a domain of its own, change both defaults,
-then run `task docs:errors` and `task skill`.
+differ. To move the site to a domain of its own, change both defaults
+and the two hero links in `index.mdx` (front matter cannot read
+`site.mjs`, so they spell the base path out), then run `task docs:errors`
+and `task skill`.
 
 The page paths and heading anchors are a public contract for the same
 reason: `errors/#e101` is in every released binary. Renaming a page or a
