@@ -32,7 +32,7 @@ var ErrUnknown = errors.New("not a CloudEvent (no specversion) or an EventBridge
 // Read interprets a message. The event's ID may be empty: not every
 // envelope requires one.
 func Read(m broker.Message) (Event, error) {
-	if m.Attributes["ce-specversion"] != "" {
+	if ce(m, "specversion") != "" {
 		ev := binaryCloudEvent(m)
 		if ev.Type == "" {
 			return Event{}, errors.New("the event has no type")
@@ -100,8 +100,16 @@ func eventBridge(f map[string]json.RawMessage) Event {
 }
 
 func binaryCloudEvent(m broker.Message) Event {
-	a := m.Attributes
-	return Event{ID: a["ce-id"], Type: a["ce-type"], Source: a["ce-source"], Time: normaliseTime(a["ce-time"], m.Received), Data: payload(m.Body)}
+	return Event{ID: ce(m, "id"), Type: ce(m, "type"), Source: ce(m, "source"), Time: normaliseTime(ce(m, "time"), m.Received), Data: payload(m.Body)}
+}
+
+// ce reads an attribute of a binary-mode CloudEvent from the headers
+// that carry it: ce-<name> over HTTP and NATS, ce_<name> on Kafka.
+func ce(m broker.Message, name string) string {
+	if v := m.Attributes["ce-"+name]; v != "" {
+		return v
+	}
+	return m.Attributes["ce_"+name]
 }
 
 // bare reads a message that carries no envelope, on a bus that says

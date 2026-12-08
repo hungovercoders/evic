@@ -12,11 +12,13 @@ evic serve                                   # listen for POST /v1/ingest on 127
 evic serve --bus payments                    # listen on an EventBridge bus instead
 evic serve --bus payments --pattern p.json   # only events matching an EventBridge event pattern
 evic serve --nats nats://localhost:4222 --subject 'payments.>'   # listen on NATS subjects instead
+evic serve --kafka localhost:9092 --topic payments   # read Kafka topics instead
 evic serve --contracts ./asyncapi            # check each payload against its AsyncAPI 3 message
 evic serve --addr 127.0.0.1:0 --json         # a free port; the first stderr line is {"listening": …}
 evic tail                                    # print events as JSON lines instead of keeping them
 evic tail payments | jq 'select(.valid == false)'
 evic tail --nats nats://localhost:4222       # every subject on a NATS server
+evic tail --kafka localhost:9092 --topic payments   # a Kafka topic, from where it ends now
 evic init --apic                             # write events.http into an apic project
 evic mcp                                     # the same questions, as tools for an AI agent
 evic skill install                           # brief an AI agent on evic, in this project
@@ -90,3 +92,9 @@ permissions it needs are in [the commands](https://hungovercoders.github.io/evic
 (`nats://user:password@host`) or in `NATS_USER` and `NATS_PASSWORD`, or
 `NATS_TOKEN`. A message that is not a CloudEvent takes its subject as
 its `type`. More in [the commands](https://hungovercoders.github.io/evic/cli/#listening-on-nats).
+
+`--kafka` reads each `--topic` from where it ends, with no consumer
+group, and creates nothing. `tls://host:port` asks for TLS;
+`KAFKA_USERNAME` and `KAFKA_PASSWORD` log in (`KAFKA_SASL_MECHANISM` for
+SCRAM). A message that is not a CloudEvent takes its topic as its
+`type`. More in [the commands](https://hungovercoders.github.io/evic/cli/#listening-on-kafka).

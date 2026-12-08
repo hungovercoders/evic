@@ -1,9 +1,9 @@
 ---
 title: Catch events, ask about them over HTTP
-description: evic catches events from Amazon EventBridge, NATS or a webhook and answers questions about them over HTTP, so a test can say that a command caused an event with any HTTP client.
+description: evic catches events from Amazon EventBridge, Kafka, NATS or a webhook and answers questions about them over HTTP, so a test can say that a command caused an event with any HTTP client.
 hero:
   title: Catch events, ask about them over HTTP
-  tagline: evic listens on Amazon EventBridge, NATS or a webhook, keeps what it heard and answers questions about it, so a test can say "this command caused that event" with any HTTP client.
+  tagline: evic listens on Amazon EventBridge, Kafka, NATS or a webhook, keeps what it heard and answers questions about it, so a test can say "this command caused that event" with any HTTP client.
   image:
     file: ../../assets/logo.svg
     alt: ''
@@ -35,6 +35,7 @@ the events are, and it keeps what it hears:
 
 ```sh
 evic serve --bus payments      # an Amazon EventBridge bus
+evic serve --kafka localhost:9092 --topic payments
 evic serve --nats nats://127.0.0.1:4222 --subject 'payments.>'
 evic serve                     # or have events posted to it
 ```
@@ -60,11 +61,11 @@ your agent can already make.
 ## What evic does
 
 <CardGrid>
-	<LinkCard title="Hears an event" href={base + 'getting-started/#hear-an-event'} description="Deliver events over HTTP, or listen on an Amazon EventBridge bus or NATS subjects, and ask for what arrived." />
+	<LinkCard title="Hears an event" href={base + 'getting-started/#hear-an-event'} description="Deliver events over HTTP, or listen on an Amazon EventBridge bus, Kafka topics or NATS subjects, and ask for what arrived." />
 	<LinkCard title="Says nothing turned up" href={base + 'http-api/#absent-nothing-should-turn-up'} description="absent watches for a while and answers whether a match was heard, so a test can assert on silence." />
 	<LinkCard title="Picks events with where" href={base + 'where/'} description="One small syntax for conditions on an event's fields, the same in a URL and in a body." />
 	<LinkCard title="Checks contracts" href={base + 'validation/'} description="Give it AsyncAPI 3 documents and each event says whether its payload is valid." />
-	<LinkCard title="Speaks one shape" href={base + 'http-api/#one-shape-for-both-envelopes'} description="CloudEvents, EventBridge events and bare NATS messages all come out the same, with the payload under data." />
+	<LinkCard title="Speaks one shape" href={base + 'http-api/#one-shape-for-both-envelopes'} description="CloudEvents, EventBridge events and bare Kafka or NATS messages all come out the same, with the payload under data." />
 	<LinkCard title="Works for agents" href={base + 'getting-started/#for-agents'} description="An MCP server, an Agent Skill and --json on every command, with a stable code on every error." />
 </CardGrid>
 

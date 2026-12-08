@@ -15,6 +15,7 @@ import (
 
 	"github.com/hungovercoders/evic/internal/broker"
 	"github.com/hungovercoders/evic/internal/broker/eventbridge"
+	"github.com/hungovercoders/evic/internal/broker/kafka"
 	"github.com/hungovercoders/evic/internal/broker/nats"
 	"github.com/hungovercoders/evic/internal/broker/webhook"
 	"github.com/hungovercoders/evic/internal/contracts"
@@ -74,12 +75,14 @@ func (a *App) closeAdapter(adapter broker.Adapter) {
 }
 
 // source says where events come from: an EventBridge bus, a NATS server,
-// or deliveries over HTTP when neither is named.
+// a Kafka cluster, or deliveries over HTTP when none is named.
 type source struct {
 	bus      string
 	pattern  string   // a file holding an EventBridge event pattern
 	nats     string   // a NATS server's address
 	subjects []string // the NATS subjects to listen on; none is all of them
+	kafka    string   // a Kafka cluster's brokers
+	topics   []string // the Kafka topics to read
 }
 
 // what names the source for the line tail prints when it starts. It
@@ -88,6 +91,8 @@ func (s source) what(url string) string {
 	switch {
 	case s.bus != "":
 		return "the bus " + s.bus
+	case s.kafka != "":
+		return "Kafka " + strings.Join(s.topics, " ")
 	case s.nats != "":
 		subjects := s.subjects
 		if len(subjects) == 0 {
@@ -113,9 +118,34 @@ func (s source) natsAdapter() (broker.Adapter, http.Handler, error) {
 	return server, nil, nil
 }
 
+// kafkaAdapter builds the adapter for --kafka.
+func (s source) kafkaAdapter() (broker.Adapter, http.Handler, error) {
+	switch {
+	case s.bus != "" || s.nats != "":
+		return nil, nil, usagef(CodeKafka, "--kafka was given with a bus or --nats: evic listens to one of them")
+	case s.pattern != "":
+		return nil, nil, usagef(CodePattern, "--pattern filters an EventBridge bus: with --kafka, choose with --topic")
+	case len(s.subjects) > 0:
+		return nil, nil, usagef(CodeKafka, "--subject chooses NATS subjects: with --kafka, choose with --topic")
+	case len(s.topics) == 0:
+		return nil, nil, usagef(CodeKafka, "--kafka needs to know what to read: give --topic as well")
+	}
+	cluster, err := kafka.New(kafka.Options{Brokers: s.kafka, Topics: s.topics})
+	if err != nil {
+		return nil, nil, usagef(CodeKafka, "--kafka: %v", err)
+	}
+	return cluster, nil, nil
+}
+
 // adapter builds the source's adapter, and the handler for POST
 // /v1/ingest when it has one.
 func (s source) adapter() (broker.Adapter, http.Handler, error) {
+	if s.kafka != "" {
+		return s.kafkaAdapter()
+	}
+	if len(s.topics) > 0 {
+		return nil, nil, usagef(CodeKafka, "--topic chooses Kafka topics: give --kafka as well")
+	}
 	if s.nats != "" {
 		return s.natsAdapter()
 	}
