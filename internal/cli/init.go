@@ -49,16 +49,16 @@ phrases in your own words beside the ones it starts with.`,
 		Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			if !apic {
-				return usagef("say what to write: --apic writes events.http for an apic project")
+				return usagef(CodeInit, "say what to write: --apic writes events.http for an apic project")
 			}
 			path := filepath.Join(dir, EventsFile)
 			if _, err := os.Stat(path); err == nil && !force {
-				return usagef("%s already exists: --force overwrites it", path)
+				return usagef(CodeInit, "%s already exists: --force overwrites it", path)
 			} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
-				return err
+				return failf(CodeWrite, "%w", err)
 			}
 			if err := os.WriteFile(path, []byte(EventsHTTP(url)), 0o644); err != nil { //nolint:gosec // a project file, read by editors and apic
-				return err
+				return failf(CodeWrite, "%w", err)
 			}
 			if a.json {
 				return a.writeJSON(map[string]any{"written": []string{path}})

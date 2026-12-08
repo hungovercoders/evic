@@ -17,3 +17,7 @@ updates:
       interval: weekly
     commit-message:
       prefix: "chore"
+  - package-ecosystem: npm
+    directory: /website
+    schedule:
+      interval: weekly

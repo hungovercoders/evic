@@ -6,9 +6,19 @@ What changed in each release of evic, newest first. A release's notes on GitHub 
 
 ### Added
 
+- A documentation site, built from `website/`: getting started, the HTTP API, the `where` syntax, validation, the commands, the errors and the cheat sheet. Error hints and the skill link to it.
+- `hungovercoders/evic/setup-evic` installs a pinned, checksum-verified evic on a GitHub Actions runner.
+- Releases also carry deb, rpm and apk packages, a container image at `ghcr.io/hungovercoders/evic` and a Homebrew cask (`brew install hungovercoders/tap/evic`).
+- `evic mcp` serves what evic heard to an AI agent as Model Context Protocol tools, `events` and `health`, asking a running `evic serve`.
+- `evic skill` prints the evic Agent Skill and `evic skill install` writes it into a project's `.claude/skills` and `.agents/skills`.
+- Every error a command reports carries a stable code (`E101`, `E202`, …), with a hint and a link; [the errors page](https://hungovercoders.github.io/evic/errors/) lists them. With `--json` the error object gains `code`, `hint` and `docs` beside `error` and `exit`.
+- JSON Schemas for the API's answers, an event, the search body and the `--json` error object, in `schemas/`.
+- Man pages in the release archives, and a one-page [cheat sheet](https://hungovercoders.github.io/evic/cheatsheet/).
+- `evic serve --bus <name>` listens on an Amazon EventBridge bus instead of `POST /v1/ingest`. It puts a temporary rule and SQS queue on the bus, named `evic-<random>`, is ready only once a probe event has come back through them, and removes them on Ctrl-C and `SIGTERM`. `--pattern <file>` narrows it to an EventBridge event pattern; the default is every event. `evic tail <bus>` prints the bus's events as JSON lines. [The commands page](https://hungovercoders.github.io/evic/cli/#listening-on-a-bus) has the settings it reads and the IAM permissions it needs.
+- AWS is reached with the standard settings (`AWS_REGION`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` or static keys in the shared credentials file, `AWS_PROFILE`, `AWS_ENDPOINT_URL`, `AWS_CA_BUNDLE`), so an emulator works as AWS does. There is no AWS SDK in the binary; SSO, assumed-role and instance credentials are not read yet.
 - `evic serve` listens for events delivered to `POST /v1/ingest`, keeps the latest in memory (`--buffer`, 1000 by default) and answers questions about them. CloudEvents, structured or binary mode, and EventBridge events are both read, and either way the payload is under `data`.
-- The HTTP API: `GET /v1/events` filtered by `type`, by `where=<path>:<value>` (repeatable, ANDed) and by `since=<cursor>`; `absent=<window>` asks that nothing matching turns up; `POST /v1/events/search` takes the same query as a JSON body, for values a URL would need encoding for; `GET /v1/health`. [docs/http-api.md](docs/http-api.md) is the contract.
+- The HTTP API: `GET /v1/events` filtered by `type`, by `where=<path>:<value>` (repeatable, ANDed) and by `since=<cursor>`; `absent=<window>` asks that nothing matching turns up; `POST /v1/events/search` takes the same query as a JSON body, for values a URL would need encoding for; `GET /v1/health`. [The HTTP API page](https://hungovercoders.github.io/evic/http-api/) is the contract.
 - `--contracts <dir>` validates each event's payload against the AsyncAPI 3 message named after its type, and reports the verdict as `valid` and `errors`.
 - `evic tail` prints events as JSON lines as they arrive.
 - `evic init --apic` writes `events.http` into an apic project, with step phrases for "a {type} event is published for {field} {value}" (polling with `# @retry`) and "no {type} event is published for {field} {value}".
-- `examples/payments`: an API that publishes `PaymentSettled`, its contract, and a feature that `apic test` runs against evic; `task test:integration` runs it.
+- `examples/payments`: an API that publishes `PaymentSettled` to an EventBridge bus with `PutEvents`, its contract, a feature that `apic test` runs against evic listening on that bus, and a compose file for the AWS Emulator; `task test:integration` runs it.

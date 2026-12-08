@@ -1,0 +1,37 @@
+---
+title: evic
+description: evic catches events and serves what it heard over HTTP, so a test can say that a command caused an event with the HTTP client it already has.
+template: splash
+hero:
+  tagline: apic calls, evic catches. evic listens for events and serves what it heard over HTTP, so a test can say "this command caused that event" with the HTTP client it already has.
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+import { base } from '../../../site.mjs';
+
+{/* Links are built on the site's base path, which a relative link in a component would not follow. */}
+
+```sh
+evic serve --bus payments --contracts ./asyncapi   # terminal 1: listen on the bus
+evic init --apic                                   # terminal 2: events.http, in your apic project
+apic test                                          # features that assert on events
+```
+
+```gherkin
+Scenario: Settling a payment publishes PaymentSettled
+  Given a payment of 25.50 GBP is taken
+  When the payment is settled
+  Then a PaymentSettled event is published for paymentId "{{paymentId}}"
+  And no PaymentFailed event is published for paymentId "{{paymentId}}"
+```
+
+[apic](https://apic.sh/) needs no changes for this: evic is an HTTP API,
+and `events.http` is a file of ordinary requests against it. Anything
+that can make an HTTP request can ask the same questions.
+
+<CardGrid>
+	<LinkCard title="Getting started" href={base + 'getting-started/'} description="Install evic, deliver an event and ask about it, in five minutes." />
+	<LinkCard title="The HTTP API" href={base + 'http-api/'} description="The contract: routes, parameters, responses and errors under /v1." />
+	<LinkCard title="Commands" href={base + 'cli/'} description="serve, tail, init, mcp and skill, with every flag." />
+	<LinkCard title="Cheat sheet" href={base + 'cheatsheet/'} description="evic on one page, for people and for agents." />
+</CardGrid>

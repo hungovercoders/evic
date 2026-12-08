@@ -23,13 +23,21 @@ local equivalent of `ci.yml`, bar the integration job.
   `codespell` over the whole tree), govulncheck, the licences check, a
   coverage job that uploads `coverage.out`, and the integration job.
 - The **integration** job is `task test:integration`: it installs apic
-  with apic's `setup-apic` action, then `scripts/integration` builds evic and
-  the example API, starts both and has apic validate, format-check and
-  run `examples/payments` against them. It is the one job that needs the
-  network, to fetch apic.
+  with apic's `setup-apic` action, then `scripts/integration` starts the
+  AWS Emulator, builds evic and the example API, starts the API
+  publishing to a bus and evic listening on it, and has apic validate,
+  format-check and run `examples/payments` against them. It is the one
+  job that needs the network: to fetch apic, and to build the emulator's
+  image from `examples/payments/compose.yaml`, which downloads AWS's
+  package (some 300 MB). The script uses an `aws-emulator` on PATH in
+  preference to Docker; `EVIC_EMULATOR` picks one.
 - CodeQL runs weekly and per pull request. Dependabot watches `gomod` and
   `github-actions` weekly.
 - `release.yml` runs on a version tag; see [releasing.md](releasing.md).
+- `docs.yml` builds the documentation site, which checks its internal
+  links, and publishes it from `main`; see [docs-site.md](docs-site.md).
+- `action-test.yml` runs `setup-evic` on each OS when a release is
+  published.
 - Workflows declare `permissions: contents: read` at the top and widen
   only where a job needs it (`codeql.yml` for security-events,
   `release.yml` for the release upload and the signing identity).

@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/hungovercoders/evic/security/advisories/new
     about: Anything better kept private until it is fixed
   - name: The HTTP API
-    url: https://github.com/hungovercoders/evic/blob/main/docs/http-api.md
+    url: https://github.com/hungovercoders/evic/blob/main/website/src/content/docs/http-api.md
     about: Routes, the where syntax and every error code

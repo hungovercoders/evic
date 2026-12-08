@@ -89,9 +89,11 @@ jobs:
           GOTOOLCHAIN: auto
 
   # The proof that the contract holds from the other side: apic, installed
-  # as a user would install it, runs examples/payments against evic and the
-  # example API. evic never imports apic, so this is the one place the two
-  # meet.
+  # as a user would install it, runs examples/payments against the example
+  # API and evic. evic never imports apic, so this is the one place the two
+  # meet. The API publishes to an EventBridge bus and evic listens on it,
+  # in the AWS Emulator, which the script builds and runs with docker
+  # compose (examples/payments/compose.yaml) and takes down afterwards.
   integration:
     runs-on: ubuntu-latest
     steps:
@@ -102,3 +104,5 @@ jobs:
       # apic's own action: a released binary, checked against its checksums.
       - uses: hungovercoders/apic/setup-apic@v0
       - run: go run ./scripts/integration
+        env:
+          EVIC_EMULATOR: compose
