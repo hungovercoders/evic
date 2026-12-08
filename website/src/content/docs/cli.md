@@ -232,7 +232,7 @@ evic ui [the flags of evic serve, bar --quiet]
 [HTTP API](http-api.md) at the same address, so tests run against it
 unchanged. What it adds is something to watch:
 
-![evic ui: three events listed, the second one selected and marked as breaking its contract, with its envelope, the contract error and its payload beside the list](assets/evic-ui.svg)
+![evic ui: three events listed, the second one selected and marked as breaking its contract, with its envelope, the contract error and its payload beside the list](assets/evic-ui-poster.svg)
 
 The list is every event evic holds, newest last, marked `✓` when it
 matches its contract, `✗` when it breaks it and `·` when no contract

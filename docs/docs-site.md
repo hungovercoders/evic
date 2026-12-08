@@ -23,9 +23,11 @@ that depend on it, and how it is built and published.
   in it differs from run to run. `plugins/rehype-recordings.mjs` serves
   the poster under `prefers-reduced-motion` and lets the recording
   scroll sideways on a phone.
-- `public/assets/evic-ui.svg` is `evic ui`'s screen, on the landing page
-  and in `cli.md`. `task shots` writes it too, from the UI's own model
-  after it has heard the recording's events.
+- `public/assets/evic-ui.svg` is the animated recording of `evic ui` on
+  the landing page, and `evic-ui-poster.svg` its last frame, which
+  `cli.md` shows as a still. `task shots` writes both from the UI's own
+  model as it hears the recording's events and takes the keys a reader
+  would press.
 - Every page needs a `title:` and a one-line `description:` in its front
   matter, not an H1. The description is the page's summary in `llms.txt`
   and its meta description.
