@@ -44,7 +44,7 @@ var errShort = errors.New("the broker's answer is shorter than it says")
 // writer builds a request.
 type writer struct{ b []byte }
 
-func (w *writer) int8(v int8)   { w.b = append(w.b, byte(v)) }
+func (w *writer) int8(v byte)   { w.b = append(w.b, v) }
 func (w *writer) int16(v int16) { w.b = binary.BigEndian.AppendUint16(w.b, uint16(v)) } //nolint:gosec // the wire's two's complement
 func (w *writer) int32(v int32) { w.b = binary.BigEndian.AppendUint32(w.b, uint32(v)) } //nolint:gosec // the wire's two's complement
 func (w *writer) int64(v int64) { w.b = binary.BigEndian.AppendUint64(w.b, uint64(v)) } //nolint:gosec // the wire's two's complement
