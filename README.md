@@ -36,8 +36,8 @@ go install github.com/hungovercoders/evic/cmd/evic@latest         # Go 1.26+
 ## What it does
 
 - **`evic serve --bus payments`** listens on an Amazon EventBridge bus
-  through a temporary rule and queue; with no `--bus`, events are posted
-  to `/v1/ingest`. Your tests call the same API either way.
+  through a temporary rule and queue, `--nats <url>` on NATS subjects;
+  with neither, events are posted to `/v1/ingest`. Your tests call the same API either way.
 - **`/v1/events`** answers by `type`, by `where=<path>:<value>` and since
   a cursor; `absent=3s` asks that nothing matching turns up.
 - **One shape.** CloudEvents and EventBridge events both come out with

@@ -10,10 +10,12 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/hungovercoders/evic/internal/broker"
 	"github.com/hungovercoders/evic/internal/broker/eventbridge"
+	"github.com/hungovercoders/evic/internal/broker/nats"
 	"github.com/hungovercoders/evic/internal/broker/webhook"
 	"github.com/hungovercoders/evic/internal/contracts"
 	"github.com/hungovercoders/evic/internal/envelope"
@@ -71,16 +73,55 @@ func (a *App) closeAdapter(adapter broker.Adapter) {
 	}
 }
 
-// source says where events come from: a bus, or deliveries over HTTP when
-// no bus is named.
+// source says where events come from: an EventBridge bus, a NATS server,
+// or deliveries over HTTP when neither is named.
 type source struct {
-	bus     string
-	pattern string // a file holding an EventBridge event pattern
+	bus      string
+	pattern  string   // a file holding an EventBridge event pattern
+	nats     string   // a NATS server's address
+	subjects []string // the NATS subjects to listen on; none is all of them
+}
+
+// what names the source for the line tail prints when it starts. It
+// leaves the NATS address out: that may hold a password.
+func (s source) what(url string) string {
+	switch {
+	case s.bus != "":
+		return "the bus " + s.bus
+	case s.nats != "":
+		subjects := s.subjects
+		if len(subjects) == 0 {
+			subjects = []string{">"}
+		}
+		return "NATS " + strings.Join(subjects, " ")
+	}
+	return url + "/v1/ingest"
+}
+
+// natsAdapter builds the adapter for --nats.
+func (s source) natsAdapter() (broker.Adapter, http.Handler, error) {
+	switch {
+	case s.bus != "":
+		return nil, nil, usagef(CodeNATS, "a bus and --nats were both given: evic listens to one or the other")
+	case s.pattern != "":
+		return nil, nil, usagef(CodePattern, "--pattern filters an EventBridge bus: with --nats, choose with --subject")
+	}
+	server, err := nats.New(nats.Options{URL: s.nats, Subjects: s.subjects, Version: Version})
+	if err != nil {
+		return nil, nil, usagef(CodeNATS, "--nats: %v", err)
+	}
+	return server, nil, nil
 }
 
 // adapter builds the source's adapter, and the handler for POST
 // /v1/ingest when it has one.
 func (s source) adapter() (broker.Adapter, http.Handler, error) {
+	if s.nats != "" {
+		return s.natsAdapter()
+	}
+	if len(s.subjects) > 0 {
+		return nil, nil, usagef(CodeNATS, "--subject chooses NATS subjects: give --nats as well")
+	}
 	if s.bus == "" {
 		if s.pattern != "" {
 			return nil, nil, usagef(CodePattern, "--pattern filters a bus: give --bus as well")

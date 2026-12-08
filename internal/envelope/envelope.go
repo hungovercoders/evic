@@ -1,6 +1,7 @@
 // Package envelope reads a bus message as an event. Whatever carried it,
-// a CloudEvent or a raw EventBridge event, the payload ends up in Data
-// and the name of what happened in Type, so one filter fits both.
+// a CloudEvent, a raw EventBridge event or a message with no envelope on
+// a subject, the payload ends up in Data and the name of what happened
+// in Type, so one filter fits them all.
 package envelope
 
 import (
@@ -39,15 +40,17 @@ func Read(m broker.Message) (Event, error) {
 		return ev, nil
 	}
 	var fields map[string]json.RawMessage
-	if err := decode(m.Body, &fields); err != nil {
-		return Event{}, errors.New("not a JSON object")
-	}
+	notObject := decode(m.Body, &fields) != nil
 	var ev Event
 	switch {
 	case fields["specversion"] != nil:
 		ev = cloudEvent(fields)
 	case fields["detail-type"] != nil && fields["detail"] != nil:
 		ev = eventBridge(fields)
+	case m.Attributes[broker.AttrSubject] != "":
+		ev = bare(m)
+	case notObject:
+		return Event{}, errors.New("not a JSON object")
 	default:
 		return Event{}, ErrUnknown
 	}
@@ -98,17 +101,28 @@ func eventBridge(f map[string]json.RawMessage) Event {
 
 func binaryCloudEvent(m broker.Message) Event {
 	a := m.Attributes
-	ev := Event{ID: a["ce-id"], Type: a["ce-type"], Source: a["ce-source"], Time: normaliseTime(a["ce-time"], m.Received)}
-	body := bytes.TrimSpace(m.Body)
+	return Event{ID: a["ce-id"], Type: a["ce-type"], Source: a["ce-source"], Time: normaliseTime(a["ce-time"], m.Received), Data: payload(m.Body)}
+}
+
+// bare reads a message that carries no envelope, on a bus that says
+// where it was published: the subject is the only name it has, so that
+// is its type, and the whole body is its payload.
+func bare(m broker.Message) Event {
+	return Event{Type: m.Attributes[broker.AttrSubject], Data: payload(m.Body)}
+}
+
+// payload is a body as JSON: itself when it is JSON, a string when it
+// is not, and null when there is none.
+func payload(body []byte) json.RawMessage {
+	body = bytes.TrimSpace(body)
 	switch {
 	case len(body) == 0:
-		ev.Data = json.RawMessage("null")
+		return json.RawMessage("null")
 	case json.Valid(body):
-		ev.Data = body
-	default:
-		ev.Data, _ = json.Marshal(string(body))
+		return body
 	}
-	return ev
+	text, _ := json.Marshal(string(body))
+	return text
 }
 
 func decode(raw []byte, into any) error {

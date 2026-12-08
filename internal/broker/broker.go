@@ -20,6 +20,13 @@ type Message struct {
 	Received time.Time
 }
 
+// AttrSubject is the attribute an adapter sets to where on the bus a
+// message was published, when the bus has such a thing: a NATS subject.
+// It is the bus's own addressing, not part of the message, and the
+// envelope package uses it to name a message that carries no envelope.
+// No header can collide with it: adapters set it after copying headers.
+const AttrSubject = "evic-subject"
+
 // Adapter listens on one bus.
 type Adapter interface {
 	// Name identifies the adapter in /v1/health and the logs.

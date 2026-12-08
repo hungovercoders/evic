@@ -46,6 +46,9 @@ with `400`, so a typo cannot make a check pass. The cheat sheet in
 
 - `evic serve` with no `--bus`: the service under test (or you) posts
   events to `POST /v1/ingest`, as CloudEvents or EventBridge envelopes.
+- `evic serve --nats <url> --subject '<subject>'`: evic subscribes to
+  those NATS subjects. A message that is not a CloudEvent has its
+  subject as its `type`.
 - `evic serve --bus <name>`: evic subscribes to that Amazon EventBridge
   bus through a temporary rule and SQS queue named `evic-…`, and removes
   them when it stops. It needs `AWS_REGION` and credentials in the

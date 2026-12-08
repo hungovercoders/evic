@@ -56,7 +56,7 @@ curl 'http://127.0.0.1:4010/v1/events?type=PaymentSettled'
 ## What evic does
 
 <CardGrid>
-	<LinkCard title="Hears an event" href={base + 'getting-started/#hear-an-event'} description="Deliver events over HTTP, or listen on an Amazon EventBridge bus, and ask for what arrived." />
+	<LinkCard title="Hears an event" href={base + 'getting-started/#hear-an-event'} description="Deliver events over HTTP, or listen on an Amazon EventBridge bus or NATS subjects, and ask for what arrived." />
 	<LinkCard title="Says nothing turned up" href={base + 'http-api/#absent-nothing-should-turn-up'} description="absent watches for a while and answers whether a match was heard, so a test can assert on silence." />
 	<LinkCard title="Picks events with where" href={base + 'where/'} description="One small syntax for conditions on an event's fields, the same in a URL and in a body." />
 	<LinkCard title="Checks contracts" href={base + 'validation/'} description="Give it AsyncAPI 3 documents and each event says whether its payload is valid." />

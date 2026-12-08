@@ -80,3 +80,32 @@ func TestReadRefuses(t *testing.T) {
 		t.Error("a binary CloudEvent with no ce-type was read as an event")
 	}
 }
+
+// A message with no envelope, on a bus that says where it was published,
+// is named after its subject; one that is an envelope keeps its own name.
+func TestReadNamesABareMessageAfterItsSubject(t *testing.T) {
+	on := map[string]string{broker.AttrSubject: "payments.settled"}
+	for body, want := range map[string]string{
+		`{"paymentId":"p-1"}`: `{"paymentId":"p-1"}`,
+		`[1,2]`:               `[1,2]`,
+		`settled`:             `"settled"`,
+		``:                    `null`,
+	} {
+		got, err := read(t, body, on)
+		if err != nil {
+			t.Errorf("%q: %v", body, err)
+			continue
+		}
+		if got.Type != "payments.settled" || got.ID != "" || got.Source != "" || got.Time != "2026-12-07T12:00:00Z" || string(got.Data) != want {
+			t.Errorf("%q: got %+v, want data %s", body, got, want)
+		}
+	}
+	got, err := read(t, `{"specversion":"1.0","type":"PaymentSettled","source":"payments","data":{"paymentId":"p-1"}}`, on)
+	if err != nil || got.Type != "PaymentSettled" || got.Source != "payments" {
+		t.Errorf("a CloudEvent on a subject: %+v, %v", got, err)
+	}
+	// With no subject there is nothing to call it.
+	if _, err := read(t, `{"paymentId":"p-1"}`, nil); !errors.Is(err, ErrUnknown) {
+		t.Errorf("a bare object with no subject: %v", err)
+	}
+}
