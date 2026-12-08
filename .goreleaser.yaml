@@ -28,30 +28,134 @@ archives:
         formats: [zip]
     files: [README.md, LICENSE, THIRD_PARTY_NOTICES.md, completions/*, man/*]
 
+# deb, rpm and apk packages, attached to the release like the archives (no
+# apt, yum or apk repository). They are in checksums.txt, so the one
+# signature covers them too. apk packages are unsigned: install them with
+# --allow-untrusted after checking the checksum.
+nfpms:
+  - package_name: evic
+    file_name_template: "{{ .PackageName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [deb, rpm, apk]
+    vendor: hungovercoders
+    homepage: https://github.com/hungovercoders/evic
+    maintainer: hungovercoders <https://github.com/hungovercoders/evic/issues>
+    description: |-
+      Catch events and serve what was heard over HTTP.
+      evic listens for events, on an Amazon EventBridge bus or delivered
+      over HTTP, and answers questions about them, so a test can say
+      "this command caused that event". It pairs with apic.
+    license: MIT
+    section: utils
+    bindir: /usr/bin
+    contents:
+      - src: ./LICENSE
+        dst: /usr/share/doc/evic/LICENSE
+      - src: ./THIRD_PARTY_NOTICES.md
+        dst: /usr/share/doc/evic/THIRD_PARTY_NOTICES.md
+      - src: ./README.md
+        dst: /usr/share/doc/evic/README.md
+      - src: ./man/*.1
+        dst: /usr/share/man/man1/
+      - src: ./completions/evic.bash
+        dst: /usr/share/bash-completion/completions/evic
+      - src: ./completions/evic.fish
+        dst: /usr/share/fish/vendor_completions.d/evic.fish
+      # Debian's zsh looks in vendor-completions; Fedora's and Alpine's in
+      # site-functions.
+      - src: ./completions/evic.zsh
+        dst: /usr/share/zsh/vendor-completions/_evic
+        packager: deb
+      - src: ./completions/evic.zsh
+        dst: /usr/share/zsh/site-functions/_evic
+        packager: rpm
+      - src: ./completions/evic.zsh
+        dst: /usr/share/zsh/site-functions/_evic
+        packager: apk
+
 checksum:
   name_template: checksums.txt
 
-# Keyless signing: cosign gets a short-lived certificate from Fulcio, bound
-# to this workflow's OIDC identity, and the signature is logged in Rekor.
-# Only checksums.txt is signed. It names every archive with its SHA-256, so
-# one signature covers the whole release. `task snapshot` passes
-# --skip=sign,sbom: both need tools the release runner installs.
-signs:
-  - cmd: cosign
-    certificate: "${artifact}.pem"
-    args:
-      - sign-blob
-      - "--output-certificate=${certificate}"
-      - "--output-signature=${signature}"
-      - "${artifact}"
-      - "--yes"
-    artifacts: checksum
-    output: true
+# `brew install hungovercoders/tap/evic`. On each release goreleaser writes
+# Casks/evic.rb to hungovercoders/homebrew-tap, the tap apic's cask is in,
+# pointing at the macOS and Linux archives of this release with their
+# SHA-256s. The man page list is explicit because a cask names each file;
+# scripts/clidocs has a test that fails when a command is added without a
+# line here.
+#
+# Pushing to the tap needs a token with contents write on that repository
+# only: the HOMEBREW_TAP_GITHUB_TOKEN secret, which release.yml checks for
+# before goreleaser runs. A snapshot renders the cask into
+# dist/homebrew/Casks/evic.rb and never pushes. goreleaser accepts the
+# token only as a bare {{ .Env.VAR }}.
+homebrew_casks:
+  - name: evic
+    repository:
+      owner: hungovercoders
+      name: homebrew-tap
+      branch: main
+      token: '{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}'
+    directory: Casks
+    commit_author:
+      name: goreleaser
+      email: bot@goreleaser.com
+    commit_msg_template: "evic {{ .Tag }}"
+    homepage: https://github.com/hungovercoders/evic
+    description: Catch events and serve what was heard over HTTP
+    # Prereleases (v1.0.0-rc1) are published to GitHub but not to the tap.
+    skip_upload: auto
+    binaries: [evic]
+    manpages:
+      - man/evic-init.1
+      - man/evic-mcp.1
+      - man/evic-serve.1
+      - man/evic-skill-install.1
+      - man/evic-skill.1
+      - man/evic-tail.1
+      - man/evic-version.1
+      - man/evic.1
+    completions:
+      bash: completions/evic.bash
+      zsh: completions/evic.zsh
+      fish: completions/evic.fish
+    # The binaries are not notarised by Apple, so macOS quarantines what
+    # Homebrew downloaded and refuses to run it. Clearing the attribute is
+    # what Homebrew's own docs suggest for a cask of a plain binary; Linux
+    # has no quarantine, so the step is macOS only.
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/evic"]
+          end
 
-# One SPDX SBOM per archive, since the module set differs by platform:
-# cobra pulls in mousetrap on Windows only.
-sboms:
-  - artifacts: archive
+# ghcr.io/hungovercoders/evic: the binary on scratch with a CA bundle
+# (see Dockerfile). One multi-platform image per release, tagged with the
+# version, v-prefixed version, major.minor and latest; a snapshot builds
+# it locally without pushing.
+dockers_v2:
+  - images: [ghcr.io/hungovercoders/evic]
+    extra_files: [LICENSE, THIRD_PARTY_NOTICES.md]
+    tags:
+      - "{{ .Version }}"
+      - "v{{ .Version }}"
+      - "{{ if not .Prerelease }}v{{ .Major }}.{{ .Minor }}{{ end }}"
+      - "{{ if not .Prerelease }}latest{{ end }}"
+    platforms: [linux/amd64, linux/arm64]
+    labels:
+      org.opencontainers.image.title: evic
+      org.opencontainers.image.description: Catch events and serve what was heard over HTTP.
+      org.opencontainers.image.source: https://github.com/hungovercoders/evic
+      # What the image contains, as an SPDX expression: evic is MIT, and
+      # the Go modules and the CA bundle inside it bring the rest (see
+      # /usr/share/doc/evic in the image).
+      org.opencontainers.image.licenses: MIT AND BSD-3-Clause AND Apache-2.0 AND MPL-2.0
+      org.opencontainers.image.version: "{{ .Version }}"
+      org.opencontainers.image.revision: "{{ .FullCommit }}"
+      org.opencontainers.image.created: "{{ .Date }}"
+
+# The image is signed keylessly like checksums.txt.
+docker_signs:
+  - args: ["sign", "${artifact}@${digest}", "--yes"]
 
 # release.yml passes the tag's section of CHANGELOG.md as --release-notes,
 # which replaces this list.
@@ -61,7 +165,17 @@ changelog:
     exclude: ["^docs:", "^chore:"]
 
 release:
+  # Named, not read from the git remote: the repository moved here from
+  # another owner, and a clone made through the old address would
+  # otherwise put that owner in the cask's download URLs.
+  github:
+    owner: hungovercoders
+    name: evic
   draft: false
   # A tag with a suffix (v0.3.0-rc.1) is marked a prerelease, so it never
   # becomes releases/latest, which the installers resolve "latest" through.
   prerelease: auto
+  # Re-running a release whose later steps failed (the cask push, the
+  # smoke test) uploads into the release already there rather than failing.
+  mode: keep-existing
+  replace_existing_artifacts: true

@@ -6,6 +6,8 @@ What changed in each release of evic, newest first. A release's notes on GitHub 
 
 ### Added
 
+- `hungovercoders/evic/setup-evic` installs a pinned, checksum-verified evic on a GitHub Actions runner.
+- Releases also carry deb, rpm and apk packages, a container image at `ghcr.io/hungovercoders/evic` and a Homebrew cask (`brew install hungovercoders/tap/evic`).
 - `evic mcp` serves what evic heard to an AI agent as Model Context Protocol tools, `events` and `health`, asking a running `evic serve`.
 - `evic skill` prints the evic Agent Skill and `evic skill install` writes it into a project's `.claude/skills` and `.agents/skills`.
 - Every error a command reports carries a stable code (`E101`, `E202`, …), with a hint and a link; [docs/errors.md](docs/errors.md) lists them. With `--json` the error object gains `code`, `hint` and `docs` beside `error` and `exit`.

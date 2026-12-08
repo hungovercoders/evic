@@ -17,7 +17,8 @@ EventBridge alike; `internal/filter` is the `where` syntax;
 `internal/server` is the HTTP API; `internal/cli` holds the commands (one
 file per command, plus `events.http`, the file `evic init --apic` writes)
 and the error catalogue; `internal/mcp` is the protocol behind `evic mcp`;
-`skills/evic` is the Agent Skill `evic skill` installs; `schemas/` are the
+`skills/evic` is the Agent Skill `evic skill` installs; `setup-evic/` is the
+GitHub Action; `schemas/` are the
 generated JSON Schemas of the API's bodies; the generators are under
 `scripts/`;
 `examples/payments` is the sample project the integration test runs, with
