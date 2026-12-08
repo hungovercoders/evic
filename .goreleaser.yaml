@@ -6,7 +6,7 @@ before:
     - sh scripts/notices.sh THIRD_PARTY_NOTICES.md
     # Shell completions, shipped in the archives.
     - sh -c 'mkdir -p completions && for s in bash zsh fish; do go run ./cmd/evic completion $s > completions/evic.$s; done'
-    # Man pages, from the same command tree as docs/cli.md.
+    # Man pages, from the same command tree as website/src/content/docs/cli.md.
     - go run ./scripts/clidocs -man man
 
 builds:

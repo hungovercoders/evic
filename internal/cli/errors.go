@@ -7,7 +7,7 @@ import (
 )
 
 // Code identifies a kind of error evic reports. Codes are stable: a
-// script or an agent can branch on one, and docs/errors.md (generated
+// script or an agent can branch on one, and the site's errors page (generated
 // from Catalogue) explains each.
 type Code string
 
@@ -35,22 +35,24 @@ type Entry struct {
 	Exit  int
 	Title string // a few words, e.g. "bad flag or argument"
 	Hint  string // one line: what to do about it
-	About string // what it means and how it comes about, for docs/errors.md
+	About string // what it means and how it comes about, for the errors page
 }
 
-// RepoURL is the repository, and DocsBase where its docs are published.
+// RepoURL is the repository, and DocsBase the documentation site built
+// from website/, whose address website/site.mjs also states (a test in
+// scripts/errdocs fails when the two differ).
 const (
 	RepoURL  = "https://github.com/hungovercoders/evic"
-	DocsBase = RepoURL + "/blob/main/docs/"
+	DocsBase = "https://hungovercoders.github.io/evic/"
 )
 
 // DocsURL is the errors page; an entry's anchor is its code in lower case.
-const DocsURL = DocsBase + "errors.md"
+const DocsURL = DocsBase + "errors/"
 
 // URL is the entry's address in the documentation.
 func (c Code) URL() string { return DocsURL + "#" + strings.ToLower(string(c)) }
 
-// Catalogue is every code, in order. docs/errors.md is generated from it
+// Catalogue is every code, in order. The errors page is generated from it
 // (task docs:errors), so a message and its documentation cannot drift.
 var Catalogue = []Entry{
 	{CodeUsage, exitUsage, "usage error",

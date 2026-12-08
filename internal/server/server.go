@@ -1,6 +1,6 @@
 // Package server is evic's HTTP API. Its routes, parameters, response
 // bodies and error codes are the contract with the .http files that call
-// it: docs/http-api.md states it and contract_test.go pins it. Within
+// it: website/src/content/docs/http-api.md states it and contract_test.go pins it. Within
 // /v1 a change may only add; anything else is a new prefix.
 package server
 

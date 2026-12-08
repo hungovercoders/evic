@@ -1,4 +1,7 @@
-# Cheat sheet
+---
+title: Cheat sheet
+description: "evic on one page: the commands, the questions you can ask it and the phrases a feature can use."
+---
 
 evic on one page: the commands, the questions you can ask it, and the
 phrases a feature can use. Each line links to the page that says more.
@@ -72,7 +75,7 @@ When I list the events
 `{field}` is a path beneath `data`. The first `Then` polls
 (`# @retry 20 250ms`) and fails if the payload broke its contract; the
 `no … event` phrase watches for three seconds. See
-[examples/payments](../examples/payments).
+[examples/payments](https://github.com/hungovercoders/evic/tree/main/examples/payments).
 
 ## Listening on a bus
 

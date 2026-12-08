@@ -52,7 +52,7 @@ only to sign requests to EventBridge and SQS. It never writes, logs or
 serves them. Some things follow from that, and are yours to arrange:
 
 - **Give it its own narrow credentials**: the policy in
-  [docs/cli.md](docs/cli.md#listening-on-a-bus) is all it needs, scoped
+  [website/src/content/docs/cli.md](website/src/content/docs/cli.md#listening-on-a-bus) is all it needs, scoped
   to `evic-*` resources and one bus. It is a test tool; point it at a
   test account, not production.
 - **Whoever can reach evic's address can read every event on the bus**

@@ -2,7 +2,7 @@
 // installs: the directories under skills/ in this repository, compiled
 // into the binary so a project gets one without the repository or a
 // network. SKILL.md is hand-written; references/cheatsheet.md is
-// generated from docs/cheatsheet.md by `task skill`, and a test in
+// generated from website/src/content/docs/cheatsheet.md by `task skill`, and a test in
 // scripts/skilldocs keeps it current.
 package skills
 

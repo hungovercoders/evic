@@ -32,3 +32,7 @@
 - Write the AsyncAPI reader style of code from the spec, not by copying
   from another project; the tree carries no third-party source files and
   should stay that way.
+
+The documentation site's npm packages (`website/package.json`) build the
+site and are not in the binary or any release artefact, so the notices
+do not list them. Keep them permissive all the same.

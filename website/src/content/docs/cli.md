@@ -1,4 +1,7 @@
-# Commands
+---
+title: Commands
+description: "What each evic command does, its flags, what it prints and its exit codes."
+---
 
 What each evic command does, its flags and what it prints. Every command
 takes `--json` and works with no terminal. Exit codes: `0` ok, `1` evic

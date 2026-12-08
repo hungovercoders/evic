@@ -39,8 +39,8 @@ so a green run locally usually means a green run there.
   especially. A good test is one that fails without the fix — worth
   actually checking by reverting the fix and watching it go red.
 - **Docs updated in the same change.** A route, a parameter, a response
-  field or an error code needs [docs/http-api.md](docs/http-api.md); a
-  command or a flag needs [docs/cli.md](docs/cli.md).
+  field or an error code needs [website/src/content/docs/http-api.md](website/src/content/docs/http-api.md); a
+  command or a flag needs [website/src/content/docs/cli.md](website/src/content/docs/cli.md).
 - **A line in the changelog.** A change a user would notice gets a line
   under Unreleased in [CHANGELOG.md](CHANGELOG.md), in the same pull
   request, one line per bullet: the file is not hard-wrapped, since a

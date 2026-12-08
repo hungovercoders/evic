@@ -74,14 +74,14 @@ package: nothing outside `internal/broker/<name>` may import one.
 To add an adapter: a package under `internal/broker` implementing the
 interface, with a test that asserts `var _ broker.Adapter`; a flag on
 `serve` and `tail` that selects it (`cli/listen.go` constructs the
-adapter); its flags in [cli.md](cli.md); and a line in `CHANGELOG.md`. If the
+adapter); its flags in [cli.md](../website/src/content/docs/cli.md); and a line in `CHANGELOG.md`. If the
 bus delivers an envelope evic does not read yet, that is a change to
 `internal/envelope` and a row in the envelope table of `http-api.md`.
 
 ## The EventBridge adapter
 
 `evic serve --bus <name>` and `evic tail <bus>` select it
-(`cli/listen.go`); [cli.md](cli.md#listening-on-a-bus) has what a user
+(`cli/listen.go`); [cli.md](../website/src/content/docs/cli.md#listening-on-a-bus) has what a user
 sees, the settings it reads and the permissions it needs.
 
 - **No SDK.** `client.go` speaks the two services' JSON protocols and
@@ -117,7 +117,7 @@ prove too little. None of that changes the HTTP API.
 Three things are public and are changed only deliberately:
 
 1. **The HTTP API under `/v1`**, the `where` syntax included.
-   [http-api.md](http-api.md) states it and
+   [http-api.md](../website/src/content/docs/http-api.md) states it and
    `internal/server/contract_test.go` pins it. Within `/v1`, add only.
 2. **Exit codes**: `0` ok; `1` evic could not do what was asked (an
    adapter failed, a file could not be written); `2` usage (a bad flag, a
@@ -126,7 +126,7 @@ Three things are public and are changed only deliberately:
 3. **`--json` output**: `version`, `init` and `skill` print one JSON
    document on stdout; an error is `{"error", "exit", "code", "hint",
    "docs"}` on stderr, `code` being its entry in the catalogue
-   ([errors.md](errors.md)); `serve --json` logs
+   ([errors.md](../website/src/content/docs/errors.md)); `serve --json` logs
    one JSON object per line on stderr, the first being `{"listening",
    "adapter", "contracts"}`, which `scripts/integration` reads to find the
    port; it is written only once events will be caught. `tail` prints events as JSON lines on stdout with or without it.
@@ -136,8 +136,8 @@ Three things are public and are changed only deliberately:
 One file in `internal/cli`, added to the root in `root.go`; it must work
 with no terminal and honour `--json`; a usage mistake returns
 `usagef(CodeX, ...)` so it exits `2`, and a failure `failf(CodeX, ...)`;
-a test that runs it through `App.Run`; a section in [cli.md](cli.md),
-`task docs:cli`, a line in [cheatsheet.md](cheatsheet.md) and one in
+a test that runs it through `App.Run`; a section in [cli.md](../website/src/content/docs/cli.md),
+`task docs:cli`, a line in [cheatsheet.md](../website/src/content/docs/cheatsheet.md) and one in
 `CHANGELOG.md`.
 
 ## Errors and generated files
@@ -149,11 +149,11 @@ failure (exit 1). A new code needs its entry there and a case in
 changes meaning.
 
 Four things are generated, each with a test that fails when the
-committed copy is stale: `docs/errors.md` from the catalogue (`task
-docs:errors`), the last section of `docs/cli.md` from the command tree
+committed copy is stale: `website/src/content/docs/errors.md` from the catalogue (`task
+docs:errors`), the last section of `website/src/content/docs/cli.md` from the command tree
 (`task docs:cli`), `schemas/` from the server's response types (`task
 schemas`) and the skill's `references/cheatsheet.md` from
-`docs/cheatsheet.md` (`task skill`). `task man` writes man pages from the
+`website/src/content/docs/cheatsheet.md` (`task skill`). `task man` writes man pages from the
 command tree, for the release archives.
 
 ## The agent surface

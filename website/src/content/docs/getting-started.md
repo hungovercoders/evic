@@ -1,0 +1,115 @@
+---
+title: Getting started
+description: Install evic, deliver an event, ask what was heard, then listen on an EventBridge bus and assert on events from apic.
+---
+
+evic listens for events and answers questions about them over HTTP. This
+page takes you from nothing to a test that says "this command caused that
+event".
+
+## Install
+
+There is no release yet, so for now evic is built from source, with Go
+1.26 or later:
+
+```sh
+go install github.com/hungovercoders/evic/cmd/evic@latest
+evic version
+```
+
+## Hear an event
+
+Start evic. With no bus to listen on, events are delivered to it over
+HTTP:
+
+```sh
+evic serve
+```
+
+It listens on `127.0.0.1:4010`. In a second terminal, deliver a
+CloudEvent and ask for it back:
+
+```sh
+curl -X POST http://127.0.0.1:4010/v1/ingest \
+  -H 'Content-Type: application/cloudevents+json' \
+  -d '{"specversion":"1.0","id":"e-1","type":"PaymentSettled","source":"payments-api","data":{"paymentId":"p-1","amount":10.5}}'
+
+curl 'http://127.0.0.1:4010/v1/events?type=PaymentSettled&where=data.paymentId:p-1'
+```
+
+The answer has `count`, a `cursor` and the matching `events`, each with
+its payload under `data` whether it arrived as a CloudEvent or as an
+EventBridge event. [The HTTP API](http-api.md) is the whole contract, and
+[the `where` syntax](where.md) says how a condition picks events.
+
+## Ask that nothing turns up
+
+`absent` turns the question round: watch for a while, and say whether a
+match was heard.
+
+```sh
+curl 'http://127.0.0.1:4010/v1/events?type=PaymentFailed&absent=3s'
+```
+
+`absent.held` is `true` when nothing matching turned up in the window.
+
+## Check events against their contracts
+
+Give evic a directory of AsyncAPI 3 documents and each event says whether
+its payload is `valid`:
+
+```sh
+evic serve --contracts ./asyncapi
+```
+
+[Validation](validation.md) has how an event finds its message and what
+each verdict means.
+
+## Listen on a bus
+
+On Amazon EventBridge, evic takes events off the bus itself:
+
+```sh
+evic serve --bus payments
+```
+
+It puts a temporary rule and queue on the bus, is ready only once events
+will be caught, and removes both when it stops.
+[Listening on a bus](cli.md#listening-on-a-bus) has the settings it reads
+and the permissions it needs. Your tests call the same API either way.
+
+`evic tail payments` prints a bus's events as JSON lines, for looking
+rather than testing.
+
+## Assert on events from apic
+
+In an [apic](https://apic.sh/) project:
+
+```sh
+evic init --apic
+```
+
+writes `events.http`, a file of ordinary requests against evic with step
+phrases, so a feature can say:
+
+```gherkin
+Scenario: Settling a payment publishes PaymentSettled
+  Given I am watching for events
+  When the payment is settled
+  Then a PaymentSettled event is published for paymentId "{{paymentId}}"
+  And no PaymentFailed event is published for paymentId "{{paymentId}}"
+```
+
+Wait for `GET /v1/health` to answer `200` before the tests run: an event
+published before then may not be caught. The
+[payments example](https://github.com/hungovercoders/evic/tree/main/examples/payments)
+is all of this in one directory.
+
+## For agents
+
+Every command takes `--json`, exits `0`, `1` or `2` by outcome and never
+prompts, and every error carries a stable code ([errors](errors.md)).
+`evic skill install` writes the evic Agent Skill into a project, and
+`evic mcp` serves what evic heard as Model Context Protocol tools.
+[The commands](cli.md) has each, and the [cheat sheet](cheatsheet.md) is
+evic on one page.

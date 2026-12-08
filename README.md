@@ -51,11 +51,11 @@ go install github.com/hungovercoders/evic/cmd/evic@latest         # Go 1.26+
 
 ## Documentation
 
-[The HTTP API](docs/http-api.md) and [the `where` syntax](docs/where.md)
-are the contract: within `/v1` they only grow. Then
-[the commands](docs/cli.md), [validation](docs/validation.md) and
-[examples/payments](examples/payments), the whole idea in one directory
-(`task test:integration` runs it).
+The pages are in [website/src/content/docs](website/src/content/docs):
+getting started, the commands, and the HTTP API and `where` syntax,
+which are the contract and only grow within `/v1`.
+[examples/payments](examples/payments) is the whole idea in one
+directory (`task test:integration` runs it).
 
 ## Contributing
 

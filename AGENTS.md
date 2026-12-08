@@ -22,11 +22,12 @@ GitHub Action; `schemas/` are the
 generated JSON Schemas of the API's bodies; the generators are under
 `scripts/`;
 `examples/payments` is the sample project the integration test runs, with
-its API under `api/`; `scripts/integration` is that test; `docs/` is
-reference for working on evic and for the API.
+its API under `api/`; `scripts/integration` is that test; `website/` is
+the documentation site, its pages under `src/content/docs/`; `docs/` is
+reference for working on evic.
 
 Two things worth knowing: evic never imports apic and apic knows nothing
-of evic (the HTTP API in `docs/http-api.md` is the only contract between
+of evic (the HTTP API in the site's `http-api.md` is the only contract between
 them), and the AsyncAPI reader is a hand-written walker, not a library.
 
 ## Commands
@@ -38,13 +39,13 @@ them), and the AsyncAPI reader is a hand-written walker, not a library.
 - `task race`, `task cover`, `task vuln`: the race detector, `coverage.out` with a per-package summary, govulncheck
 - `task check`: what CI runs bar the integration test — lint, test, race and licences
 - `task ss:hygiene:test`: the slopstopper hygiene suite, which the pre-push hook runs once `git config core.hooksPath .githooks` is set; `task --list` shows every `ss:*` check
-- Generated files each have a task and a test that fails when they are stale: `task docs:cli` (the last section of `docs/cli.md`), `task docs:errors` (`docs/errors.md`), `task schemas` (`schemas/`), `task skill` (the skill's cheat sheet)
+- Generated files each have a task and a test that fails when they are stale: `task docs:cli` (the last section of the site's `cli.md`), `task docs:errors` (the site's `errors.md`), `task schemas` (`schemas/`), `task skill` (the skill's cheat sheet)
 - `task example:init`: rewrites `examples/payments/events.http` from `evic init --apic`; a test fails when it is stale
 
 ## Conventions
 
-- The HTTP API under `/v1` is a public contract, and `events.http` files in other people's repositories depend on it. Within `/v1` a change may only add. `internal/server/contract_test.go` pins every response byte for byte: a change to an existing expectation there is a breaking change and belongs under `/v2`. Document any addition in `docs/http-api.md` in the same change.
-- New commands need a section in `docs/cli.md` and a line in `docs/cheatsheet.md`; a new or changed flag needs its row there and `task docs:cli`.
+- The HTTP API under `/v1` is a public contract, and `events.http` files in other people's repositories depend on it. Within `/v1` a change may only add. `internal/server/contract_test.go` pins every response byte for byte: a change to an existing expectation there is a breaking change and belongs under `/v2`. Document any addition in the site's `http-api.md` in the same change.
+- New commands need a section in the site's `cli.md` and a line in the site's `cheatsheet.md`; a new or changed flag needs its row there and `task docs:cli`.
 - A new error gets a code from the catalogue: `usagef(CodeX, …)` or `failf(CodeX, …)`, never a bare error; a new code needs an entry in `Catalogue` and a case in `internal/cli/errors_test.go`, which runs a real command for every code.
 - The `where` syntax is part of that contract. New operators arrive as new parameters, never as new syntax inside `where`.
 - Broker code stays behind `broker.Adapter`. An adapter moves bytes and nothing else: reading an envelope is `internal/envelope`'s job, so every bus shares one reading. Nothing outside `internal/broker/<name>` may import a broker's SDK.
@@ -60,11 +61,12 @@ them), and the AsyncAPI reader is a hand-written walker, not a library.
 
 | When you are… | Do this |
 | --- | --- |
-| changing a route, a parameter, a response field, an error code or the `where` syntax | Read [docs/http-api.md](docs/http-api.md): the contract, and what may and may not change within `/v1` |
-| writing or changing a `where` condition | Read [docs/where.md](docs/where.md): paths, how values compare, quoting and URL encoding |
-| changing what `valid` and `errors` mean | Read [docs/validation.md](docs/validation.md): how an event finds its AsyncAPI message and what each verdict means |
-| adding or changing a command or a flag | Read [docs/cli.md](docs/cli.md): every command, its flags and what it prints |
+| changing a route, a parameter, a response field, an error code or the `where` syntax | Read [the site's http-api.md](website/src/content/docs/http-api.md): the contract, and what may and may not change within `/v1` |
+| writing or changing a `where` condition | Read [the site's where.md](website/src/content/docs/where.md): paths, how values compare, quoting and URL encoding |
+| changing what `valid` and `errors` mean | Read [the site's validation.md](website/src/content/docs/validation.md): how an event finds its AsyncAPI message and what each verdict means |
+| adding or changing a command or a flag | Read [the site's cli.md](website/src/content/docs/cli.md): every command, its flags and what it prints |
 | adding an adapter, a command or an envelope, or touching `--json` or an exit code | Read [docs/architecture.md](docs/architecture.md): the package map, an event's path through them and the adapter interface |
+| editing the site, a generated page or the address the binary links to | Read [docs/docs-site.md](docs/docs-site.md): the layout, the link contract and how it is published |
 | changing a workflow or a linter setting, adding a `//nolint`, or fixing a failing slopstopper check | Read [docs/ci.md](docs/ci.md): what CI runs, why each linter is on, and the quality suite's config |
 | adding a dependency, or touching a licence or notices file | Read [docs/licensing.md](docs/licensing.md): the permissive-only rule and the notices generator |
 | cutting a release, or changing the installers | Read [docs/releasing.md](docs/releasing.md): signing, SBOMs and the archive names the installers depend on |

@@ -1,0 +1,73 @@
+# The docs site and the generated pages
+
+`website/` is the user documentation: getting started, the HTTP API, the
+`where` syntax, validation, the commands, the errors and the cheat sheet.
+`docs/` is for working on evic. This page is the site's layout, the links
+that depend on it, and how it is built and published.
+
+## Layout
+
+- Astro with Starlight. Pages are Markdown in `src/content/docs/`
+  (`index.mdx` is MDX for its link cards), the sidebar is
+  `src/sidebar.mjs`, which `llms.txt` reads too, and the one style
+  override is `src/styles/custom.css`.
+- Every page needs a `title:` and a one-line `description:` in its front
+  matter, not an H1. The description is the page's summary in `llms.txt`
+  and its meta description.
+- Pages link to each other as `http-api.md#errors`, the way GitHub
+  renders them; `plugins/remark-doc-links.mjs` turns that into the URL
+  the site serves. `scripts/skilldocs` relies on the `.md` form. A link
+  to anything outside the site is a full URL.
+- `robots.txt` and `llms.txt` are generated under `src/pages/`, so
+  neither can drift from the pages.
+- `starlight-links-validator` fails the build on a broken internal link
+  or anchor.
+
+## The address
+
+`website/site.mjs` states where the site is served: by default
+`https://hungovercoders.github.io/evic/`, the repository's GitHub Pages
+address. `SITE_URL` and `SITE_BASE` move a build elsewhere.
+
+`cli.DocsBase` in `internal/cli/errors.go` must say the same, because the
+binary links to the site: an error's `docs` field and hint, and the
+skill's cheat sheet. A test in `scripts/errdocs` fails when the two
+differ. To move the site to a domain of its own, change both defaults,
+then run `task docs:errors` and `task skill`.
+
+The page paths and heading anchors are a public contract for the same
+reason: `errors/#e101` is in every released binary. Renaming a page or a
+heading needs the same care as renaming a flag.
+
+`docs/http-api.md` is a pointer to the page's new home. It stays because
+`events.http` files already written by `evic init --apic` link to it.
+
+## Generated pages
+
+- `errors.md` is written whole by `task docs:errors` from the catalogue.
+- The last section of `cli.md` is written by `task docs:cli` from the
+  command tree.
+- `task skill` copies `cheatsheet.md` into the skill, with absolute
+  links.
+
+Each has a test that fails when the committed copy is stale, so `go test
+./...` catches a forgotten run.
+
+## Commands
+
+- `task docs:install`, then `task docs` or `task docs:build`: install the
+  site's npm packages (Node 22+), serve it locally, or build it into
+  `website/dist`.
+- `codespell` covers the pages with the rest of the tree.
+
+## Publishing
+
+`docs.yml` builds the site on every pull request that touches
+`website/`, and on `main` publishes it to GitHub Pages. That needs Pages
+switched on for the repository with "GitHub Actions" as its source
+(Settings, Pages); until then the deploy job fails and the address
+above answers 404. It has not run yet.
+
+Unlike apic's site there is no Vale or lychee run, no changelog page (the
+sidebar links to `CHANGELOG.md`), no share image and no response headers
+of its own. Add them from apic's `website/` when they are wanted.

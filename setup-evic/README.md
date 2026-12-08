@@ -29,7 +29,7 @@ tag to hold one.
 Wait for `/v1/health` to answer `200` before the tests run: an event
 published before then may not be caught. With `--bus`, give the job AWS
 credentials scoped as
-[the commands page](../docs/cli.md#listening-on-a-bus) describes, and
+[the commands page](../website/src/content/docs/cli.md#listening-on-a-bus) describes, and
 stop evic with `SIGTERM`, not `SIGKILL`, so it removes its rule and
 queue: a step that ends with `kill %1; wait` does.
 

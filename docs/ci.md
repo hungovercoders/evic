@@ -34,6 +34,10 @@ local equivalent of `ci.yml`, bar the integration job.
 - CodeQL runs weekly and per pull request. Dependabot watches `gomod` and
   `github-actions` weekly.
 - `release.yml` runs on a version tag; see [releasing.md](releasing.md).
+- `docs.yml` builds the documentation site, which checks its internal
+  links, and publishes it from `main`; see [docs-site.md](docs-site.md).
+- `action-test.yml` runs `setup-evic` on each OS when a release is
+  published.
 - Workflows declare `permissions: contents: read` at the top and widen
   only where a job needs it (`codeql.yml` for security-events,
   `release.yml` for the release upload and the signing identity).

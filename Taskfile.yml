@@ -85,13 +85,31 @@ tasks:
     cmds:
       - go run ./cmd/evic init --apic -C examples/payments --force
 
+  docs:install:
+    desc: Install the documentation site's npm packages (Node 22+)
+    dir: website
+    cmds:
+      - npm ci
+
+  docs:
+    desc: Serve the documentation site locally with live reload (task docs:install first)
+    dir: website
+    cmds:
+      - npm run dev
+
+  docs:build:
+    desc: Build the documentation site into website/dist; fails on a broken internal link or anchor
+    dir: website
+    cmds:
+      - npm run build
+
   docs:cli:
-    desc: Regenerate the Commands and flags section of docs/cli.md from the command tree (a test fails when it is stale)
+    desc: Regenerate the Commands and flags section of website/src/content/docs/cli.md from the command tree (a test fails when it is stale)
     cmds:
       - go run ./scripts/clidocs
 
   docs:errors:
-    desc: Regenerate docs/errors.md from the error catalogue in internal/cli/errors.go (a test fails when it is stale)
+    desc: Regenerate website/src/content/docs/errors.md from the error catalogue in internal/cli/errors.go (a test fails when it is stale)
     cmds:
       - go run ./scripts/errdocs
 
@@ -101,7 +119,7 @@ tasks:
       - go run ./scripts/schemas
 
   skill:
-    desc: Regenerate skills/evic/references/cheatsheet.md from docs/cheatsheet.md (a test fails when it is stale)
+    desc: Regenerate skills/evic/references/cheatsheet.md from website/src/content/docs/cheatsheet.md (a test fails when it is stale)
     cmds:
       - go run ./scripts/skilldocs
 

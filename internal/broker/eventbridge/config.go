@@ -30,7 +30,7 @@ type settings struct {
 
 // resolve reads the settings from getenv and the shared files it names.
 // Only static keys are understood: SSO, assumed roles, credential
-// processes and instance metadata are not (docs/cli.md says how to bridge).
+// processes and instance metadata are not (website/src/content/docs/cli.md says how to bridge).
 func resolve(getenv func(string) string) (settings, error) {
 	profile := first(getenv("AWS_PROFILE"), "default")
 	home, _ := os.UserHomeDir()

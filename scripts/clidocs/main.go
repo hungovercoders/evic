@@ -1,11 +1,11 @@
 // Command clidocs generates the "Commands and flags" section at the end
-// of docs/cli.md and the man pages, from evic's own command tree, so the
+// of the site's cli.md and the man pages, from evic's own command tree, so the
 // reference cannot drift from what the binary accepts. The hand-written
-// parts of docs/cli.md stay as they are; only the text between the
+// parts of the site's cli.md stay as they are; only the text between the
 // markers is replaced.
 //
-//	go run ./scripts/clidocs            rewrite docs/cli.md (task docs:cli)
-//	go run ./scripts/clidocs -check     exit 1 when docs/cli.md is stale
+//	go run ./scripts/clidocs            rewrite the site's cli.md (task docs:cli)
+//	go run ./scripts/clidocs -check     exit 1 when the site's cli.md is stale
 //	go run ./scripts/clidocs -man man   write man/evic.1, man/evic-serve.1, …
 package main
 
@@ -28,7 +28,7 @@ import (
 // Page is the CLI reference, relative to the repository root, and Begin
 // and End mark its generated section.
 const (
-	Page  = "docs/cli.md"
+	Page  = "website/src/content/docs/cli.md"
 	Begin = "<!-- BEGIN GENERATED: go run ./scripts/clidocs (task docs:cli) rewrites this section; edit the flags in internal/cli instead -->"
 	End   = "<!-- END GENERATED -->"
 )
@@ -57,7 +57,7 @@ func main() {
 	}
 }
 
-// Updated is docs/cli.md with its generated section rewritten.
+// Updated is the site's cli.md with its generated section rewritten.
 func Updated() (string, error) {
 	current, err := gen.Read(Page)
 	if err != nil {

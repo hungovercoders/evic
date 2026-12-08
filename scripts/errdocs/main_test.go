@@ -1,6 +1,7 @@
 package main
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -35,5 +36,23 @@ func TestEveryCodeIsDocumentedOnce(t *testing.T) {
 		if strings.Count(page, "\n## "+string(e.Code)+"\n") != 1 {
 			t.Errorf("%s has no section of its own on the page", e.Code)
 		}
+	}
+}
+
+// The binary's links and the site must name one address: website/site.mjs
+// builds the site at its defaults, and cli.DocsBase is what an error's
+// "docs" field and the skill's cheat sheet point at.
+func TestDocsBaseIsTheSite(t *testing.T) {
+	src, err := gen.Read("website/site.mjs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	site := regexp.MustCompile(`SITE_URL \?\? '([^']+)'`).FindStringSubmatch(src)
+	base := regexp.MustCompile(`SITE_BASE \?\? '([^']+)'`).FindStringSubmatch(src)
+	if site == nil || base == nil {
+		t.Fatal("website/site.mjs no longer states its defaults the way this test reads them")
+	}
+	if want := strings.TrimRight(site[1]+base[1], "/") + "/"; cli.DocsBase != want {
+		t.Errorf("cli.DocsBase is %s, and website/site.mjs builds %s", cli.DocsBase, want)
 	}
 }

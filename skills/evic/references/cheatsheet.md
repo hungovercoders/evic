@@ -1,6 +1,6 @@
 # Cheat sheet
 
-<!-- Generated from docs/cheatsheet.md by scripts/skilldocs (`task skill`); edit that page, not this file. -->
+<!-- Generated from website/src/content/docs/cheatsheet.md by scripts/skilldocs (`task skill`); edit that page, not this file. -->
 
 evic on one page: the commands, the questions you can ask it, and the
 phrases a feature can use. Each line links to the page that says more.
@@ -24,7 +24,7 @@ evic version --json
 Exit codes: `0` ok, `1` evic could not do what was asked, `2` usage.
 `serve` and `tail` run until interrupted, then clean up and exit `0`.
 With `--json` an error is one object on stderr with a stable `code`:
-see [errors](https://github.com/hungovercoders/evic/blob/main/docs/errors.md). More in [the commands](https://github.com/hungovercoders/evic/blob/main/docs/cli.md).
+see [errors](https://hungovercoders.github.io/evic/errors/). More in [the commands](https://hungovercoders.github.io/evic/cli/).
 
 ## Asking what was heard
 
@@ -48,7 +48,7 @@ curl 'http://127.0.0.1:4010/v1/events?type=PaymentFailed&absent=3s'     # watch:
 A `where` path starts with `id`, `type`, `source`, `time` or `data`:
 `data.customer.id:c-9`, `data.lines[0].sku:A1`. Values with a colon or
 spaces go in the JSON body of `POST /v1/events/search`. More in
-[the HTTP API](https://github.com/hungovercoders/evic/blob/main/docs/http-api.md) and [the `where` syntax](https://github.com/hungovercoders/evic/blob/main/docs/where.md).
+[the HTTP API](https://hungovercoders.github.io/evic/http-api/) and [the `where` syntax](https://hungovercoders.github.io/evic/where/).
 
 ## The pattern for a test
 
@@ -82,4 +82,4 @@ When I list the events
 `AWS_SECRET_ACCESS_KEY`, or static keys in the shared credentials file);
 `AWS_ENDPOINT_URL` points it at an emulator. It creates a rule and a
 queue named `evic-<random>` and removes them when it stops. The
-permissions it needs are in [the commands](https://github.com/hungovercoders/evic/blob/main/docs/cli.md#listening-on-a-bus).
+permissions it needs are in [the commands](https://hungovercoders.github.io/evic/cli/#listening-on-a-bus).

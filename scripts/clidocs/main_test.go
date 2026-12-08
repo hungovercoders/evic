@@ -34,7 +34,7 @@ func TestEveryCommandIsDocumented(t *testing.T) {
 	for _, c := range commands(root)[1:] {
 		// A subcommand is covered in its parent's section.
 		if c.Parent() == root && !strings.Contains(written, "\n## `"+c.CommandPath()) {
-			t.Errorf("docs/cli.md has no section for `%s`", c.CommandPath())
+			t.Errorf("cli.md has no section for `%s`", c.CommandPath())
 		}
 		name := strings.ReplaceAll(c.CommandPath(), " ", "-") + ".1"
 		if !strings.Contains(man[name], ".SH SYNOPSIS") {
