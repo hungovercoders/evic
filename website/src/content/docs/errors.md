@@ -33,6 +33,7 @@ and are listed with [the API](http-api.md#errors).
 | [E105](#e105) | 2 | nothing written |
 | [E106](#e106) | 2 | skill cannot be installed |
 | [E107](#e107) | 2 | NATS server or subject cannot be used |
+| [E108](#e108) | 2 | Kafka cluster or topic cannot be used |
 | [E200](#e200) | 1 | failed |
 | [E201](#e201) | 1 | AWS settings are incomplete |
 | [E202](#e202) | 1 | could not start listening |
@@ -104,6 +105,14 @@ The command line could not be read: an unknown command or flag, a flag given a v
 
 *What to do:* Give --nats an address such as nats://localhost:4222, and --subject a NATS subject such as payments.> with it.
 
+## E108
+
+**Kafka cluster or topic cannot be used.** Exit 2.
+
+`--kafka` is not a list of brokers evic can use (`host:port` or `tls://host:port`, separated by commas), no `--topic` was given with it or one is not a name Kafka allows, `--topic` was given without `--kafka`, `--kafka` was given together with a bus or `--nats`, `KAFKA_SASL_MECHANISM` is not one evic speaks, or the file `KAFKA_CA` names cannot be read. Nothing has been connected to when this is reported; a cluster that cannot be reached, refuses evic or has no such topic is [E202](#e202). See [listening on Kafka](cli.md#listening-on-kafka).
+
+*What to do:* Give --kafka a broker such as localhost:9092, and --topic a topic to read with it.
+
 ## E200
 
 **Failed.** Exit 1.
@@ -124,15 +133,15 @@ evic could not do what was asked, without a more specific code. It should be rar
 
 **Could not start listening.** Exit 1.
 
-The adapter could not be opened. With `--nats` that is the server not answering at that address, refusing evic's credentials or its subscription, or not offering the TLS that `tls://` asks for; the message carries the server's own words. With `--bus` that is AWS refusing a call (the bus does not exist in this account and region, the credentials are wrong or lack a permission, the event pattern is not one EventBridge accepts), the endpoint not answering, or the rule not delivering a probe event to its queue within a minute. The message carries AWS's own error code. evic removes the rule and the queue before it reports this; if that failed too, the message says so and names what to look for.
+The adapter could not be opened. With `--nats` that is the server not answering at that address, refusing evic's credentials or its subscription, or not offering the TLS that `tls://` asks for; the message carries the server's own words. With `--kafka` that is no broker answering, a broker refusing the username and password, a topic that does not exist or may not be read, or a partition without a leader. With `--bus` that is AWS refusing a call (the bus does not exist in this account and region, the credentials are wrong or lack a permission, the event pattern is not one EventBridge accepts), the endpoint not answering, or the rule not delivering a probe event to its queue within a minute. The message carries AWS's own error code. evic removes the rule and the queue before it reports this; if that failed too, the message says so and names what to look for.
 
-*What to do:* Check the bus's name and region, or the server's address, and the credentials and permissions the message names; evic has removed what it created.
+*What to do:* Check the bus's name and region, or the server's address and the topic, and the credentials and permissions the message names; evic has removed what it created.
 
 ## E203
 
 **Stopped listening.** Exit 1.
 
-evic was listening and had to stop. With `--nats` the connection to the server ended: evic does not reconnect, because events published while it was away would be missing without a word. With `--bus`, three polls of the queue in a row failed, the queue was deleted underneath it, or a message could not be deleted. evic removes its rule and queue on the way out. Events published while it was not listening were not caught.
+evic was listening and had to stop. With `--nats` the connection to the server ended: evic does not reconnect, because events published while it was away would be missing without a word. With `--kafka` a broker's connection ended, a partition's leader moved, or a message is compressed with zstd, which evic does not read; it does not reconnect either. With `--bus`, three polls of the queue in a row failed, the queue was deleted underneath it, or a message could not be deleted. evic removes its rule and queue on the way out. Events published while it was not listening were not caught.
 
 *What to do:* Start evic again; if it keeps happening, the message says which call failed.
 

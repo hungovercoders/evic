@@ -1,6 +1,6 @@
 // Command shot regenerates the terminal recording in website/public/assets
-// from real evic output: it runs evic serve in-process, delivers an event
-// and asks about it over HTTP, and renders what the terminal showed as an
+// from real evic output: it runs evic serve in-process, delivers events
+// and asks about them over HTTP, then runs evic tail, and renders what the terminal showed as an
 // animated SVG, with a poster of its last frame. Run it with `task shots`
 // after changing anything evic prints or answers.
 package main
@@ -9,7 +9,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -30,8 +29,14 @@ import (
 // picture.
 const addr = "127.0.0.1:4010"
 
-// The event the recording delivers: valid against examples/payments.
-const settled = `{"specversion":"1.0","id":"e-1","type":"PaymentSettled","source":"payments-api","time":"2026-12-07T10:00:00Z","data":{"paymentId":"p-1","amount":25.5,"currency":"GBP"}}`
+// The events the recording delivers: one valid against
+// examples/payments, one whose amount is not a number, and one no
+// contract covers.
+const (
+	settled  = `{"specversion":"1.0","id":"e-1","type":"PaymentSettled","source":"payments-api","time":"2026-12-07T10:00:00Z","data":{"paymentId":"p-1","amount":25.5,"currency":"GBP"}}`
+	broken   = `{"specversion":"1.0","id":"e-2","type":"PaymentSettled","source":"payments-api","time":"2026-12-07T10:00:05Z","data":{"paymentId":"p-2","amount":"25.50","currency":"GBP"}}`
+	refunded = `{"specversion":"1.0","id":"e-3","type":"PaymentRefunded","source":"payments-api","time":"2026-12-07T10:00:09Z","data":{"paymentId":"p-1"}}`
+)
 
 func main() {
 	out := flag.String("out", "website/public/assets", "directory to write the SVGs into")
@@ -99,7 +104,6 @@ func (b *buffer) take() string {
 // words are all as evic and its API wrote them.
 const (
 	prompt = "\x1b[1;38;5;212m$\x1b[0m "
-	dim    = "\x1b[2m"
 	reset  = "\x1b[0m"
 	key    = "\x1b[38;5;39m"
 	text   = "\x1b[38;5;114m"
@@ -154,60 +158,143 @@ func (s *screen) clear() { s.lines = nil }
 
 func (s *screen) text() string { return strings.Join(s.lines, "\n") }
 
-// demo is the recording: evic started, an event delivered, and the two
-// questions a test asks. Every line of output is what evic wrote or
-// answered when this ran.
-func demo(contracts string) ([]Frame, error) {
+// evic is one evic command running in-process, with what it has written.
+type evic struct {
+	out, logs *buffer
+	stop      func()
+}
+
+// start runs an evic command that listens, and returns once it does.
+func start(args ...string) (*evic, error) {
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	logs := &buffer{}
+	e := &evic{out: &buffer{}, logs: &buffer{}}
 	app := cli.New()
-	app.Stdout, app.Stderr, app.Context = io.Discard, logs, ctx
+	app.Stdout, app.Stderr, app.Context, app.Colour = e.out, e.logs, ctx, true
 	listening := make(chan struct{})
 	app.Listening = func(string) { close(listening) }
 	done := make(chan int, 1)
-	go func() { done <- app.Run([]string{"serve", "--addr", addr, "--contracts", contracts}) }()
+	go func() { done <- app.Run(args) }()
+	e.stop = func() {
+		cancel()
+		<-done
+	}
 	select {
 	case <-listening:
+		return e, nil
 	case code := <-done:
-		return nil, fmt.Errorf("evic serve exited %d: %s", code, logs.take())
+		cancel()
+		return nil, fmt.Errorf("evic %s exited %d: %s", args[0], code, e.logs.take())
 	case <-time.After(10 * time.Second):
-		return nil, errors.New("evic serve never listened")
+		cancel()
+		return nil, fmt.Errorf("evic %s never listened", args[0])
 	}
+}
 
-	base := "http://" + addr
+// demo is the recording: evic started, events delivered, the two
+// questions a test asks, and then evic tail watching events arrive.
+// Every line of output is what evic wrote or answered when this ran.
+func demo(contracts string) ([]Frame, error) {
 	s := &screen{}
-	s.run("1 · evic listens", "evic serve --contracts ./asyncapi &", logs.take())
-
-	accepted, err := call(http.MethodPost, base+"/v1/ingest", settled)
+	serve, err := start("serve", "--addr", addr, "--contracts", contracts)
 	if err != nil {
 		return nil, err
 	}
-	s.run("2 · your service publishes an event",
-		"curl -s localhost:4010/v1/ingest -H 'Content-Type: application/cloudevents+json' -d @settled.json",
-		accepted+"\n"+dim+strings.TrimRight(logs.take(), "\n")+reset)
+	err = asking(s, serve)
+	serve.stop()
+	if err != nil {
+		return nil, err
+	}
+	tail, err := start("tail", "--addr", addr, "--contracts", contracts)
+	if err != nil {
+		return nil, err
+	}
+	defer tail.stop()
+	if err := watching(s, tail); err != nil {
+		return nil, err
+	}
+	s.frames[len(s.frames)-1].Hold = 5 * time.Second
+	return s.frames, nil
+}
+
+// asking is the first half: evic serve, an event that fits its contract
+// and one that does not, and the questions.
+func asking(s *screen, serve *evic) error {
+	base := "http://" + addr
+	s.run("1 · evic listens", "evic serve --contracts ./asyncapi &", serve.logs.take())
+
+	const deliver = "curl -s localhost:4010/v1/ingest -H 'Content-Type: application/cloudevents+json' -d @"
+	accepted, err := call(http.MethodPost, base+"/v1/ingest", settled)
+	if err != nil {
+		return err
+	}
+	s.run("2 · your service publishes an event, and evic logs it", deliver+"settled.json", accepted+"\n"+serve.logs.take())
+	if accepted, err = call(http.MethodPost, base+"/v1/ingest", broken); err != nil {
+		return err
+	}
+	s.run("3 · one that breaks its contract is caught too", deliver+"broken.json", accepted+"\n"+serve.logs.take())
 
 	s.clear()
 	const asked = "/v1/events?type=PaymentSettled&where=data.paymentId:p-1"
 	events, err := call(http.MethodGet, base+asked, "")
 	if err != nil {
-		return nil, err
+		return err
 	}
-	s.run("3 · a test asks: was it published?", "curl -s 'localhost:4010"+asked+"' | jq", pretty(events))
+	s.run("4 · a test asks: was it published?", "curl -s 'localhost:4010"+asked+"' | jq", pretty(events))
 
 	const quiet = "/v1/events?type=PaymentFailed&absent=2s"
 	absent, err := call(http.MethodGet, base+quiet, "")
 	if err != nil {
-		return nil, err
+		return err
 	}
 	var body struct{ Absent json.RawMessage }
 	if err := json.Unmarshal([]byte(absent), &body); err != nil || body.Absent == nil {
-		return nil, fmt.Errorf("the absent answer has no absent in it: %s", absent)
+		return fmt.Errorf("the absent answer has no absent in it: %s", absent)
 	}
-	s.run("4 · and: did nothing go wrong?", "curl -s 'localhost:4010"+quiet+"' | jq .absent", pretty(string(body.Absent)))
-	s.frames[len(s.frames)-1].Hold = 5 * time.Second
-	return s.frames, nil
+	s.run("5 · and: did nothing go wrong?", "curl -s 'localhost:4010"+quiet+"' | jq .absent", pretty(string(body.Absent)))
+	return nil
 }
+
+// watching is the second half: evic tail printing each event as it
+// arrives, through the jq filter the command line shows.
+func watching(s *screen, tail *evic) error {
+	const caption = "6 · or just watch them arrive: evic tail"
+	s.clear()
+	s.lines = append(s.lines, prompt+"evic tail --contracts ./asyncapi | jq -c '[.type, .data.paymentId, .valid]'", strings.TrimRight(tail.logs.take(), "\n"))
+	s.frames = append(s.frames, Frame{Text: s.text(), Hold: 2 * time.Second, Caption: caption})
+	for _, event := range []string{settled, broken, refunded} {
+		if _, err := call(http.MethodPost, "http://"+addr+"/v1/ingest", event); err != nil {
+			return err
+		}
+		var heard struct {
+			Type  string `json:"type"`
+			Valid *bool  `json:"valid"`
+			Data  struct {
+				PaymentID string `json:"paymentId"`
+			} `json:"data"`
+		}
+		line := tail.out.take()
+		if err := json.Unmarshal([]byte(line), &heard); err != nil {
+			return fmt.Errorf("evic tail printed %q: %w", line, err)
+		}
+		picked, _ := json.Marshal([]any{heard.Type, heard.Data.PaymentID, heard.Valid})
+		s.lines = append(s.lines, compact(string(picked)))
+		s.frames = append(s.frames, Frame{Text: s.text(), Hold: 1500 * time.Millisecond, Caption: caption})
+	}
+	return nil
+}
+
+// compact colours one line of JSON values as jq -c does.
+func compact(line string) string {
+	return scalar.ReplaceAllStringFunc(line, func(v string) string {
+		if strings.HasPrefix(v, `"`) {
+			return text + v + reset
+		}
+		return value + v + reset
+	})
+}
+
+// A JSON string, or a bare word or number.
+var scalar = regexp.MustCompile(`"(?:[^"\\]|\\.)*"|true|false|null|-?[0-9][0-9.eE+-]*`)
 
 // call makes one request to evic and returns the body it answered with.
 func call(method, url, body string) (string, error) {

@@ -71,15 +71,16 @@ Whatever carried the event, its payload is under `data` and its name under
 | Envelope | `type` | `data` |
 | --- | --- | --- |
 | CloudEvent, structured (`specversion` in the JSON) | `type` | `data` |
-| CloudEvent, binary (`ce-specversion` header) | `ce-type` | the body |
+| CloudEvent, binary (`ce-specversion` header; `ce_specversion` on Kafka) | `ce-type` | the body |
 | EventBridge (`detail-type` and `detail`) | `detail-type` | `detail` |
 | A CloudEvent inside an EventBridge `detail` | the CloudEvent's `type` | the CloudEvent's `data` |
 | A NATS message that is none of these | its subject | the body |
+| A Kafka message that is none of these | its topic | the value |
 
 A CloudEvent carried in `detail` is unwrapped, and takes whatever it lacks
 (`id`, `source`, `time`) from the EventBridge envelope around it.
 
-A NATS message with no envelope has only its subject to go by, so
+A NATS or Kafka message with no envelope has only its subject or topic to go by, so
 `source` is empty, `id` is one evic gives it and `time` is when it
 arrived; a body that is not JSON is a JSON string under `data`.
 

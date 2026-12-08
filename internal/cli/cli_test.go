@@ -8,10 +8,15 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/hungovercoders/evic/internal/contracts"
+	"github.com/hungovercoders/evic/internal/envelope"
+	"github.com/hungovercoders/evic/internal/store"
 )
 
 // safeBuffer is a buffer a command may write to while the test reads it.
@@ -277,5 +282,34 @@ func TestFlagUsageHasNoBackticks(t *testing.T) {
 				t.Errorf("%s: a flag's usage contains a backtick", cmd.Name())
 			}
 		}
+	}
+}
+
+// Colour changes nothing but the colour: with the escapes taken out, a
+// coloured line is the plain one.
+func TestServeColoursItsLogOnATerminal(t *testing.T) {
+	record := func(colour bool) string {
+		var out bytes.Buffer
+		a := New()
+		a.Stderr, a.Colour = &out, colour
+		yes, no := true, false
+		a.announce("http://127.0.0.1:4010", "webhook", []string{"PaymentSettled"})
+		a.logEvent(store.Record{Event: envelope.Event{ID: "e-1", Type: "PaymentSettled", Time: "2026-12-07T10:00:00Z"}, Valid: &yes})
+		a.logEvent(store.Record{Event: envelope.Event{ID: "e-2", Type: "PaymentSettled", Time: "2026-12-07T10:00:05Z"}, Valid: &no,
+			Errors: []contracts.Problem{{Path: "data.amount", Message: "want a number"}}})
+		a.logEvent(store.Record{Event: envelope.Event{ID: "e-3", Type: "PaymentRefunded", Time: "2026-12-07T10:00:09Z"}})
+		return out.String()
+	}
+	plainText, coloured := record(false), record(true)
+	if strings.Contains(plainText, "\x1b") {
+		t.Errorf("a buffer is not a terminal, and it was coloured: %q", plainText)
+	}
+	for _, want := range []string{green + "valid" + plain, red + "INVALID" + plain + " (data.amount: want a number)", cyan + "PaymentRefunded" + plain} {
+		if !strings.Contains(coloured, want) {
+			t.Errorf("the coloured log lacks %q:\n%q", want, coloured)
+		}
+	}
+	if stripped := regexp.MustCompile(`\x1b\[[0-9;]*m`).ReplaceAllString(coloured, ""); stripped != plainText {
+		t.Errorf("without its colour the log is\n%s\nwant\n%s", stripped, plainText)
 	}
 }

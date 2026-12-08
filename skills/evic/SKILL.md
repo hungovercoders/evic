@@ -49,6 +49,9 @@ with `400`, so a typo cannot make a check pass. The cheat sheet in
 - `evic serve --nats <url> --subject '<subject>'`: evic subscribes to
   those NATS subjects. A message that is not a CloudEvent has its
   subject as its `type`.
+- `evic serve --kafka <brokers> --topic <topic>`: evic reads those Kafka
+  topics from where they end when it starts, with no consumer group. A
+  message that is not a CloudEvent has its topic as its `type`.
 - `evic serve --bus <name>`: evic subscribes to that Amazon EventBridge
   bus through a temporary rule and SQS queue named `evic-…`, and removes
   them when it stops. It needs `AWS_REGION` and credentials in the

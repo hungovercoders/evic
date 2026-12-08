@@ -35,6 +35,9 @@ type App struct {
 	Context context.Context
 	// Listening, when set, is told the address a server bound.
 	Listening func(addr string)
+	// Colour, when set, colours the lines serve logs even when stderr
+	// is not a terminal.
+	Colour bool
 
 	json bool
 }
@@ -46,10 +49,10 @@ func New() *App {
 		Use:   "evic",
 		Short: "Catch events and serve what was heard over HTTP",
 		Long: `evic catches events and answers questions about them over HTTP.
-It listens for events, on an Amazon EventBridge bus (--bus), on NATS
-subjects (--nats) or delivered to it over HTTP, keeps what it heard in
-memory and answers questions about them over a small HTTP API, so a test
-can say "this command caused that event" with any HTTP client: curl, a
+It listens for events, on an Amazon EventBridge bus (--bus), Kafka
+topics (--kafka), NATS subjects (--nats) or delivered to it over HTTP,
+keeps what it heard in memory and answers questions about them over a
+small HTTP API, so a test can say "this command caused that event" with any HTTP client: curl, a
 test runner, an agent, or apic (evic init --apic).
 
 The API is GET /v1/events (or POST /v1/events/search), filtered by type and

@@ -17,8 +17,8 @@ that depend on it, and how it is built and published.
 - `public/assets/evic-demo.svg` is the animated terminal recording on
   the landing page and the README, with `evic-demo-poster.svg` its last
   frame. `task shots` (`scripts/shot`) writes both from a real `evic
-  serve`: it delivers an event, asks about it over HTTP and draws what
-  the terminal showed, so the picture cannot show output evic does not
+  serve` and `evic tail`: it delivers events, asks about them over HTTP
+  and draws what the terminal showed, coloured as evic colours it, so the picture cannot show output evic does not
   produce. Run it after changing what evic prints or answers; the cursor
   in it differs from run to run. `plugins/rehype-recordings.mjs` serves
   the poster under `prefers-reduced-motion` and lets the recording

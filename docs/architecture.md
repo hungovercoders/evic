@@ -20,6 +20,7 @@ contracts a change is checked against.
 | `internal/broker` | `Adapter` and `Message`: the seam a bus sits behind | nothing of evic's |
 | `internal/broker/webhook` | The adapter with no bus: events delivered to `POST /v1/ingest` | `broker`, `envelope` |
 | `internal/broker/eventbridge` | The EventBridge adapter: a temporary rule and SQS queue, and the signed HTTPS client that makes them | `broker` |
+| `internal/broker/kafka` | The Kafka adapter: a reader of topics over its own client for the Kafka protocol, with its own snappy and lz4 decoders; `kafkatest` beneath it is the fake cluster the tests use | `broker` |
 | `internal/broker/nats` | The NATS adapter: a subscriber over its own client for the NATS protocol; `natstest` beneath it is the fake server the tests use | `broker` |
 
 Nothing imports apic. `scripts/integration` runs apic as a program, and
@@ -130,9 +131,52 @@ user sees.
   headers so none can forge it. That is how `envelope.Read` names a
   message with no envelope: its type is its subject.
 
+## The Kafka adapter
+
+`evic serve --kafka <brokers> --topic <topic>` and the same on
+`evic tail` select it;
+[cli.md](../website/src/content/docs/cli.md#listening-on-kafka) has what
+a user sees.
+
+- **No client library.** `wire.go` is the framing and the types;
+  `kafka.go` makes five requests, each pinned in `versions` at the oldest
+  version that carries what evic needs and that a 4.x broker still
+  takes: ApiVersions 0, Metadata 4, ListOffsets 1, Fetch 4, and
+  SaslHandshake 1 with SaslAuthenticate 0. None is a flexible version,
+  so there are no tagged fields to read. Raising one means reading its
+  schema in Kafka's protocol guide again, field by field.
+- **No consumer group.** evic is a spy, not a consumer: it must see
+  every message and must not take one from the service's own
+  consumers, so it reads partitions directly and commits nothing.
+- **Open** asks the first seed broker that answers for the topics'
+  metadata, connects to each partition leader at the address it
+  advertises, asks each for where its partitions end (ListOffsets with
+  -1) and starts one goroutine per leader. A message produced after
+  Open returns has an offset at or past those, so it is caught.
+- **Receive** hands over what the readers have queued. Each reader
+  long-polls its broker with one Fetch for all its partitions. Any
+  error is fatal, a moved leader included: there is no metadata refresh
+  and no reconnect, for the reason NATS has none.
+- **Records** (`records.go`) are the 0.11 batch format. A batch is
+  returned whole even when it starts before the offset asked for, so
+  records below the partition's offset are dropped; control batches are
+  passed over; a batch cut short by the fetch's size is left for the
+  next one. gzip is the standard library's; `snappy.go` and `lz4.go`
+  are decoders written from the formats' descriptions, snappy in both
+  the bare block and the framing Kafka's Java client wraps it in. zstd
+  would need a decoder of its own and is refused by name.
+- **SASL** (`sasl.go`) is PLAIN and SCRAM from RFC 5802, which checks
+  the broker's proof as well as giving evic's.
+- The adapter sets `broker.AttrSubject` to the topic on every message,
+  after the headers, and `envelope.Read` reads `ce_` headers as it does
+  `ce-`: Kafka's binding of CloudEvents spells them that way.
+- It has been run against Apache Kafka 4.1 by hand (every compression,
+  PLAIN and both SCRAMs, TLS); CI runs it against `kafkatest` only.
+
 ## What is planned
 
-SNS and Kafka adapters would sit beside these, NATS would grow
+An SNS adapter would sit beside these, Kafka would grow zstd and a
+metadata refresh, NATS would grow
 JetStream and `.creds` authentication if they are asked for, and the EventBridge
 client would grow the rest of AWS's credential chain if static keys
 prove too little. None of that changes the HTTP API.

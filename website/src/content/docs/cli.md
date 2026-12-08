@@ -15,6 +15,7 @@ ground, [the last section](#commands-and-flags) is generated from it, and
 ```sh
 evic serve [--bus name [--pattern file]] [--addr 127.0.0.1:4010] [--contracts dir] [--buffer 1000] [--quiet]
 evic serve --nats url [--subject subject]... [--addr …] [--contracts dir] [--buffer 1000] [--quiet]
+evic serve --kafka brokers --topic topic... [--addr …] [--contracts dir] [--buffer 1000] [--quiet]
 ```
 
 Listens for events and serves the [HTTP API](http-api.md) until
@@ -26,6 +27,8 @@ interrupted, then cleans up and exits `0`.
 | `--pattern` | every event | A file holding an [EventBridge event pattern](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-patterns.html); only matching events are caught. Needs `--bus` |
 | `--nats` | none | Listen on this NATS server (`nats://host:port` or `tls://host:port`) instead of `POST /v1/ingest`. See [Listening on NATS](#listening-on-nats) |
 | `--subject` | every subject | A NATS subject to listen on, wildcards allowed; repeat it for more. Needs `--nats` |
+| `--kafka` | none | Read from this Kafka cluster (`host:port` or `tls://host:port`, comma-separated) instead of `POST /v1/ingest`. See [Listening on Kafka](#listening-on-kafka) |
+| `--topic` | none | A Kafka topic to read, from where it ends when evic starts; repeat it for more. Needs `--kafka`, which needs at least one |
 | `--addr` | `127.0.0.1:4010` | Where to listen. Port `0` picks a free one; the first line on stderr says which |
 | `--contracts` | none | A directory of AsyncAPI 3 documents to [validate payloads](validation.md) against |
 | `--buffer` | `1000` | How many events to keep; the oldest are dropped first |
@@ -33,14 +36,16 @@ interrupted, then cleans up and exits `0`.
 
 stdout stays empty. stderr gets a line saying where evic is listening,
 then one line per event: its time, type and id, and `valid` or `INVALID`
-with the reason when a contract covers it. With `--json` each of those is
+with the reason when a contract covers it. On a terminal those lines
+are coloured (set `NO_COLOR` to stop it). With `--json` each of those is
 a JSON object instead, the first being
 `{"listening": "http://127.0.0.1:4010", "adapter": "webhook", "contracts": [...]}`;
-`adapter` is `eventbridge` with `--bus` and `nats` with `--nats`. That
-line is written only once events will be caught.
+`adapter` is `eventbridge` with `--bus`, `nats` with `--nats` and `kafka`
+with `--kafka`. That line is written only once events will be caught.
 
-Without `--bus` or `--nats`, events reach it at `POST /v1/ingest`: see
-[Ingest](http-api.md#ingest). With either there is no `/v1/ingest`.
+Without `--bus`, `--nats` or `--kafka`, events reach it at
+`POST /v1/ingest`: see [Ingest](http-api.md#ingest). With any of them
+there is no `/v1/ingest`.
 
 ## Listening on a bus
 
@@ -149,19 +154,70 @@ What it does not do:
 
 evic holds no NATS client library: it speaks the protocol itself.
 
+## Listening on Kafka
+
+```sh
+evic serve --kafka localhost:9092 --topic payments --topic refunds
+```
+
+`--kafka` makes evic a reader of each `--topic`: it asks the cluster
+where the topic's partitions are and where each one ends, and reads
+every partition from there, so it hears what is produced from the moment
+it is ready and nothing from before. It joins no consumer group and
+commits no offsets: nothing is created on the cluster, the topic's real
+consumers are not disturbed, and there is nothing to clean up. A topic
+must exist when evic starts.
+
+| Setting | From |
+| --- | --- |
+| Brokers | `--kafka`: one or more `host[:port]`, separated by commas; the port is `9092` unless given. evic asks the first that answers for the rest of the cluster, then connects to the addresses the brokers advertise |
+| TLS | `tls://host[:port]` in `--kafka`, for every broker or none |
+| Credentials | `KAFKA_USERNAME` and `KAFKA_PASSWORD`, sent with SASL `PLAIN`; `KAFKA_SASL_MECHANISM` chooses `SCRAM-SHA-256` or `SCRAM-SHA-512` instead |
+| CA certificate | `KAFKA_CA`: a PEM file, for brokers whose certificate your machine does not already trust |
+
+What a message becomes:
+
+- A CloudEvent, structured (JSON with `specversion`) or binary (`ce_`
+  headers, as CloudEvents has them on Kafka), is read as one, as on any
+  other bus.
+- Anything else is read whole as the payload, and **its topic is its
+  type**: a message produced to `payments` is asked for with
+  `type=payments`. A value that is not JSON becomes a JSON string, and a
+  record with no value has `null` for its payload. The key is not read.
+
+What it does not do:
+
+- **zstd.** Batches compressed with gzip, snappy or lz4 are read; a
+  zstd one stops evic with [E203](errors.md#e203), which says so.
+- **Schema registries.** A value in Avro or Protobuf is not decoded: it
+  comes out as a string of the bytes.
+- **Transactions.** A message is heard when it is written, whether or
+  not its transaction goes on to commit.
+- **OAuth, Kerberos, AWS IAM and client-certificate authentication.** A
+  username and password only.
+- **Follow a change of leader, or reconnect.** If a partition's leader
+  moves or a connection ends, evic stops with [E203](errors.md#e203)
+  and does not go quiet: events produced while it was away would be
+  missing without a word.
+- **Brokers older than 0.11**, and partitions added after it starts.
+
+evic holds no Kafka client library: it speaks the protocol itself.
+
 ## `evic tail`
 
 ```sh
 evic tail [bus] [--pattern file] [--addr 127.0.0.1:4010] [--contracts dir]
 evic tail --nats url [--subject subject]... [--addr …] [--contracts dir]
+evic tail --kafka brokers --topic topic... [--addr …] [--contracts dir]
 evic tail payments | jq 'select(.valid == false)'
 ```
 
 Writes each event to stdout as one line of JSON, in the shape
 `/v1/events` returns them. With a bus it listens there exactly as
 `serve --bus` does, `--pattern` included; with `--nats` it subscribes
-exactly as `serve --nats` does; with neither it listens for deliveries
-to `POST /v1/ingest`. Nothing is kept: there is `/v1/health` (and
+exactly as `serve --nats` does; with `--kafka` it reads the topics
+exactly as `serve --kafka` does; with none of them it listens for
+deliveries to `POST /v1/ingest`. Nothing is kept: there is `/v1/health` (and
 `/v1/ingest` when there is no bus or server), and no `/v1/events`. It runs
 until interrupted, then cleans up and exits `0`.
 
@@ -282,10 +338,12 @@ evic serve [flags]
 | `--buffer` | `1000` | how many events to keep; the oldest are dropped first |
 | `--bus` |  | listen on this EventBridge bus (a name or an ARN) instead of POST /v1/ingest |
 | `--contracts` |  | directory of AsyncAPI 3 documents to validate payloads against |
+| `--kafka` |  | read from this Kafka cluster (host:port or tls://host:port, comma-separated) instead of POST /v1/ingest |
 | `--nats` |  | listen on this NATS server (nats://host:port or tls://host:port) instead of POST /v1/ingest |
 | `--pattern` |  | file holding an EventBridge event pattern; with --bus, only matching events are caught |
 | `--quiet` |  | do not log each event to stderr |
 | `--subject` | `[]` | NATS subject to listen on, wildcards allowed; repeat for more (with --nats; default every subject) |
+| `--topic` | `[]` | Kafka topic to read, from where it ends now; repeat for more (with --kafka) |
 
 ### `evic skill`
 
@@ -320,9 +378,11 @@ evic tail [bus] [flags]
 | --- | --- | --- |
 | `--addr` | `127.0.0.1:4010` | address to listen on (port 0 picks a free one) |
 | `--contracts` |  | directory of AsyncAPI 3 documents to validate payloads against |
+| `--kafka` |  | read from this Kafka cluster (host:port or tls://host:port, comma-separated) instead of a bus or POST /v1/ingest |
 | `--nats` |  | listen on this NATS server (nats://host:port or tls://host:port) instead of a bus or POST /v1/ingest |
 | `--pattern` |  | file holding an EventBridge event pattern; with a bus, only matching events are printed |
 | `--subject` | `[]` | NATS subject to listen on, wildcards allowed; repeat for more (with --nats; default every subject) |
+| `--topic` | `[]` | Kafka topic to read, from where it ends now; repeat for more (with --kafka) |
 
 ### `evic version`
 

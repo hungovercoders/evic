@@ -1,6 +1,6 @@
 ---
 title: Getting started
-description: Install evic, deliver an event, ask what was heard, then listen on an EventBridge bus and assert on events from apic.
+description: Install evic, deliver an event, ask what was heard, then listen on an EventBridge bus, NATS or Kafka and assert on events from apic.
 ---
 
 evic listens for events and answers questions about them over HTTP. This
@@ -88,7 +88,18 @@ Nothing is created on the server. A message that is not a CloudEvent is
 named after its subject, so `type=payments.settled` asks for what was
 published there: see [Listening on NATS](cli.md#listening-on-nats).
 
-`evic tail payments`, or `evic tail --nats …`, prints events as JSON
+On Kafka, it reads the topics you name, from where they end when it
+starts:
+
+```sh
+evic serve --kafka localhost:9092 --topic payments
+```
+
+It joins no consumer group and leaves nothing on the cluster. A message
+that is not a CloudEvent is named after its topic:
+see [Listening on Kafka](cli.md#listening-on-kafka).
+
+`evic tail payments`, `evic tail --nats …` or `evic tail --kafka …` prints events as JSON
 lines, for looking rather than testing.
 
 ## Assert on events from apic

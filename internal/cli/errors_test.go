@@ -31,6 +31,7 @@ func errorCases(t *testing.T) map[Code][]string {
 		CodePattern:   {"serve", "--bus", "b", "--pattern", notJSON},
 		CodeInit:      {"init"},
 		CodeSkill:     {"skill", "nope"},
+		CodeKafka:     {"serve", "--kafka", "localhost:9092"},
 		CodeNATS:      {"serve", "--subject", "payments.>"},
 		CodeAWS:       {"serve", "--bus", "b", "--addr", "127.0.0.1:0"},
 		CodeOpen:      {"serve", "--bus", "nope", "--addr", "127.0.0.1:0", "@endpoint=" + refuse.URL},
