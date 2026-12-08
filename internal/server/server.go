@@ -1,6 +1,6 @@
 // Package server is evic's HTTP API. Its routes, parameters, response
 // bodies and error codes are the contract with the .http files that call
-// it: docs/http-api.md states it and contract_test.go pins it. Within
+// it: website/src/content/docs/http-api.md states it and contract_test.go pins it. Within
 // /v1 a change may only add; anything else is a new prefix.
 package server
 
@@ -95,6 +95,14 @@ type healthBody struct {
 	Version  string `json:"version"`
 	Adapter  string `json:"adapter"`
 	Buffered int    `json:"buffered"`
+}
+
+// Shapes are the bodies the API reads and writes, by name, for the
+// generator that publishes their JSON Schemas (scripts/schemas).
+func Shapes() map[string]any {
+	return map[string]any{
+		"events": eventsBody{}, "event": Event{}, "error": errorBody{}, "health": healthBody{}, "search": request{},
+	}
 }
 
 // request is a query in either transport: the parameters of GET

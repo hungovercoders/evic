@@ -1,0 +1,280 @@
+---
+title: Commands
+description: "What each evic command does, its flags, what it prints and its exit codes."
+---
+
+What each evic command does, its flags and what it prints. Every command
+takes `--json` and works with no terminal. Exit codes: `0` ok, `1` evic
+could not do what was asked, `2` usage; an error carries a stable code,
+listed in [errors.md](errors.md). `evic <command> --help` has the same
+ground, [the last section](#commands-and-flags) is generated from it, and
+[cheatsheet.md](cheatsheet.md) is the one-page version.
+
+## `evic serve`
+
+```sh
+evic serve [--bus name [--pattern file]] [--addr 127.0.0.1:4010] [--contracts dir] [--buffer 1000] [--quiet]
+```
+
+Listens for events and serves the [HTTP API](http-api.md) until
+interrupted, then cleans up and exits `0`.
+
+| Flag | Default | Means |
+| --- | --- | --- |
+| `--bus` | none | Listen on this Amazon EventBridge bus, by name or ARN, instead of `POST /v1/ingest`. See [Listening on a bus](#listening-on-a-bus) |
+| `--pattern` | every event | A file holding an [EventBridge event pattern](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-patterns.html); only matching events are caught. Needs `--bus` |
+| `--addr` | `127.0.0.1:4010` | Where to listen. Port `0` picks a free one; the first line on stderr says which |
+| `--contracts` | none | A directory of AsyncAPI 3 documents to [validate payloads](validation.md) against |
+| `--buffer` | `1000` | How many events to keep; the oldest are dropped first |
+| `--quiet` | off | Do not log each event |
+
+stdout stays empty. stderr gets a line saying where evic is listening,
+then one line per event: its time, type and id, and `valid` or `INVALID`
+with the reason when a contract covers it. With `--json` each of those is
+a JSON object instead, the first being
+`{"listening": "http://127.0.0.1:4010", "adapter": "webhook", "contracts": [...]}`;
+`adapter` is `eventbridge` with `--bus`. That line is written only once
+events will be caught.
+
+Without `--bus`, events reach it at `POST /v1/ingest`: see
+[Ingest](http-api.md#ingest). With `--bus` there is no `/v1/ingest`.
+
+## Listening on a bus
+
+A bus cannot be read, only subscribed to. So `--bus` puts a rule on the
+bus with an SQS queue as its target, both named `evic-<8 hex digits>`,
+long-polls the queue, and removes the target, the rule and the queue when
+evic stops: on Ctrl-C, on `SIGTERM`, and when starting fails partway.
+Killed outright (`SIGKILL`, a lost machine) it cannot, so look for
+`evic-` among the bus's rules and the SQS queues; the queue's messages
+expire after an hour.
+
+evic is ready when it says it is listening, and not before. EventBridge
+applies a new rule a moment after accepting it, so evic publishes a probe
+event (source `evic.probe`) to the bus each second until one comes back
+through its own rule and queue, and gives up after a minute. Probes never
+appear in `/v1/events`, but **other rules on the bus that match every
+event will see them**. A `--pattern` is widened with `$or` to let the
+probe through, so it must be a pattern `$or` can hold.
+
+AWS is found as the AWS CLI finds it, the environment first:
+
+| Setting | From |
+| --- | --- |
+| Credentials | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN`; else static keys in the shared credentials file (`AWS_SHARED_CREDENTIALS_FILE`, `~/.aws/credentials`) or config file, for `AWS_PROFILE` or `default` |
+| Region | `AWS_REGION`, `AWS_DEFAULT_REGION`, or `region` in the config file (`AWS_CONFIG_FILE`, `~/.aws/config`) |
+| Endpoint | `AWS_ENDPOINT_URL_EVENTBRIDGE` and `AWS_ENDPOINT_URL_SQS`, `AWS_ENDPOINT_URL`, or `endpoint_url` in the config file: how an emulator is reached |
+| CA bundle | `AWS_CA_BUNDLE`, or `ca_bundle` in the config file: for an emulator serving HTTPS with a CA of its own |
+
+evic signs its own requests and holds no AWS SDK, so only static keys
+are read: not SSO, assumed roles, `credential_process` or instance and
+container roles. Bridge those with the AWS CLI:
+
+```sh
+eval "$(aws configure export-credentials --format env)"
+evic serve --bus payments
+```
+
+The permissions it needs, and nothing wider:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["events:PutRule", "events:PutTargets", "events:RemoveTargets", "events:DeleteRule"],
+      "Resource": "arn:aws:events:*:*:rule/payments/evic-*"
+    },
+    { "Effect": "Allow", "Action": "events:PutEvents", "Resource": "arn:aws:events:*:*:event-bus/payments" },
+    {
+      "Effect": "Allow",
+      "Action": ["sqs:CreateQueue", "sqs:GetQueueAttributes", "sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:DeleteQueue"],
+      "Resource": "arn:aws:sqs:*:*:evic-*"
+    }
+  ]
+}
+```
+
+`payments` is the bus; on the default bus a rule's ARN is
+`rule/evic-*`. `events:PutEvents` is for the probe. The queue's policy
+lets `events.amazonaws.com` send to it only on behalf of evic's own rule.
+
+## `evic tail`
+
+```sh
+evic tail [bus] [--pattern file] [--addr 127.0.0.1:4010] [--contracts dir]
+evic tail payments | jq 'select(.valid == false)'
+```
+
+Writes each event to stdout as one line of JSON, in the shape
+`/v1/events` returns them. With a bus it listens there exactly as
+`serve --bus` does, `--pattern` included; with none it listens for
+deliveries to `POST /v1/ingest`. Nothing is kept: there is `/v1/health`
+(and `/v1/ingest` when there is no bus), and no `/v1/events`. It runs
+until interrupted, then cleans up and exits `0`.
+
+## `evic init --apic`
+
+```sh
+evic init --apic [-C dir] [--url http://127.0.0.1:4010] [--force]
+```
+
+Writes `events.http` into an apic project: requests against evic, each
+with a step phrase.
+
+| Phrase | Does |
+| --- | --- |
+| `I am watching for events` | Captures a cursor; later phrases see only events heard after it |
+| `a {type} event is published for {field} {value}` | Polls (`# @retry 20 250ms`) until an event of that type has `data.<field>` equal to the value; fails if its payload broke its contract |
+| `no {type} event is published for {field} {value}` | Watches for three seconds and fails if one turns up |
+| `I list the events` | Everything heard since watching began |
+
+`{field}` is a path beneath `data`, so `customer.id` works. The file is
+yours afterwards: add phrases in your own words beside these, and change
+the window or the retry to suit. `--url` sets the file's `evicUrl`, which
+an environment in `http-client.env.json` can override. An existing
+`events.http` is left alone unless `--force` is given.
+
+## `evic version`
+
+Prints `evic <version>`, or `{"version": "..."}` with `--json`.
+
+## `evic mcp`
+
+```sh
+evic mcp [--url http://127.0.0.1:4010]
+claude mcp add evic -- evic mcp
+```
+
+A [Model Context Protocol](https://modelcontextprotocol.io/) server on
+stdin and stdout, for an agent that calls tools rather than running
+commands. It holds nothing itself: its tools ask the `evic serve`
+listening at `--url`, over the same [HTTP API](http-api.md) an
+`events.http` file uses.
+
+| Tool | Takes | Returns |
+| --- | --- | --- |
+| `events` | `type`, `where` (an array of `<path>:<value>`), `since`, `absent`, all optional | What `POST /v1/events/search` returns: `count`, `cursor`, `events`, and `absent` when a window was asked for |
+| `health` | nothing | What `GET /v1/health` returns |
+
+Both only read. A request evic refuses (a bad `where`, say) comes back as
+a tool error carrying evic's own error body, so the agent can correct
+it; when evic cannot be reached the error carries the code
+[E205](errors.md#e205), and `evic mcp` keeps running, so start `evic
+serve` and call again. `--json` changes nothing: the protocol is JSON
+already. evic speaks the protocol itself rather than through an SDK.
+
+## `evic skill`
+
+```sh
+evic skill [--json]
+evic skill install [-C dir] [--force]
+```
+
+Prints `SKILL.md` of the evic [Agent Skill](https://agentskills.io/),
+the briefing an AI agent reads before working with events; `--json`
+gives every file of it. `install` writes it into `.claude/skills/evic`
+and `.agents/skills/evic` of the project, where agents that load skills
+find it, and leaves an installed copy alone unless `--force` is given.
+The skill is `skills/evic` of this repository, compiled into the binary;
+its `references/cheatsheet.md` is [the cheat sheet](cheatsheet.md).
+
+## Commands and flags
+
+<!-- BEGIN GENERATED: go run ./scripts/clidocs (task docs:cli) rewrites this section; edit the flags in internal/cli instead -->
+
+Every command also takes the global flags:
+
+| Flag | Default | Means |
+| --- | --- | --- |
+| `--json` |  | machine-readable JSON output |
+
+### `evic init`
+
+Write events.http into an apic project.
+
+```sh
+evic init [flags]
+```
+
+| Flag | Default | Means |
+| --- | --- | --- |
+| `--apic` |  | write events.http for an apic project |
+| `-C, --dir` | `.` | the apic project's directory |
+| `--force` |  | overwrite an existing events.http |
+| `--url` | `http://127.0.0.1:4010` | where evic serve listens, for the file's evicUrl |
+
+### `evic mcp`
+
+Serve evic's events to an AI agent as Model Context Protocol tools.
+
+```sh
+evic mcp [flags]
+```
+
+| Flag | Default | Means |
+| --- | --- | --- |
+| `--url` | `http://127.0.0.1:4010` | where evic serve is listening |
+
+### `evic serve`
+
+Listen for events and answer questions about them over HTTP.
+
+```sh
+evic serve [flags]
+```
+
+| Flag | Default | Means |
+| --- | --- | --- |
+| `--addr` | `127.0.0.1:4010` | address to listen on (port 0 picks a free one) |
+| `--buffer` | `1000` | how many events to keep; the oldest are dropped first |
+| `--bus` |  | listen on this EventBridge bus (a name or an ARN) instead of POST /v1/ingest |
+| `--contracts` |  | directory of AsyncAPI 3 documents to validate payloads against |
+| `--pattern` |  | file holding an EventBridge event pattern; with --bus, only matching events are caught |
+| `--quiet` |  | do not log each event to stderr |
+
+### `evic skill`
+
+Print the Agent Skill that briefs an AI agent on evic.
+
+```sh
+evic skill [name]
+```
+
+### `evic skill install`
+
+Write the skill into a project, where agents that load skills find it.
+
+```sh
+evic skill install [name] [flags]
+```
+
+| Flag | Default | Means |
+| --- | --- | --- |
+| `-C, --dir` | `.` | the project's directory |
+| `--force` |  | replace an installed skill |
+
+### `evic tail`
+
+Print events as JSON lines as they arrive.
+
+```sh
+evic tail [bus] [flags]
+```
+
+| Flag | Default | Means |
+| --- | --- | --- |
+| `--addr` | `127.0.0.1:4010` | address to listen on (port 0 picks a free one) |
+| `--contracts` |  | directory of AsyncAPI 3 documents to validate payloads against |
+| `--pattern` |  | file holding an EventBridge event pattern; with a bus, only matching events are printed |
+
+### `evic version`
+
+Print the version.
+
+```sh
+evic version
+```
+
+<!-- END GENERATED -->

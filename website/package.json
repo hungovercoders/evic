@@ -1,0 +1,21 @@
+{
+	"name": "evic-site",
+	"private": true,
+	"description": "The evic documentation site",
+	"type": "module",
+	"engines": {
+		"node": ">=22.12.0"
+	},
+	"scripts": {
+		"dev": "astro dev",
+		"build": "astro build",
+		"preview": "astro preview"
+	},
+	"dependencies": {
+		"@astrojs/markdown-remark": "^7.3.10",
+		"@astrojs/starlight": "^0.43.2",
+		"astro": "^7.4.13",
+		"starlight-links-validator": "^0.27.1",
+		"unist-util-visit": "^5.2.0"
+	}
+}

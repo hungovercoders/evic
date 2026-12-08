@@ -1,4 +1,7 @@
-# Validating events against their contracts
+---
+title: Validating events against their contracts
+description: "What valid and errors mean in a response, and which AsyncAPI documents evic reads."
+---
 
 What `valid` and `errors` in a response mean, and which AsyncAPI
 documents evic can read. The fields themselves are part of the contract

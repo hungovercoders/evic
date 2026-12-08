@@ -1,6 +1,6 @@
 // Package filter is the `where` syntax of the HTTP API: `<path>:<value>`,
 // an equality test on one field of an event. The syntax is part of the
-// contract in docs/http-api.md, and the contract tests pin it.
+// contract in website/src/content/docs/http-api.md, and the contract tests pin it.
 package filter
 
 import (

@@ -1,0 +1,38 @@
+name: setup-evic
+# Exercises the composite action in setup-evic/ against the latest release
+# on every runner OS, so a change to the action or to the archive naming
+# cannot break `uses: hungovercoders/evic/setup-evic@v0` unnoticed.
+#
+# The action installs a *released* evic, so this runs when a release is
+# published and by hand. Once there is a first release, add the triggers
+# docs/releasing.md lists, so a pull request that touches the action is
+# checked too; before one, they would fail every such pull request.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  latest:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: evic
+        uses: ./setup-evic
+      - shell: bash
+        run: |
+          test -n "${{ steps.evic.outputs.version }}"
+          test -d "${{ steps.evic.outputs.path }}"
+          evic version --json
+      # A second call for the same version comes from the cache and must
+      # still put a working binary on PATH.
+      - uses: ./setup-evic
+        with:
+          version: ${{ steps.evic.outputs.version }}
+      - run: evic version

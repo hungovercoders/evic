@@ -5,6 +5,8 @@ package store
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"strconv"
@@ -63,7 +65,7 @@ func New(capacity int) *Store {
 	}
 	return &Store{
 		capacity: capacity,
-		epoch:    strconv.FormatInt(time.Now().UnixNano(), 36),
+		epoch:    newEpoch(),
 		changed:  make(chan struct{}),
 	}
 }
@@ -162,6 +164,15 @@ func (s *Store) match(q Query, since uint64) []Record {
 		}
 	}
 	return out
+}
+
+// newEpoch names one run of a store: the time it began, and random
+// bits beside it because a coarse clock (Windows) can give two stores
+// the same reading.
+func newEpoch() string {
+	var salt [4]byte
+	_, _ = rand.Read(salt[:]) // crypto/rand does not fail
+	return strconv.FormatInt(time.Now().UnixNano(), 36) + strconv.FormatUint(uint64(binary.BigEndian.Uint32(salt[:])), 36)
 }
 
 // A cursor is the run's epoch and the last sequence number, so one from

@@ -1,4 +1,7 @@
-# The `where` syntax
+---
+title: The where syntax
+description: "How a request picks events by what is in them: paths, how values compare, quoting and URL encoding."
+---
 
 How a request to evic picks events by what is in them. This is part of
 the contract in [http-api.md](http-api.md): what a condition means does

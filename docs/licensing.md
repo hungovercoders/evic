@@ -17,9 +17,26 @@
   reciprocal — GPL or LGPL — would change evic's own terms, so it is off
   the table for a statically linked binary. Today the binary holds cobra
   and pflag, `google/jsonschema-go` and `yaml.v3`.
+- The EventBridge adapter adds nothing to that list: it signs its own
+  requests and speaks AWS's JSON protocols with the standard library,
+  written from AWS's documentation. An AWS SDK would be Apache-2.0 and
+  allowed, but is some fifteen modules whose notices would ship.
 - The rule is about what ships: the binary and the archives. The example
   API under `examples/` uses the standard library only and is not
   distributed.
+- The AWS Emulator is a test-time tool beside evic, never part of it.
+  `examples/payments/emulator/Dockerfile` and the integration job download
+  AWS's package from AWS when they run; no emulator file is in this
+  repository, the binary or an archive. Its source is CC0 1.0, bar a
+  `vendor/` directory under Apache-2.0, so using it puts nothing on evic.
 - Write the AsyncAPI reader style of code from the spec, not by copying
   from another project; the tree carries no third-party source files and
   should stay that way.
+
+The documentation site's npm packages (`website/package.json`) build the
+site and are not in the binary or any release artefact, so the notices
+do not list them. Keep them permissive all the same. The one exception
+is sharp's prebuilt libvips binaries (`@img/sharp-libvips-*`, LGPL-3.0),
+which Astro runs to optimise images during the build: they are accepted
+by name under `allow-dependencies-licenses` in
+`.github/dependency-review-config.yml`.

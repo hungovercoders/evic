@@ -1,0 +1,6 @@
+/* Wide tables (the API's field and error tables) scroll inside the page
+   instead of pushing it sideways on a phone. */
+.sl-markdown-content table {
+	display: block;
+	overflow-x: auto;
+}

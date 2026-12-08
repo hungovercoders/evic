@@ -1,0 +1,35 @@
+{
+  "type": "object",
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, for a person."
+    },
+    "exit": {
+      "type": "integer",
+      "description": "The exit code: 1 evic could not do what was asked, 2 usage."
+    },
+    "code": {
+      "type": "string",
+      "description": "The error's stable code, for example E101."
+    },
+    "hint": {
+      "type": "string",
+      "description": "One line on what to do about it."
+    },
+    "docs": {
+      "type": "string",
+      "description": "Where the code is documented."
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/hungovercoders/evic/main/schemas/cli-error.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The object a command writes to stderr with --json when it fails",
+  "required": [
+    "error",
+    "exit",
+    "code",
+    "hint",
+    "docs"
+  ]
+}

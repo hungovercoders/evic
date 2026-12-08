@@ -1,0 +1,33 @@
+{
+  "type": "object",
+  "properties": {
+    "error": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "For a program: stable, for example bad-where."
+        },
+        "param": {
+          "type": "string",
+          "description": "The parameter at fault; left out when there is none."
+        },
+        "message": {
+          "type": "string",
+          "description": "For a person: may be reworded between releases."
+        }
+      },
+      "description": "Why the request was refused.",
+      "required": [
+        "code",
+        "message"
+      ]
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/hungovercoders/evic/main/schemas/error.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The answer to a request the HTTP API refused",
+  "required": [
+    "error"
+  ]
+}

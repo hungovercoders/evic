@@ -1,0 +1,64 @@
+{
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "The event's own id, or evic-\u003cn\u003e when its envelope had none."
+    },
+    "type": {
+      "type": "string",
+      "description": "What happened: a CloudEvent's type, an EventBridge event's detail-type."
+    },
+    "source": {
+      "type": "string",
+      "description": "Who said so."
+    },
+    "time": {
+      "type": "string",
+      "description": "RFC 3339, UTC: the event's own time, or when evic received it."
+    },
+    "data": {
+      "description": "The payload, whatever envelope carried it; null when there is none."
+    },
+    "valid": {
+      "type": [
+        "null",
+        "boolean"
+      ],
+      "description": "The payload against its AsyncAPI contract; null when no contract covers its type."
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Where in the event the problem is, for example data.amount."
+          },
+          "message": {
+            "type": "string",
+            "description": "What is wrong there."
+          }
+        },
+        "required": [
+          "path",
+          "message"
+        ]
+      },
+      "description": "Why valid is false; empty otherwise."
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/hungovercoders/evic/main/schemas/event.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "One event: an element of events, a line of evic tail, a line of evic serve --json's log",
+  "required": [
+    "id",
+    "type",
+    "source",
+    "time",
+    "data",
+    "valid",
+    "errors"
+  ]
+}

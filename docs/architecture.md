@@ -9,7 +9,9 @@ contracts a change is checked against.
 | Package | Owns | Imports |
 | --- | --- | --- |
 | `cmd/evic` | `main`: calls `cli.Main` | `cli` |
-| `internal/cli` | The commands, flags, exit codes and what is printed; the listen loop `serve` and `tail` share (`listen.go`) | everything below |
+| `internal/cli` | The commands, flags, exit codes, the error catalogue (`errors.go`) and what is printed; the listen loop `serve` and `tail` share (`listen.go`) | everything below |
+| `internal/mcp` | A Model Context Protocol server over stdio: `initialize`, `tools/list`, `tools/call`. No SDK | nothing of evic's |
+| `skills` | The Agent Skill `evic skill` prints and installs, embedded | nothing of evic's |
 | `internal/server` | The HTTP API: routes, parameters, response and error bodies | `store`, `filter`, `contracts` |
 | `internal/store` | The events held, cursors, queries and absent windows | `envelope`, `filter`, `contracts` |
 | `internal/filter` | The `where` syntax: parsing and matching | nothing of evic's |
@@ -17,6 +19,7 @@ contracts a change is checked against.
 | `internal/envelope` | Reading a message as an event: CloudEvents, EventBridge | `broker` |
 | `internal/broker` | `Adapter` and `Message`: the seam a bus sits behind | nothing of evic's |
 | `internal/broker/webhook` | The adapter with no bus: events delivered to `POST /v1/ingest` | `broker`, `envelope` |
+| `internal/broker/eventbridge` | The EventBridge adapter: a temporary rule and SQS queue, and the signed HTTPS client that makes them | `broker` |
 
 Nothing imports apic. `scripts/integration` runs apic as a program, and
 `examples/payments` is a project apic reads; that is the whole of the
@@ -71,39 +74,93 @@ package: nothing outside `internal/broker/<name>` may import one.
 To add an adapter: a package under `internal/broker` implementing the
 interface, with a test that asserts `var _ broker.Adapter`; a flag on
 `serve` and `tail` that selects it (`cli/listen.go` constructs the
-adapter); its flags in [cli.md](cli.md); and a line in `CHANGELOG.md`. If the
+adapter); its flags in [cli.md](../website/src/content/docs/cli.md); and a line in `CHANGELOG.md`. If the
 bus delivers an envelope evic does not read yet, that is a change to
 `internal/envelope` and a row in the envelope table of `http-api.md`.
 
+## The EventBridge adapter
+
+`evic serve --bus <name>` and `evic tail <bus>` select it
+(`cli/listen.go`); [cli.md](../website/src/content/docs/cli.md#listening-on-a-bus) has what a user
+sees, the settings it reads and the permissions it needs.
+
+- **No SDK.** `client.go` speaks the two services' JSON protocols and
+  `sigv4.go` signs, both written from AWS's documentation; `config.go`
+  resolves the standard `AWS_*` names and the shared files. The adapter
+  itself is written against the `api` interface in `client.go`, which is
+  also what its tests fake.
+- **Open** is `PutRule`, `CreateQueue` (with the policy that lets the
+  rule send to it), `GetQueueAttributes`, `PutTargets`, then the probe.
+  A rule is not live the moment AWS accepts it, so Open publishes a probe
+  event to the bus and looks for it in the queue, each second, until one
+  arrives. A caller's `--pattern` is wrapped as `{"$or": [pattern,
+  probe]}` so the probe travels the same rule and target real events do.
+- **Receive** long-polls for twenty seconds, deletes what it took, and
+  drops probes: the one time an adapter looks at a body, and only for
+  this run's random token. A failed poll is retried; three in a row end
+  the run.
+- **Close** removes the target, the rule and the queue, each whatever
+  became of the one before, counting "not there" as removed. Open records
+  a thing before the call that creates it, so a call whose answer was
+  lost is still cleaned up, and runs Close itself when it fails.
+- Names are `evic-<8 hex>`, new each run: SQS refuses a queue name for a
+  minute after one is deleted.
+
 ## What is planned
 
-The first pass ships the webhook adapter only. The second is EventBridge:
-`evic serve --bus <name> [--pattern file]` creates a temporary rule and
-SQS queue in `Open`, long-polls the queue in `Receive` and removes both
-in `Close`, working against any emulator through `AWS_ENDPOINT_URL`;
-`evic tail <bus>` follows. SNS and Kafka adapters would sit beside it.
-None of that changes the HTTP API.
+SNS and Kafka adapters would sit beside EventBridge, and the EventBridge
+client would grow the rest of AWS's credential chain if static keys
+prove too little. None of that changes the HTTP API.
 
 ## The contracts
 
 Three things are public and are changed only deliberately:
 
 1. **The HTTP API under `/v1`**, the `where` syntax included.
-   [http-api.md](http-api.md) states it and
+   [http-api.md](../website/src/content/docs/http-api.md) states it and
    `internal/server/contract_test.go` pins it. Within `/v1`, add only.
 2. **Exit codes**: `0` ok; `1` evic could not do what was asked (an
    adapter failed, a file could not be written); `2` usage (a bad flag, a
    contracts directory with nothing in it, an address that cannot be
    bound). `serve` and `tail` exit `0` when interrupted.
-3. **`--json` output**: `version` and `init` print one JSON document on
-   stdout; an error is `{"error", "exit"}` on stderr; `serve --json` logs
+3. **`--json` output**: `version`, `init` and `skill` print one JSON
+   document on stdout; an error is `{"error", "exit", "code", "hint",
+   "docs"}` on stderr, `code` being its entry in the catalogue
+   ([errors.md](../website/src/content/docs/errors.md)); `serve --json` logs
    one JSON object per line on stderr, the first being `{"listening",
    "adapter", "contracts"}`, which `scripts/integration` reads to find the
-   port. `tail` prints events as JSON lines on stdout with or without it.
+   port; it is written only once events will be caught. `tail` prints events as JSON lines on stdout with or without it.
 
 ## Adding a command
 
 One file in `internal/cli`, added to the root in `root.go`; it must work
 with no terminal and honour `--json`; a usage mistake returns
-`usagef(...)` so it exits `2`; a test in `cli_test.go` that runs it
-through `App.Run`; a section in [cli.md](cli.md) and a line in `CHANGELOG.md`.
+`usagef(CodeX, ...)` so it exits `2`, and a failure `failf(CodeX, ...)`;
+a test that runs it through `App.Run`; a section in [cli.md](../website/src/content/docs/cli.md),
+`task docs:cli`, a line in [cheatsheet.md](../website/src/content/docs/cheatsheet.md) and one in
+`CHANGELOG.md`.
+
+## Errors and generated files
+
+Every error a command returns carries a code from `Catalogue` in
+`internal/cli/errors.go`: E1xx is the command line (exit 2), E2xx a
+failure (exit 1). A new code needs its entry there and a case in
+`errors_test.go`, which runs a real command for every code. A code never
+changes meaning.
+
+Four things are generated, each with a test that fails when the
+committed copy is stale: `website/src/content/docs/errors.md` from the catalogue (`task
+docs:errors`), the last section of `website/src/content/docs/cli.md` from the command tree
+(`task docs:cli`), `schemas/` from the server's response types (`task
+schemas`) and the skill's `references/cheatsheet.md` from
+`website/src/content/docs/cheatsheet.md` (`task skill`). `task man` writes man pages from the
+command tree, for the release archives.
+
+## The agent surface
+
+`evic mcp` (`cli/mcp.go` on `internal/mcp`) serves two read-only tools,
+`events` and `health`, that ask a running `evic serve` over the HTTP
+API: it is a client of the contract, not a second way in, so it cannot
+drift from what `events.http` sees. `skills/evic` is the Agent Skill;
+`SKILL.md` is hand-written and a test checks every command it shows
+exists.

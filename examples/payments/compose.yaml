@@ -1,0 +1,32 @@
+# The AWS Emulator on https://127.0.0.1:9297, standing in for the AWS
+# account the example's bus would live in:
+#
+#   mkdir -p ~/.aws/emulator
+#   EMULATOR_UID=$(id -u) EMULATOR_GID=$(id -g) docker compose -f examples/payments/compose.yaml up --build
+#
+# The emulator serves HTTPS with a CA of its own and wants requests signed
+# with keys it makes up each run. It writes both, and a config file naming
+# its endpoint, to ~/.aws/emulator/9297/, which is why that directory is
+# shared with the container: see README.md for pointing evic and the API
+# at them. On an Arm machine add EMULATOR_ARCH=aarch64.
+services:
+  aws:
+    build:
+      context: ./emulator
+      args:
+        ARCH: ${EMULATOR_ARCH:-x86_64}
+    # -t off: no usage telemetry. The port is in three places on purpose:
+    # the emulator writes it into its files and the URLs it returns.
+    command: ["-p", "9297", "-t", "off"]
+    # The same user and home as outside, so the files it writes are yours
+    # and the paths inside them are right on your machine.
+    user: "${EMULATOR_UID:-1000}:${EMULATOR_GID:-1000}"
+    environment:
+      HOME: ${HOME}
+    volumes:
+      - ${HOME}/.aws/emulator:${HOME}/.aws/emulator
+    # Loopback only: without the address Docker opens it to the network.
+    ports:
+      - "127.0.0.1:9297:9297"
+    mem_limit: 2g
+    memswap_limit: 2g

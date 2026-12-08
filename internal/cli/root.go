@@ -4,11 +4,11 @@ package cli
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/signal"
+	"slices"
 	"syscall"
 
 	"github.com/spf13/cobra"
@@ -24,20 +24,13 @@ const (
 	exitUsage   = 2 // the command line was wrong
 )
 
-// usageError is a mistake on the command line: exit code 2.
-type usageError struct{ msg string }
-
-func (e usageError) Error() string { return e.msg }
-
-func usagef(format string, args ...any) error {
-	return usageError{fmt.Sprintf(format, args...)}
-}
-
 // App holds the command tree and IO streams (swappable for tests).
 type App struct {
 	Root   *cobra.Command
 	Stdout io.Writer
 	Stderr io.Writer
+	// Stdin, when set, replaces the process's for evic mcp.
+	Stdin io.Reader
 	// Context, when set, replaces the one cancelled by Ctrl-C.
 	Context context.Context
 	// Listening, when set, is told the address a server bound.
@@ -53,27 +46,32 @@ func New() *App {
 		Use:   "evic",
 		Short: "Catch events and serve what was heard over HTTP",
 		Long: `evic is the event client that pairs with apic: apic calls, evic catches.
-It listens for events, keeps what it heard in memory and answers questions
-about them over a small HTTP API, so a test can say "this command caused
+It listens for events, on an Amazon EventBridge bus (--bus) or delivered to
+it over HTTP, keeps what it heard in memory and answers questions about
+them over a small HTTP API, so a test can say "this command caused
 that event" with the HTTP client it already has.
 
 The API is GET /v1/events (or POST /v1/events/search), filtered by type and
 by where=<path>:<value>; absent=3s asks that nothing matching turns up.
 With --contracts each payload is checked against its AsyncAPI 3 message.
 
-Exit codes: 0 ok · 1 evic could not do what was asked · 2 usage`,
+Exit codes: 0 ok · 1 evic could not do what was asked · 2 usage. An error
+carries a stable code (E101, E202, ...); --json prints it as one object.`,
 		Example: `  evic serve                              # listen on 127.0.0.1:4010
   evic serve --contracts ./asyncapi       # and check payloads against their contracts
-  evic tail                               # print events as JSON lines instead
-  evic init --apic -C ./api               # write events.http into an apic project`,
+  evic serve --bus payments               # listen on an EventBridge bus
+  evic tail payments                      # print the bus's events as JSON lines instead
+  evic init --apic -C ./api               # write events.http into an apic project
+  evic mcp                                # the events as tools for an AI agent
+  evic skill install                      # brief an AI agent on evic`,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
 	root.PersistentFlags().BoolVar(&a.json, "json", false, "machine-readable JSON output")
 	root.SetOut(a.Stdout)
 	root.SetErr(a.Stderr)
-	root.AddCommand(a.serveCmd(), a.tailCmd(), a.initCmd(), a.versionCmd())
-	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usageError{err.Error()} })
+	root.AddCommand(a.serveCmd(), a.tailCmd(), a.initCmd(), a.mcpCmd(), a.skillCmd(), a.versionCmd())
+	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usagef(CodeFlag, "%v", err) })
 	a.Root = root
 	return a
 }
@@ -85,6 +83,8 @@ func Main(args []string) int {
 
 // Run executes one command line.
 func (a *App) Run(args []string) int {
+	// A flag cobra refuses is reported before --json is read from it.
+	a.json = slices.Contains(args, "--json")
 	a.Root.SetArgs(args)
 	a.Root.SetOut(a.Stdout)
 	a.Root.SetErr(a.Stderr)
@@ -92,17 +92,17 @@ func (a *App) Run(args []string) int {
 	if err == nil {
 		return exitOK
 	}
-	code := exitFailure
-	var usage usageError
-	if errors.As(err, &usage) || isCobraUsage(err) {
-		code = exitUsage
-	}
+	entry := entryFor(err)
 	if a.json {
-		_ = json.NewEncoder(a.Stderr).Encode(map[string]any{"error": err.Error(), "exit": code})
+		_ = json.NewEncoder(a.Stderr).Encode(map[string]any{
+			"error": err.Error(), "exit": entry.Exit,
+			"code": entry.Code, "hint": entry.Hint, "docs": entry.Code.URL(),
+		})
 	} else {
 		fmt.Fprintln(a.Stderr, "evic: "+err.Error())
+		fmt.Fprintf(a.Stderr, "  %s (%s: %s)\n", entry.Hint, entry.Code, entry.Code.URL())
 	}
-	return code
+	return entry.Exit
 }
 
 // isCobraUsage recognises cobra's own complaints (an unknown command, the
