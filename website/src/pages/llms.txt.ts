@@ -31,7 +31,7 @@ export const GET: APIRoute = async () => {
 	const lines = [
 		'# evic',
 		'',
-		'> evic catches events and serves what it heard over HTTP, so a test can say that a command caused an event. It pairs with apic: apic calls, evic catches.',
+		'> evic catches events and serves what it heard over HTTP, so a test can say that a command caused an event with any HTTP client. It listens on Amazon EventBridge, NATS or a webhook, and works with apic, which can assert on events in its features.',
 		'',
 		'Every page of the evic documentation, grouped and ordered as the sidebar has them. The HTTP API page is the contract; the cheat sheet is evic on one page.',
 		'',

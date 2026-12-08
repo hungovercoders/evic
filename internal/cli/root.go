@@ -45,11 +45,12 @@ func New() *App {
 	root := &cobra.Command{
 		Use:   "evic",
 		Short: "Catch events and serve what was heard over HTTP",
-		Long: `evic is the event client that pairs with apic: apic calls, evic catches.
-It listens for events, on an Amazon EventBridge bus (--bus) or delivered to
-it over HTTP, keeps what it heard in memory and answers questions about
-them over a small HTTP API, so a test can say "this command caused
-that event" with the HTTP client it already has.
+		Long: `evic catches events and answers questions about them over HTTP.
+It listens for events, on an Amazon EventBridge bus (--bus), on NATS
+subjects (--nats) or delivered to it over HTTP, keeps what it heard in
+memory and answers questions about them over a small HTTP API, so a test
+can say "this command caused that event" with any HTTP client: curl, a
+test runner, an agent, or apic (evic init --apic).
 
 The API is GET /v1/events (or POST /v1/events/search), filtered by type and
 by where=<path>:<value>; absent=3s asks that nothing matching turns up.

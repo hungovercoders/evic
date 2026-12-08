@@ -23,3 +23,7 @@ What changed in each release of evic, newest first. A release's notes on GitHub 
 - `evic tail` prints events as JSON lines as they arrive.
 - `evic init --apic` writes `events.http` into an apic project, with step phrases for "a {type} event is published for {field} {value}" (polling with `# @retry`) and "no {type} event is published for {field} {value}".
 - `examples/payments`: an API that publishes `PaymentSettled` to an EventBridge bus with `PutEvents`, its contract, a feature that `apic test` runs against evic listening on that bus, and a compose file for the AWS Emulator; `task test:integration` runs it.
+
+### Changed
+
+- evic's own description leads with what it does (catch events, ask about them over HTTP with any client), and apic is presented as an integration: in `evic --help`, the README and the site.
