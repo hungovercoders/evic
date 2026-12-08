@@ -1,8 +1,8 @@
 # Working in this repository
 
 evic is a Go CLI that catches events and serves what it heard over HTTP,
-for humans and AI agents. It pairs with [apic](https://apic.sh/): apic
-calls, evic catches. This file carries what most tasks need; the routes at
+for humans and AI agents. Any HTTP client can ask it; [apic](https://apic.sh/)
+is the one it has a ready-made integration for. This file carries what most tasks need; the routes at
 the end say when to open anything else. `CLAUDE.md` is `@AGENTS.md`.
 
 ## Layout

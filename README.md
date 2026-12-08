@@ -1,7 +1,7 @@
 <p align="center"><img src="website/src/assets/logo.svg" width="72" alt=""></p>
 <h1 align="center">evic</h1>
 
-<p align="center"><strong>apic calls, evic catches</strong>: evic listens for events and serves what it heard over HTTP, so a test can say "this command caused that event" with the HTTP client it already has.</p>
+<p align="center"><strong>Catch events, ask about them over HTTP.</strong> evic listens on Amazon EventBridge, NATS or a webhook and keeps what it heard, so a test can say "this command caused that event" with any HTTP client.</p>
 
 <div align="center">
 
@@ -11,18 +11,11 @@
 
 <p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="website/public/assets/evic-demo-poster.svg"><img src="website/public/assets/evic-demo.svg" width="820" alt="evic serve"></picture></p>
 
-After `evic init --apic`, an `apic test` feature asks the same:
-
-```gherkin
-Scenario: Settling a payment publishes PaymentSettled
-  Given a payment of 25.50 GBP is taken
-  When the payment is settled
-  Then a PaymentSettled event is published for paymentId "{{paymentId}}"
-  And no PaymentFailed event is published for paymentId "{{paymentId}}"
+```sh
+evic serve --bus payments   # or --nats <url>
+curl 'http://127.0.0.1:4010/v1/events?type=PaymentSettled'
+curl 'http://127.0.0.1:4010/v1/events?type=PaymentFailed&absent=3s'
 ```
-
-[apic](https://apic.sh/) needs no changes: `events.http` is a file of
-ordinary requests against evic's HTTP API.
 
 ## Install
 
@@ -45,6 +38,16 @@ go install github.com/hungovercoders/evic/cmd/evic@latest         # Go 1.26+
   AsyncAPI 3 message.
 - **`evic tail`** prints events as JSON lines.
 - **For agents**: `evic mcp`, `evic skill install`, a code on every error.
+
+## With apic
+
+`evic init --apic` writes `events.http` into an
+[apic](https://apic.sh/) project, and a feature asserts on events:
+
+```gherkin
+When the payment is settled
+Then a PaymentSettled event is published for paymentId "{{paymentId}}"
+```
 
 ## Documentation
 
