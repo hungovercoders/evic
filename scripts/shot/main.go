@@ -60,19 +60,20 @@ func generate(dir, contracts string) error {
 	if err != nil {
 		return err
 	}
-	screen, err := interactive(contracts)
+	screens, err := interactive(contracts)
 	if err != nil {
 		return err
 	}
-	const title = "evic serve"
-	path := filepath.Join(dir, "evic-demo.svg")
+	const title, uiTitle = "evic serve", "evic ui --contracts ./asyncapi"
+	path, uiPath := filepath.Join(dir, "evic-demo.svg"), filepath.Join(dir, "evic-ui.svg")
 	// The poster is the last frame on its own: what the pages show in place
 	// of the animation under prefers-reduced-motion
 	// (website/plugins/rehype-recordings.mjs, and the README's <picture>).
 	for file, content := range map[string]string{
 		path: AnimatedSVG(title, frames),
 		strings.TrimSuffix(path, ".svg") + "-poster.svg": AnimatedSVG(title, frames[len(frames)-1:]),
-		filepath.Join(dir, "evic-ui.svg"):                SVG("evic ui --contracts ./asyncapi", screen),
+		uiPath: AnimatedSVG(uiTitle, screens),
+		strings.TrimSuffix(uiPath, ".svg") + "-poster.svg": AnimatedSVG(uiTitle, screens[len(screens)-1:]),
 	} {
 		if err := os.WriteFile(file, []byte(content), 0o644); err != nil { //nolint:gosec // a committed docs asset
 			return err
@@ -82,29 +83,47 @@ func generate(dir, contracts string) error {
 	return nil
 }
 
-// interactive is the screen evic ui draws once it has heard the
-// recording's three events, with the cursor moved up to the one that
-// breaks its contract. The events go through the envelope reader, the
+// interactive is evic ui watched for a few seconds: the empty screen,
+// the recording's three events arriving, the cursor moved up to the one
+// that breaks its contract, a filter typed and cleared, and the invalid
+// events on their own. The events go through the envelope reader, the
 // contracts and the store as they do when evic hears them, and the
-// model that draws them is the one the terminal runs.
-func interactive(dir string) (string, error) {
+// model that draws each frame is the one the terminal runs. The last
+// frame, with the broken event opened, is the poster.
+func interactive(dir string) ([]Frame, error) {
 	set, err := contracts.Load(dir)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	m := ui.New(ui.Info{Version: cli.Version, URL: "http://" + addr, Adapter: "webhook", Source: "POST /v1/ingest", Colour: true})
 	m.Resize(118, 24)
+	var frames []Frame
+	shot := func(caption string, hold time.Duration) {
+		frames = append(frames, Frame{Text: m.View(), Hold: hold, Caption: caption})
+	}
+	shot("1 · evic ui listens", 2500*time.Millisecond)
 	st := store.New(10)
 	for _, event := range []string{settled, broken, refunded} {
 		ev, err := envelope.Read(broker.Message{Body: []byte(event), Received: time.Now()})
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		valid, problems := set.Validate(ev.Type, ev.Data)
 		m.Update(ui.Heard{Record: st.Add(ev, valid, problems)})
+		shot("2 · events arrive", 1800*time.Millisecond)
 	}
-	m.Press("k")
-	return m.View(), nil
+	m.Press("/")
+	for _, part := range []string{"Ref", "und", "ed"} {
+		m.Type(part)
+		shot("3 · / filters", 400*time.Millisecond)
+	}
+	m.Press("enter")
+	shot("3 · / filters", 2500*time.Millisecond)
+	m.Press("esc i")
+	shot("4 · i shows what broke its contract", 3*time.Second)
+	m.Press("i k")
+	shot("5 · ↑ opens an event", 5*time.Second)
+	return frames, nil
 }
 
 // buffer is evic's stderr, written by evic while the recording reads it.
