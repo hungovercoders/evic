@@ -26,22 +26,31 @@ func (a *App) serveCmd() *cobra.Command {
 		Use:   "serve",
 		Short: "Listen for events and answer questions about them over HTTP",
 		Long: `serve keeps the events it hears in memory and serves them at /v1/events.
-Without --bus, events are delivered to POST /v1/ingest, one JSON event or an
-array of them. With --bus it listens on that Amazon EventBridge bus instead:
-it puts a temporary rule and SQS queue on the bus, both named evic-<random>,
-and removes them when it stops. --pattern narrows the rule to an EventBridge
-event pattern; the default is every event on the bus.
+Without --bus or --nats, events are delivered to POST /v1/ingest, one JSON
+event or an array of them.
+
+With --bus it listens on that Amazon EventBridge bus instead: it puts a
+temporary rule and SQS queue on the bus, both named evic-<random>, and
+removes them when it stops. --pattern narrows the rule to an EventBridge
+event pattern; the default is every event on the bus. AWS is found as the
+AWS CLI finds it: AWS_REGION, AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY or
+the shared credentials file, and AWS_ENDPOINT_URL for an emulator.
+
+With --nats it subscribes on that NATS server, to every subject or to each
+--subject given, and leaves nothing behind. Credentials go in the address
+(nats://user:password@host or nats://token@host) or in NATS_USER and
+NATS_PASSWORD, or NATS_TOKEN.
 
 CloudEvents (structured or binary mode) and EventBridge events are both read,
-and either way the payload is under data. AWS is found as the AWS CLI finds
-it: AWS_REGION, AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY or the shared
-credentials file, and AWS_ENDPOINT_URL for an emulator.
+and either way the payload is under data. A NATS message that is neither is
+read whole as the payload, with its subject as its type.
 
 It runs until interrupted. Each event is logged to stderr as it arrives;
 --json makes those lines JSON, and --quiet drops them.`,
 		Example: `  evic serve
   evic serve --addr 127.0.0.1:0 --contracts ./asyncapi
   evic serve --bus payments --pattern settled.json
+  evic serve --nats nats://localhost:4222 --subject 'payments.>'
   curl 'http://127.0.0.1:4010/v1/events?type=PaymentSettled&where=data.paymentId:p-1'`,
 		Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
@@ -67,6 +76,8 @@ It runs until interrupted. Each event is logged to stderr as it arrives;
 	}
 	cmd.Flags().StringVar(&from.bus, "bus", "", "listen on this EventBridge bus (a name or an ARN) instead of POST /v1/ingest")
 	cmd.Flags().StringVar(&from.pattern, "pattern", "", "file holding an EventBridge event pattern; with --bus, only matching events are caught")
+	cmd.Flags().StringVar(&from.nats, "nats", "", "listen on this NATS server (nats://host:port or tls://host:port) instead of POST /v1/ingest")
+	cmd.Flags().StringArrayVar(&from.subjects, "subject", nil, "NATS subject to listen on, wildcards allowed; repeat for more (with --nats; default every subject)")
 	cmd.Flags().StringVar(&addr, "addr", DefaultAddr, "address to listen on (port 0 picks a free one)")
 	cmd.Flags().StringVar(&contractsDir, "contracts", "", "directory of AsyncAPI 3 documents to validate payloads against")
 	cmd.Flags().IntVar(&buffer, "buffer", 1000, "how many events to keep; the oldest are dropped first")

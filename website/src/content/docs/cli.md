@@ -14,6 +14,7 @@ ground, [the last section](#commands-and-flags) is generated from it, and
 
 ```sh
 evic serve [--bus name [--pattern file]] [--addr 127.0.0.1:4010] [--contracts dir] [--buffer 1000] [--quiet]
+evic serve --nats url [--subject subject]... [--addr …] [--contracts dir] [--buffer 1000] [--quiet]
 ```
 
 Listens for events and serves the [HTTP API](http-api.md) until
@@ -23,6 +24,8 @@ interrupted, then cleans up and exits `0`.
 | --- | --- | --- |
 | `--bus` | none | Listen on this Amazon EventBridge bus, by name or ARN, instead of `POST /v1/ingest`. See [Listening on a bus](#listening-on-a-bus) |
 | `--pattern` | every event | A file holding an [EventBridge event pattern](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-patterns.html); only matching events are caught. Needs `--bus` |
+| `--nats` | none | Listen on this NATS server (`nats://host:port` or `tls://host:port`) instead of `POST /v1/ingest`. See [Listening on NATS](#listening-on-nats) |
+| `--subject` | every subject | A NATS subject to listen on, wildcards allowed; repeat it for more. Needs `--nats` |
 | `--addr` | `127.0.0.1:4010` | Where to listen. Port `0` picks a free one; the first line on stderr says which |
 | `--contracts` | none | A directory of AsyncAPI 3 documents to [validate payloads](validation.md) against |
 | `--buffer` | `1000` | How many events to keep; the oldest are dropped first |
@@ -33,11 +36,11 @@ then one line per event: its time, type and id, and `valid` or `INVALID`
 with the reason when a contract covers it. With `--json` each of those is
 a JSON object instead, the first being
 `{"listening": "http://127.0.0.1:4010", "adapter": "webhook", "contracts": [...]}`;
-`adapter` is `eventbridge` with `--bus`. That line is written only once
-events will be caught.
+`adapter` is `eventbridge` with `--bus` and `nats` with `--nats`. That
+line is written only once events will be caught.
 
-Without `--bus`, events reach it at `POST /v1/ingest`: see
-[Ingest](http-api.md#ingest). With `--bus` there is no `/v1/ingest`.
+Without `--bus` or `--nats`, events reach it at `POST /v1/ingest`: see
+[Ingest](http-api.md#ingest). With either there is no `/v1/ingest`.
 
 ## Listening on a bus
 
@@ -100,18 +103,66 @@ The permissions it needs, and nothing wider:
 `rule/evic-*`. `events:PutEvents` is for the probe. The queue's policy
 lets `events.amazonaws.com` send to it only on behalf of evic's own rule.
 
+## Listening on NATS
+
+```sh
+evic serve --nats nats://localhost:4222 --subject 'payments.>'
+```
+
+`--nats` makes evic a plain subscriber on the server: it connects,
+subscribes to each `--subject` (or to `>`, every subject, when none is
+given) and is ready once the server has confirmed the subscriptions.
+Nothing is created on the server, so there is nothing to clean up, even
+when evic is killed outright: the subscriptions end with the connection.
+
+A subject follows NATS's rules: tokens separated by dots, `*` for one
+token and `>` for all that follow. Quote it, or the shell reads the
+wildcards.
+
+| Setting | From |
+| --- | --- |
+| Address | `--nats`: `nats://host[:port]`, or `tls://host[:port]` to insist on TLS; the port is `4222` unless given, and a bare `host:port` is read as `nats://` |
+| Credentials | In the address, `nats://user:password@host` or `nats://token@host`; else `NATS_USER` and `NATS_PASSWORD`, or `NATS_TOKEN` |
+| CA certificate | `NATS_CA`: a PEM file, for a server whose certificate your machine does not already trust |
+
+TLS is used when the address says `tls://` or the server requires it.
+evic never prints the address, so a password in it stays out of the logs.
+
+What a message becomes:
+
+- A CloudEvent, structured (JSON with `specversion`) or binary (`ce-`
+  headers), is read as one, as on any other bus.
+- Anything else is read whole as the payload, and **its subject is its
+  type**: a message published to `payments.settled` is asked for with
+  `type=payments.settled`. A body that is not JSON becomes a JSON string.
+
+What it does not do:
+
+- **JetStream.** evic hears messages as they are published, including
+  those published to a stream's subjects, but it does not read a
+  stream's history or use a consumer.
+- **NKey, JWT (`.creds`) and client-certificate authentication.** A user
+  and password or a token only.
+- **Reconnect.** If the connection ends, evic stops with
+  [E203](errors.md#e203) and does not go quiet: events published while
+  it was away would be missing without a word.
+
+evic holds no NATS client library: it speaks the protocol itself.
+
 ## `evic tail`
 
 ```sh
 evic tail [bus] [--pattern file] [--addr 127.0.0.1:4010] [--contracts dir]
+evic tail --nats url [--subject subject]... [--addr …] [--contracts dir]
 evic tail payments | jq 'select(.valid == false)'
 ```
 
 Writes each event to stdout as one line of JSON, in the shape
 `/v1/events` returns them. With a bus it listens there exactly as
-`serve --bus` does, `--pattern` included; with none it listens for
-deliveries to `POST /v1/ingest`. Nothing is kept: there is `/v1/health`
-(and `/v1/ingest` when there is no bus), and no `/v1/events`. It runs
+`serve --bus` does, `--pattern` included; with `--nats` it subscribes
+exactly as `serve --nats` does; with neither it listens for deliveries
+to `POST /v1/ingest`. Nothing is kept: there is `/v1/health` (and
+`/v1/ingest` when there is no bus or server), and no `/v1/events`. It runs
 until interrupted, then cleans up and exits `0`.
 
 ## `evic init --apic`
@@ -231,8 +282,10 @@ evic serve [flags]
 | `--buffer` | `1000` | how many events to keep; the oldest are dropped first |
 | `--bus` |  | listen on this EventBridge bus (a name or an ARN) instead of POST /v1/ingest |
 | `--contracts` |  | directory of AsyncAPI 3 documents to validate payloads against |
+| `--nats` |  | listen on this NATS server (nats://host:port or tls://host:port) instead of POST /v1/ingest |
 | `--pattern` |  | file holding an EventBridge event pattern; with --bus, only matching events are caught |
 | `--quiet` |  | do not log each event to stderr |
+| `--subject` | `[]` | NATS subject to listen on, wildcards allowed; repeat for more (with --nats; default every subject) |
 
 ### `evic skill`
 
@@ -267,7 +320,9 @@ evic tail [bus] [flags]
 | --- | --- | --- |
 | `--addr` | `127.0.0.1:4010` | address to listen on (port 0 picks a free one) |
 | `--contracts` |  | directory of AsyncAPI 3 documents to validate payloads against |
+| `--nats` |  | listen on this NATS server (nats://host:port or tls://host:port) instead of a bus or POST /v1/ingest |
 | `--pattern` |  | file holding an EventBridge event pattern; with a bus, only matching events are printed |
+| `--subject` | `[]` | NATS subject to listen on, wildcards allowed; repeat for more (with --nats; default every subject) |
 
 ### `evic version`
 

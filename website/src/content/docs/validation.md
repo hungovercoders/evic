@@ -13,6 +13,10 @@ against the payload schema of the message **named after the event's
 type**: the message's `name`, or failing that its key under
 `components.messages` or a channel's `messages`.
 
+A NATS message with no envelope has its subject for a type, so the
+message that covers it is the one named after the subject:
+`payments.settled`, say, as its `name`.
+
 | `valid` | Means | `errors` |
 | --- | --- | --- |
 | `true` | The payload satisfies its message's schema | `[]` |

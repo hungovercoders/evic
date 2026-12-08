@@ -11,10 +11,12 @@ phrases a feature can use. Each line links to the page that says more.
 evic serve                                   # listen for POST /v1/ingest on 127.0.0.1:4010
 evic serve --bus payments                    # listen on an EventBridge bus instead
 evic serve --bus payments --pattern p.json   # only events matching an EventBridge event pattern
+evic serve --nats nats://localhost:4222 --subject 'payments.>'   # listen on NATS subjects instead
 evic serve --contracts ./asyncapi            # check each payload against its AsyncAPI 3 message
 evic serve --addr 127.0.0.1:0 --json         # a free port; the first stderr line is {"listening": …}
 evic tail                                    # print events as JSON lines instead of keeping them
 evic tail payments | jq 'select(.valid == false)'
+evic tail --nats nats://localhost:4222       # every subject on a NATS server
 evic init --apic                             # write events.http into an apic project
 evic mcp                                     # the same questions, as tools for an AI agent
 evic skill install                           # brief an AI agent on evic, in this project
@@ -83,3 +85,8 @@ When I list the events
 `AWS_ENDPOINT_URL` points it at an emulator. It creates a rule and a
 queue named `evic-<random>` and removes them when it stops. The
 permissions it needs are in [the commands](https://hungovercoders.github.io/evic/cli/#listening-on-a-bus).
+
+`--nats` subscribes and creates nothing. Credentials go in the address
+(`nats://user:password@host`) or in `NATS_USER` and `NATS_PASSWORD`, or
+`NATS_TOKEN`. A message that is not a CloudEvent takes its subject as
+its `type`. More in [the commands](https://hungovercoders.github.io/evic/cli/#listening-on-nats).

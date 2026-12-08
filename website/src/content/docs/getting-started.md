@@ -78,8 +78,18 @@ will be caught, and removes both when it stops.
 [Listening on a bus](cli.md#listening-on-a-bus) has the settings it reads
 and the permissions it needs. Your tests call the same API either way.
 
-`evic tail payments` prints a bus's events as JSON lines, for looking
-rather than testing.
+On NATS, it subscribes to the subjects you name:
+
+```sh
+evic serve --nats nats://localhost:4222 --subject 'payments.>'
+```
+
+Nothing is created on the server. A message that is not a CloudEvent is
+named after its subject, so `type=payments.settled` asks for what was
+published there: see [Listening on NATS](cli.md#listening-on-nats).
+
+`evic tail payments`, or `evic tail --nats …`, prints events as JSON
+lines, for looking rather than testing.
 
 ## Assert on events from apic
 

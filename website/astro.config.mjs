@@ -4,6 +4,7 @@ import starlight from '@astrojs/starlight';
 import starlightLinksValidator from 'starlight-links-validator';
 import { unified } from '@astrojs/markdown-remark';
 import remarkDocLinks from './plugins/remark-doc-links.mjs';
+import rehypeRecordings from './plugins/rehype-recordings.mjs';
 import { sidebar } from './src/sidebar.mjs';
 import { site, base } from './site.mjs';
 
@@ -16,7 +17,10 @@ export default defineConfig({
 	base,
 	trailingSlash: 'always',
 	markdown: {
-		processor: unified({ remarkPlugins: [[remarkDocLinks, { base }]] }),
+		processor: unified({
+			remarkPlugins: [[remarkDocLinks, { base }]],
+			rehypePlugins: [[rehypeRecordings, { base }]],
+		}),
 	},
 	integrations: [
 		starlight({

@@ -10,7 +10,8 @@ the end say when to open anything else. `CLAUDE.md` is `@AGENTS.md`.
 `cmd/evic` is the entry point; `internal/broker` is the adapter interface
 every bus sits behind, with `webhook` (events delivered over HTTP) and
 `eventbridge` (a temporary rule and SQS queue, over its own signed HTTPS
-client) beneath it; `internal/envelope` reads a bus message as an event, CloudEvents and
+client) and `nats` (a subscriber, over its own client for the protocol)
+beneath it; `internal/envelope` reads a bus message as an event, CloudEvents and
 EventBridge alike; `internal/filter` is the `where` syntax;
 `internal/store` holds the events with their cursors and absent windows;
 `internal/contracts` reads AsyncAPI 3 documents and validates payloads;

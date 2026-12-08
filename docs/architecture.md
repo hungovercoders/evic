@@ -16,10 +16,11 @@ contracts a change is checked against.
 | `internal/store` | The events held, cursors, queries and absent windows | `envelope`, `filter`, `contracts` |
 | `internal/filter` | The `where` syntax: parsing and matching | nothing of evic's |
 | `internal/contracts` | AsyncAPI 3 documents and payload validation | nothing of evic's |
-| `internal/envelope` | Reading a message as an event: CloudEvents, EventBridge | `broker` |
+| `internal/envelope` | Reading a message as an event: CloudEvents, EventBridge, a bare message on a subject | `broker` |
 | `internal/broker` | `Adapter` and `Message`: the seam a bus sits behind | nothing of evic's |
 | `internal/broker/webhook` | The adapter with no bus: events delivered to `POST /v1/ingest` | `broker`, `envelope` |
 | `internal/broker/eventbridge` | The EventBridge adapter: a temporary rule and SQS queue, and the signed HTTPS client that makes them | `broker` |
+| `internal/broker/nats` | The NATS adapter: a subscriber over its own client for the NATS protocol; `natstest` beneath it is the fake server the tests use | `broker` |
 
 Nothing imports apic. `scripts/integration` runs apic as a program, and
 `examples/payments` is a project apic reads; that is the whole of the
@@ -106,9 +107,33 @@ sees, the settings it reads and the permissions it needs.
 - Names are `evic-<8 hex>`, new each run: SQS refuses a queue name for a
   minute after one is deleted.
 
+## The NATS adapter
+
+`evic serve --nats <url>` and `evic tail --nats <url>` select it;
+[cli.md](../website/src/content/docs/cli.md#listening-on-nats) has what a
+user sees.
+
+- **No client library.** `nats.go` speaks the text protocol from NATS's
+  documentation: `INFO`, `CONNECT`, `SUB`, `PING`/`PONG`, `MSG`, `HMSG`
+  and `-ERR`. Core NATS only: no JetStream, no NKey or JWT signing.
+- **Open** dials, reads `INFO`, upgrades to TLS when the address or the
+  server asks, then sends `CONNECT`, a `SUB` per subject and a `PING` in
+  one write. The server answers in order, so the `PONG` is the proof the
+  subscriptions are in place. Any `-ERR` before it, a refused login or
+  subscription, fails Open.
+- **Receive** hands over what a reader goroutine has queued, up to a
+  hundred at a time. The connection ending is fatal and there is no
+  reconnect: a test must not pass because evic missed the event.
+- **Close** closes the connection. Nothing was created, so nothing is
+  left behind.
+- The adapter sets `broker.AttrSubject` on every message, after the
+  headers so none can forge it. That is how `envelope.Read` names a
+  message with no envelope: its type is its subject.
+
 ## What is planned
 
-SNS and Kafka adapters would sit beside EventBridge, and the EventBridge
+SNS and Kafka adapters would sit beside these, NATS would grow
+JetStream and `.creds` authentication if they are asked for, and the EventBridge
 client would grow the rest of AWS's credential chain if static keys
 prove too little. None of that changes the HTTP API.
 

@@ -21,6 +21,7 @@ const (
 	CodePattern   Code = "E104"
 	CodeInit      Code = "E105"
 	CodeSkill     Code = "E106"
+	CodeNATS      Code = "E107"
 	CodeFailure   Code = "E200"
 	CodeAWS       Code = "E201"
 	CodeOpen      Code = "E202"
@@ -76,6 +77,9 @@ var Catalogue = []Entry{
 	{CodeSkill, exitUsage, "skill cannot be installed",
 		"evic skill --json lists the skills evic carries; pass --force to replace an installed one.",
 		"`evic skill` or `evic skill install` was asked for a skill evic does not carry, or the skill is already installed in the directory and `--force` was not given."},
+	{CodeNATS, exitUsage, "NATS server or subject cannot be used",
+		"Give --nats an address such as nats://localhost:4222, and --subject a NATS subject such as payments.> with it.",
+		"`--nats` is not an address evic can use (`nats://host:port` or `tls://host:port`, with an optional `user:password@` or `token@` before the host), `--subject` is not a NATS subject or was given without `--nats`, `--nats` was given together with a bus, or the file `NATS_CA` names cannot be read. Nothing has been connected to when this is reported; a server that cannot be reached or refuses evic is [E202](#e202). See [listening on NATS](cli.md#listening-on-nats)."},
 	{CodeFailure, exitFailure, "failed",
 		"The message says what went wrong; if it is unclear, please open an issue.",
 		"evic could not do what was asked, without a more specific code. It should be rare: if you meet one, the message is worth an issue so it can get a code of its own."},
@@ -83,11 +87,11 @@ var Catalogue = []Entry{
 		"Set AWS_REGION, and AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY or static keys in the shared credentials file.",
 		"`--bus` needs to know where AWS is and who evic is to it, and something is missing or unusable: no credentials, no region, or a CA bundle that cannot be read. evic reads the standard `AWS_*` variables and the shared credentials and config files, static keys only: SSO, assumed roles and instance roles are not read, and `eval \"$(aws configure export-credentials --format env)\"` bridges them. Nothing has been created when this is reported. See [listening on a bus](cli.md#listening-on-a-bus)."},
 	{CodeOpen, exitFailure, "could not start listening",
-		"Check the bus's name, the region and the permissions the message names; evic has removed what it created.",
-		"The adapter could not be opened. With `--bus` that is AWS refusing a call (the bus does not exist in this account and region, the credentials are wrong or lack a permission, the event pattern is not one EventBridge accepts), the endpoint not answering, or the rule not delivering a probe event to its queue within a minute. The message carries AWS's own error code. evic removes the rule and the queue before it reports this; if that failed too, the message says so and names what to look for."},
+		"Check the bus's name and region, or the server's address, and the credentials and permissions the message names; evic has removed what it created.",
+		"The adapter could not be opened. With `--nats` that is the server not answering at that address, refusing evic's credentials or its subscription, or not offering the TLS that `tls://` asks for; the message carries the server's own words. With `--bus` that is AWS refusing a call (the bus does not exist in this account and region, the credentials are wrong or lack a permission, the event pattern is not one EventBridge accepts), the endpoint not answering, or the rule not delivering a probe event to its queue within a minute. The message carries AWS's own error code. evic removes the rule and the queue before it reports this; if that failed too, the message says so and names what to look for."},
 	{CodeListen, exitFailure, "stopped listening",
 		"Start evic again; if it keeps happening, the message says which call failed.",
-		"evic was listening and had to stop: three polls of the queue in a row failed, the queue was deleted underneath it, or a message could not be deleted. evic removes its rule and queue on the way out. Events published while it was not listening were not caught."},
+		"evic was listening and had to stop. With `--nats` the connection to the server ended: evic does not reconnect, because events published while it was away would be missing without a word. With `--bus`, three polls of the queue in a row failed, the queue was deleted underneath it, or a message could not be deleted. evic removes its rule and queue on the way out. Events published while it was not listening were not caught."},
 	{CodeWrite, exitFailure, "file cannot be written",
 		"Check the directory exists and is yours to write to.",
 		"A file evic was asked to write could not be: `events.http` for `evic init --apic`, or a skill for `evic skill install`. The message carries the operating system's reason."},
