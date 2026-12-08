@@ -34,6 +34,7 @@ and are listed with [the API](http-api.md#errors).
 | [E106](#e106) | 2 | skill cannot be installed |
 | [E107](#e107) | 2 | NATS server or subject cannot be used |
 | [E108](#e108) | 2 | Kafka cluster or topic cannot be used |
+| [E109](#e109) | 2 | not a terminal |
 | [E200](#e200) | 1 | failed |
 | [E201](#e201) | 1 | AWS settings are incomplete |
 | [E202](#e202) | 1 | could not start listening |
@@ -112,6 +113,14 @@ The command line could not be read: an unknown command or flag, a flag given a v
 `--kafka` is not a list of brokers evic can use (`host:port` or `tls://host:port`, separated by commas), no `--topic` was given with it or one is not a name Kafka allows, `--topic` was given without `--kafka`, `--kafka` was given together with a bus or `--nats`, `KAFKA_SASL_MECHANISM` is not one evic speaks, or the file `KAFKA_CA` names cannot be read. Nothing has been connected to when this is reported; a cluster that cannot be reached, refuses evic or has no such topic is [E202](#e202). See [listening on Kafka](cli.md#listening-on-kafka).
 
 *What to do:* Give --kafka a broker such as localhost:9092, and --topic a topic to read with it.
+
+## E109
+
+**Not a terminal.** Exit 2.
+
+`evic ui` draws on a terminal and reads keys from one, and its input or output is something else: a pipe, a file, a CI job. It is the one command that is interactive, and it has no `--json`. Everything it shows is there without it: `evic serve` logs each event and answers at `/v1/events`, and `evic tail` prints each as a line of JSON.
+
+*What to do:* Run evic ui in a terminal; in a script or a pipeline use evic serve, or evic tail for JSON lines.
 
 ## E200
 

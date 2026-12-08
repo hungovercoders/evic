@@ -12,6 +12,7 @@ contracts a change is checked against.
 | `internal/cli` | The commands, flags, exit codes, the error catalogue (`errors.go`) and what is printed; the listen loop `serve` and `tail` share (`listen.go`) | everything below |
 | `internal/mcp` | A Model Context Protocol server over stdio: `initialize`, `tools/list`, `tools/call`. No SDK | nothing of evic's |
 | `skills` | The Agent Skill `evic skill` prints and installs, embedded | nothing of evic's |
+| `internal/ui` | `evic ui`: a model driven by `Update` and drawn by `View`, the program that runs it on a terminal, and the headless driver tests and the screenshot use | `store`, `filter` |
 | `internal/server` | The HTTP API: routes, parameters, response and error bodies | `store`, `filter`, `contracts` |
 | `internal/store` | The events held, cursors, queries and absent windows | `envelope`, `filter`, `contracts` |
 | `internal/filter` | The `where` syntax: parsing and matching | nothing of evic's |
@@ -172,6 +173,34 @@ a user sees.
   `ce-`: Kafka's binding of CloudEvents spells them that way.
 - It has been run against Apache Kafka 4.1 by hand (every compression,
   PLAIN and both SCRAMs, TLS); CI runs it against `kafkatest` only.
+
+## The terminal UI
+
+`evic ui` is `listen` (what `serve` runs) with `internal/ui` in front of
+it: `watch` in `internal/cli/ui.go` listens on a goroutine, hands each
+record to the UI over a channel, and ends each when the other ends, so
+the adapter still cleans up and the terminal is restored before any
+error is printed.
+
+- **No framework.** The layer is a few hundred lines: `keys.go` decodes
+  key presses, `program.go` holds raw mode, the alternate screen and the
+  loop, `model.go` is the state and `view.go` draws it. A TUI framework
+  would be a dozen modules, and apic's experience is that one can put a
+  terminal query with a timeout into every command's start-up.
+  `golang.org/x/term` is the one dependency, for raw mode and the
+  terminal's size.
+- **Update and View.** The model never touches a terminal: `Update`
+  takes a key, an event or a size and `View` returns the frame, exactly
+  `height` lines of at most `width` columns. Tests drive it through
+  `Press`, `Type` and `Resize` in `headless.go`, and `scripts/shot`
+  draws `evic-ui.svg` from the same calls, so the picture in the docs
+  cannot drift from what the UI draws. `loop` is tested over a pipe.
+- **It is the one interactive command**, and the exception to "every
+  command works non-interactively": no `--json`, and E109 without a
+  terminal. Nothing is only in the UI; `serve` and `tail` show the same
+  events.
+- Widths are counted in runes, so text in a script whose characters are
+  two columns wide will not line up.
 
 ## What is planned
 

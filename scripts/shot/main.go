@@ -21,7 +21,12 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hungovercoders/evic/internal/broker"
 	"github.com/hungovercoders/evic/internal/cli"
+	"github.com/hungovercoders/evic/internal/contracts"
+	"github.com/hungovercoders/evic/internal/envelope"
+	"github.com/hungovercoders/evic/internal/store"
+	"github.com/hungovercoders/evic/internal/ui"
 )
 
 // addr is where the recording shows evic listening. It has to be free on
@@ -55,6 +60,10 @@ func generate(dir, contracts string) error {
 	if err != nil {
 		return err
 	}
+	screen, err := interactive(contracts)
+	if err != nil {
+		return err
+	}
 	const title = "evic serve"
 	path := filepath.Join(dir, "evic-demo.svg")
 	// The poster is the last frame on its own: what the pages show in place
@@ -63,6 +72,7 @@ func generate(dir, contracts string) error {
 	for file, content := range map[string]string{
 		path: AnimatedSVG(title, frames),
 		strings.TrimSuffix(path, ".svg") + "-poster.svg": AnimatedSVG(title, frames[len(frames)-1:]),
+		filepath.Join(dir, "evic-ui.svg"):                SVG("evic ui --contracts ./asyncapi", screen),
 	} {
 		if err := os.WriteFile(file, []byte(content), 0o644); err != nil { //nolint:gosec // a committed docs asset
 			return err
@@ -70,6 +80,31 @@ func generate(dir, contracts string) error {
 		fmt.Println("wrote", file)
 	}
 	return nil
+}
+
+// interactive is the screen evic ui draws once it has heard the
+// recording's three events, with the cursor moved up to the one that
+// breaks its contract. The events go through the envelope reader, the
+// contracts and the store as they do when evic hears them, and the
+// model that draws them is the one the terminal runs.
+func interactive(dir string) (string, error) {
+	set, err := contracts.Load(dir)
+	if err != nil {
+		return "", err
+	}
+	m := ui.New(ui.Info{Version: cli.Version, URL: "http://" + addr, Adapter: "webhook", Source: "POST /v1/ingest", Colour: true})
+	m.Resize(118, 24)
+	st := store.New(10)
+	for _, event := range []string{settled, broken, refunded} {
+		ev, err := envelope.Read(broker.Message{Body: []byte(event), Received: time.Now()})
+		if err != nil {
+			return "", err
+		}
+		valid, problems := set.Validate(ev.Type, ev.Data)
+		m.Update(ui.Heard{Record: st.Add(ev, valid, problems)})
+	}
+	m.Press("k")
+	return m.View(), nil
 }
 
 // buffer is evic's stderr, written by evic while the recording reads it.

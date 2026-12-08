@@ -30,6 +30,15 @@ the same events arriving, one line each.
 
 ![evic serve logs two delivered events, one valid and one invalid against its contract; the first is asked for over HTTP, a second question confirms no failure event turned up, and evic tail prints three events as they arrive](assets/evic-demo.svg)
 
+## Or watch them on a screen
+
+`evic ui` is `evic serve` with a terminal UI: every event as it
+arrives, marked against its contract, and the one under the cursor
+opened beside the list. Tests run against it as they do against
+`serve`.
+
+![evic ui: three events listed, the second selected and marked as breaking its contract, with its envelope, the contract error and its payload beside the list](assets/evic-ui.svg)
+
 ## An event is something a test can ask about
 
 A command went in over HTTP; did the event come out? Start evic where

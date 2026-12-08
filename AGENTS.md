@@ -17,7 +17,7 @@ EventBridge alike; `internal/filter` is the `where` syntax;
 `internal/contracts` reads AsyncAPI 3 documents and validates payloads;
 `internal/server` is the HTTP API; `internal/cli` holds the commands (one
 file per command, plus `events.http`, the file `evic init --apic` writes)
-and the error catalogue; `internal/mcp` is the protocol behind `evic mcp`;
+and the error catalogue; `internal/ui` is the terminal UI behind `evic ui`; `internal/mcp` is the protocol behind `evic mcp`;
 `skills/evic` is the Agent Skill `evic skill` installs; `setup-evic/` is the
 GitHub Action; `schemas/` are the
 generated JSON Schemas of the API's bodies; the generators are under
@@ -50,7 +50,7 @@ them), and the AsyncAPI reader is a hand-written walker, not a library.
 - A new error gets a code from the catalogue: `usagef(CodeX, …)` or `failf(CodeX, …)`, never a bare error; a new code needs an entry in `Catalogue` and a case in `internal/cli/errors_test.go`, which runs a real command for every code.
 - The `where` syntax is part of that contract. New operators arrive as new parameters, never as new syntax inside `where`.
 - Broker code stays behind `broker.Adapter`. An adapter moves bytes and nothing else: reading an envelope is `internal/envelope`'s job, so every bus shares one reading. Nothing outside `internal/broker/<name>` may import a broker's SDK.
-- Exit codes (0 ok, 1 failed, 2 usage) and `--json` output are a public contract too. Every command works non-interactively. `serve` and `tail` run until interrupted and must clean up and exit 0 on Ctrl-C.
+- Exit codes (0 ok, 1 failed, 2 usage) and `--json` output are a public contract too. Every command works non-interactively; `evic ui` is the single, deliberate exception: it is interactive, has no `--json`, and exits 2 when it has no terminal. It is tested through `Update` and `View`, driven by `Press` and `Resize` in `internal/ui/headless.go`, and has its own terminal layer rather than a TUI framework. `serve` and `tail` run until interrupted and must clean up and exit 0 on Ctrl-C.
 - A change a user would notice gets a line under Unreleased in `CHANGELOG.md`: the release's notes are that section.
 - A flag's usage text must not contain backticks: cobra reads the first backticked word as the value's name (a test checks).
 - Keep the dependency list small: prefer a few hundred lines of code over a large SDK, written from the spec rather than copied from another project. Permissive licences only (MIT, BSD, Apache-2.0). Check the stripped binary size with `task build && ls -la bin/evic` when adding a dependency.
