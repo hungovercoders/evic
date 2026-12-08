@@ -38,17 +38,16 @@ go install github.com/hungovercoders/evic/cmd/evic@latest         # Go 1.26+
 - **`evic serve --bus payments`** listens on an Amazon EventBridge bus
   through a temporary rule and queue; with no `--bus`, events are posted
   to `/v1/ingest`. Your tests call the same API either way.
-- **`/v1/events`** answers by `type`, by `where=<path>:<value>` on any
-  field of the payload, and since a cursor; `absent=3s` asks that nothing
-  matching turns up.
-- **One shape for every envelope.** CloudEvents and EventBridge events
-  both come out with the payload under `data`.
+- **`/v1/events`** answers by `type`, by `where=<path>:<value>` and since
+  a cursor; `absent=3s` asks that nothing matching turns up.
+- **One shape.** CloudEvents and EventBridge events both come out with
+  the payload under `data`.
 - **Contracts.** `--contracts <dir>` checks each payload against its
-  AsyncAPI 3 message and reports `valid` and `errors`.
-- **`evic tail`** prints events as JSON lines; **`evic init --apic`**
-  writes `events.http`.
-- **For agents**: `evic mcp` serves the events as tools, `evic skill
-  install` briefs an agent, and every error has a stable code.
+  AsyncAPI 3 message.
+- **`evic tail`** prints JSON lines; **`evic init --apic`** writes
+  `events.http`.
+- **For agents**: `evic mcp`, `evic skill install`, and a stable code on
+  every error.
 
 ## Documentation
 
