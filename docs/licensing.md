@@ -35,4 +35,8 @@
 
 The documentation site's npm packages (`website/package.json`) build the
 site and are not in the binary or any release artefact, so the notices
-do not list them. Keep them permissive all the same.
+do not list them. Keep them permissive all the same. The one exception
+is sharp's prebuilt libvips binaries (`@img/sharp-libvips-*`, LGPL-3.0),
+which Astro runs to optimise images during the build: they are accepted
+by name under `allow-dependencies-licenses` in
+`.github/dependency-review-config.yml`.

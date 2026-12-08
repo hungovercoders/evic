@@ -51,3 +51,22 @@ allow-licenses:
 #
 # allow-dependencies-licenses:
 #   - pkg:npm/@img/sharp-libvips-linux-x64
+
+# sharp's prebuilt libvips binaries are LGPL-3.0-or-later. Astro uses them
+# to optimise images while the documentation site builds; they are not
+# linked into evic or shipped in any release artefact (docs/licensing.md).
+allow-dependencies-licenses:
+  - pkg:npm/@img/sharp-libvips-darwin-arm64
+  - pkg:npm/@img/sharp-libvips-darwin-x64
+  - pkg:npm/@img/sharp-libvips-linux-arm
+  - pkg:npm/@img/sharp-libvips-linux-arm64
+  - pkg:npm/@img/sharp-libvips-linux-ppc64
+  - pkg:npm/@img/sharp-libvips-linux-riscv64
+  - pkg:npm/@img/sharp-libvips-linux-s390x
+  - pkg:npm/@img/sharp-libvips-linux-x64
+  - pkg:npm/@img/sharp-libvips-linuxmusl-arm64
+  - pkg:npm/@img/sharp-libvips-linuxmusl-x64
+  - pkg:npm/@img/sharp-wasm32
+  - pkg:npm/@img/sharp-win32-arm64
+  - pkg:npm/@img/sharp-win32-ia32
+  - pkg:npm/@img/sharp-win32-x64

@@ -116,6 +116,7 @@ func findApic() (string, error) {
 // its rule on the bus is live.
 func startEvic(evic string, aws []string) (*exec.Cmd, *log, string, error) {
 	out := &log{}
+	// nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command -- the binary this script has just built
 	serve := exec.Command(evic, "serve", "--json", "--bus", bus, "--addr", "127.0.0.1:0", "--contracts", filepath.Join(project, "asyncapi")) //nolint:gosec // the binary this script has just built
 	serve.Env = aws
 	serve.Stderr = out
@@ -137,6 +138,7 @@ func startAPI(api string, aws []string) (*exec.Cmd, *log, string, error) {
 		return nil, nil, "", err
 	}
 	out := &log{}
+	// nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command -- the binary this script has just built
 	service := exec.Command(api) //nolint:gosec // the binary this script has just built
 	service.Env = append(append([]string{}, aws...), "PAYMENTS_ADDR="+addr, "EVENT_BUS="+bus)
 	service.Stderr = out
@@ -170,7 +172,8 @@ func exe(dir, name string) string {
 
 func step(name string, args ...string) error {
 	fmt.Println("$", filepath.Base(name), strings.Join(args, " "))
-	cmd := exec.Command(name, args...)
+	// nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command -- go, or the apic the person running the test named
+	cmd := exec.Command(name, args...) //nolint:gosec // go, or the apic the person running the test named
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("%s %s: %w", filepath.Base(name), args[0], err)
