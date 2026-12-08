@@ -35,6 +35,9 @@ type App struct {
 	Context context.Context
 	// Listening, when set, is told the address a server bound.
 	Listening func(addr string)
+	// Colour, when set, colours the lines serve logs even when stderr
+	// is not a terminal.
+	Colour bool
 
 	json bool
 }

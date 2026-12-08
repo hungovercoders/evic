@@ -27,4 +27,5 @@ What changed in each release of evic, newest first. A release's notes on GitHub 
 
 ### Changed
 
+- On a terminal, `evic serve` colours the lines it logs: the event's type, and `valid` in green or `INVALID` in red. `NO_COLOR`, a pipe and `--json` leave them as they were.
 - evic's own description leads with what it does (catch events, ask about them over HTTP with any client), and apic is presented as an integration: in `evic --help`, the README and the site.

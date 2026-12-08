@@ -23,10 +23,12 @@ import { base } from '../../../site.mjs';
 
 ## Watch it catch one
 
-evic starts listening, a service publishes an event, and a test asks the
-two questions it has: was it published, and did nothing go wrong?
+evic starts listening and logs each event as a service publishes it,
+one that breaks its contract included. A test asks the two questions it
+has: was it published, and did nothing go wrong? Then `evic tail` shows
+the same events arriving, one line each.
 
-![evic serve: an event is delivered, then asked for over HTTP, then a second question confirms no failure event turned up](assets/evic-demo.svg)
+![evic serve logs two delivered events, one valid and one invalid against its contract; the first is asked for over HTTP, a second question confirms no failure event turned up, and evic tail prints three events as they arrive](assets/evic-demo.svg)
 
 ## An event is something a test can ask about
 

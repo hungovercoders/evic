@@ -100,9 +100,9 @@ func (a *App) announce(url, adapter string, types []string) {
 		_ = json.NewEncoder(a.Stderr).Encode(map[string]any{"listening": url, "adapter": adapter, "contracts": types})
 		return
 	}
-	fmt.Fprintf(a.Stderr, "evic %s listening on %s (%s adapter)\n", Version, url, adapter)
+	fmt.Fprintf(a.Stderr, "evic %s listening on %s (%s adapter)\n", Version, a.paint(bold, url), adapter)
 	if len(types) > 0 {
-		fmt.Fprintf(a.Stderr, "validating: %s\n", strings.Join(types, ", "))
+		fmt.Fprintf(a.Stderr, "%s %s\n", a.paint(faint, "validating:"), strings.Join(types, ", "))
 	}
 }
 
@@ -113,13 +113,14 @@ func (a *App) logEvent(rec store.Record) {
 	}
 	verdict := ""
 	if rec.Valid != nil {
-		verdict = " · valid"
+		verdict = a.paint(faint, " · ") + a.paint(green, "valid")
 		if !*rec.Valid {
-			verdict = " · INVALID"
+			reasons := ""
 			for _, p := range rec.Errors {
-				verdict += fmt.Sprintf(" (%s: %s)", p.Path, p.Message)
+				reasons += fmt.Sprintf(" (%s: %s)", p.Path, p.Message)
 			}
+			verdict = a.paint(faint, " · ") + a.paint(red, "INVALID") + reasons
 		}
 	}
-	fmt.Fprintf(a.Stderr, "%s  %s  %s%s\n", rec.Time, rec.Type, rec.ID, verdict)
+	fmt.Fprintf(a.Stderr, "%s  %s  %s%s\n", a.paint(faint, rec.Time), a.paint(cyan, rec.Type), rec.ID, verdict)
 }

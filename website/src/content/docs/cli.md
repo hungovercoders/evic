@@ -36,7 +36,8 @@ interrupted, then cleans up and exits `0`.
 
 stdout stays empty. stderr gets a line saying where evic is listening,
 then one line per event: its time, type and id, and `valid` or `INVALID`
-with the reason when a contract covers it. With `--json` each of those is
+with the reason when a contract covers it. On a terminal those lines
+are coloured (set `NO_COLOR` to stop it). With `--json` each of those is
 a JSON object instead, the first being
 `{"listening": "http://127.0.0.1:4010", "adapter": "webhook", "contracts": [...]}`;
 `adapter` is `eventbridge` with `--bus`, `nats` with `--nats` and `kafka`
