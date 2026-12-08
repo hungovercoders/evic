@@ -26,8 +26,8 @@ func (a *App) serveCmd() *cobra.Command {
 		Use:   "serve",
 		Short: "Listen for events and answer questions about them over HTTP",
 		Long: `serve keeps the events it hears in memory and serves them at /v1/events.
-Without --bus, --nats or --kafka, events are delivered to POST /v1/ingest, one JSON
-event or an array of them.
+Without --bus, --nats, --kafka or --rabbitmq, events are delivered to POST
+/v1/ingest, one JSON event or an array of them.
 
 With --bus it listens on that Amazon EventBridge bus instead: it puts a
 temporary rule and SQS queue on the bus, both named evic-<random>, and
@@ -47,9 +47,17 @@ nothing behind. KAFKA_USERNAME and KAFKA_PASSWORD log in with SASL (PLAIN, or
 KAFKA_SASL_MECHANISM=SCRAM-SHA-256 or SCRAM-SHA-512); tls://host:port asks
 for TLS.
 
+With --rabbitmq it declares a queue of its own on that RabbitMQ broker, binds
+it to each --exchange with each --routing-key (every message on a topic
+exchange when none is given) and reads from it. The queue is exclusive and
+goes with the connection, so nothing is left behind and no other consumer
+loses a message. Credentials go in the address (amqp://user:password@host)
+or in RABBITMQ_USER and RABBITMQ_PASSWORD; the default is guest and guest.
+
 CloudEvents (structured or binary mode) and EventBridge events are both read,
-and either way the payload is under data. A NATS or Kafka message that is
-neither is read whole as the payload, with its subject or topic as its type.
+and either way the payload is under data. A NATS, Kafka or RabbitMQ message that
+is neither is read whole as the payload, with its subject, topic or routing
+key as its type.
 
 It runs until interrupted. Each event is logged to stderr as it arrives;
 --json makes those lines JSON, and --quiet drops them.`,
@@ -58,6 +66,7 @@ It runs until interrupted. Each event is logged to stderr as it arrives;
   evic serve --bus payments --pattern settled.json
   evic serve --nats nats://localhost:4222 --subject 'payments.>'
   evic serve --kafka localhost:9092 --topic payments
+  evic serve --rabbitmq amqp://localhost --exchange payments --routing-key 'payment.#'
   curl 'http://127.0.0.1:4010/v1/events?type=PaymentSettled&where=data.paymentId:p-1'`,
 		Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
@@ -87,6 +96,9 @@ It runs until interrupted. Each event is logged to stderr as it arrives;
 	cmd.Flags().StringArrayVar(&from.subjects, "subject", nil, "NATS subject to listen on, wildcards allowed; repeat for more (with --nats; default every subject)")
 	cmd.Flags().StringVar(&from.kafka, "kafka", "", "read from this Kafka cluster (host:port or tls://host:port, comma-separated) instead of POST /v1/ingest")
 	cmd.Flags().StringArrayVar(&from.topics, "topic", nil, "Kafka topic to read, from where it ends now; repeat for more (with --kafka)")
+	cmd.Flags().StringVar(&from.rabbit, "rabbitmq", "", "listen on this RabbitMQ broker (amqp://host:port/vhost or amqps://host:port/vhost) instead of POST /v1/ingest")
+	cmd.Flags().StringArrayVar(&from.exchange, "exchange", nil, "RabbitMQ exchange to bind a queue of evic's own to; repeat for more (with --rabbitmq)")
+	cmd.Flags().StringArrayVar(&from.keys, "routing-key", nil, "binding key for each exchange, * and # allowed; repeat for more (with --rabbitmq; default #, every message on a topic exchange)")
 	cmd.Flags().StringVar(&addr, "addr", DefaultAddr, "address to listen on (port 0 picks a free one)")
 	cmd.Flags().StringVar(&contractsDir, "contracts", "", "directory of AsyncAPI 3 documents to validate payloads against")
 	cmd.Flags().IntVar(&buffer, "buffer", 1000, "how many events to keep; the oldest are dropped first")

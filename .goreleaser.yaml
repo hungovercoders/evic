@@ -42,7 +42,7 @@ nfpms:
     description: |-
       Catch events and serve what was heard over HTTP.
       evic listens for events, on an Amazon EventBridge bus, Kafka
-      topics, NATS subjects or delivered over HTTP, and answers questions about them,
+      topics, NATS subjects, RabbitMQ exchanges or delivered over HTTP, and answers questions about them,
       so a test can say "this command caused that event" with any HTTP
       client.
     license: MIT

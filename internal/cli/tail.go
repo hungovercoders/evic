@@ -23,13 +23,15 @@ func (a *App) tailCmd() *cobra.Command {
 /v1/events returns them. Given a bus it listens on that Amazon EventBridge
 bus, as serve --bus does; given --nats it subscribes on that NATS server, as
 serve --nats does; given --kafka it reads that cluster's topics, as serve
---kafka does; given none of them it listens for deliveries to POST
-/v1/ingest. Nothing is kept and there is no /v1/events to ask. It runs
+--kafka does; given --rabbitmq it binds a queue to that broker's exchanges,
+as serve --rabbitmq does; given none of them it listens for deliveries to
+POST /v1/ingest. Nothing is kept and there is no /v1/events to ask. It runs
 until interrupted, and its output is the same with or without --json.`,
 		Example: `  evic tail
   evic tail payments
   evic tail --nats nats://localhost:4222 --subject 'payments.>'
   evic tail --kafka localhost:9092 --topic payments
+  evic tail --rabbitmq amqp://localhost --exchange payments
   evic tail payments --contracts ./asyncapi | jq 'select(.valid == false)'`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
@@ -63,6 +65,9 @@ until interrupted, and its output is the same with or without --json.`,
 	cmd.Flags().StringArrayVar(&from.subjects, "subject", nil, "NATS subject to listen on, wildcards allowed; repeat for more (with --nats; default every subject)")
 	cmd.Flags().StringVar(&from.kafka, "kafka", "", "read from this Kafka cluster (host:port or tls://host:port, comma-separated) instead of a bus or POST /v1/ingest")
 	cmd.Flags().StringArrayVar(&from.topics, "topic", nil, "Kafka topic to read, from where it ends now; repeat for more (with --kafka)")
+	cmd.Flags().StringVar(&from.rabbit, "rabbitmq", "", "listen on this RabbitMQ broker (amqp://host:port/vhost or amqps://host:port/vhost) instead of a bus or POST /v1/ingest")
+	cmd.Flags().StringArrayVar(&from.exchange, "exchange", nil, "RabbitMQ exchange to bind a queue of evic's own to; repeat for more (with --rabbitmq)")
+	cmd.Flags().StringArrayVar(&from.keys, "routing-key", nil, "binding key for each exchange, * and # allowed; repeat for more (with --rabbitmq; default #, every message on a topic exchange)")
 	cmd.Flags().StringVar(&addr, "addr", DefaultAddr, "address to listen on (port 0 picks a free one)")
 	cmd.Flags().StringVar(&contractsDir, "contracts", "", "directory of AsyncAPI 3 documents to validate payloads against")
 	return cmd

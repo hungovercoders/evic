@@ -17,6 +17,7 @@ import (
 	"github.com/hungovercoders/evic/internal/broker/eventbridge"
 	"github.com/hungovercoders/evic/internal/broker/kafka"
 	"github.com/hungovercoders/evic/internal/broker/nats"
+	"github.com/hungovercoders/evic/internal/broker/rabbitmq"
 	"github.com/hungovercoders/evic/internal/broker/webhook"
 	"github.com/hungovercoders/evic/internal/contracts"
 	"github.com/hungovercoders/evic/internal/envelope"
@@ -75,7 +76,8 @@ func (a *App) closeAdapter(adapter broker.Adapter) {
 }
 
 // source says where events come from: an EventBridge bus, a NATS server,
-// a Kafka cluster, or deliveries over HTTP when none is named.
+// a Kafka cluster, a RabbitMQ broker, or deliveries over HTTP when none
+// is named.
 type source struct {
 	bus      string
 	pattern  string   // a file holding an EventBridge event pattern
@@ -83,12 +85,17 @@ type source struct {
 	subjects []string // the NATS subjects to listen on; none is all of them
 	kafka    string   // a Kafka cluster's brokers
 	topics   []string // the Kafka topics to read
+	rabbit   string   // a RabbitMQ broker's address
+	exchange []string // the RabbitMQ exchanges to bind to
+	keys     []string // the binding keys; none is "#"
 }
 
 // what names the source for the line tail prints when it starts. It
-// leaves the NATS address out: that may hold a password.
+// leaves the NATS and RabbitMQ addresses out: they may hold a password.
 func (s source) what(url string) string {
 	switch {
+	case s.rabbit != "":
+		return "RabbitMQ " + strings.Join(s.exchange, " ")
 	case s.bus != "":
 		return "the bus " + s.bus
 	case s.kafka != "":
@@ -118,6 +125,25 @@ func (s source) natsAdapter() (broker.Adapter, http.Handler, error) {
 	return server, nil, nil
 }
 
+// rabbitAdapter builds the adapter for --rabbitmq.
+func (s source) rabbitAdapter() (broker.Adapter, http.Handler, error) {
+	switch {
+	case s.bus != "" || s.nats != "" || s.kafka != "":
+		return nil, nil, usagef(CodeRabbitMQ, "--rabbitmq was given with a bus, --nats or --kafka: evic listens to one of them")
+	case s.pattern != "":
+		return nil, nil, usagef(CodePattern, "--pattern filters an EventBridge bus: with --rabbitmq, choose with --routing-key")
+	case len(s.subjects) > 0 || len(s.topics) > 0:
+		return nil, nil, usagef(CodeRabbitMQ, "--subject and --topic choose on NATS and Kafka: with --rabbitmq, choose with --exchange and --routing-key")
+	case len(s.exchange) == 0:
+		return nil, nil, usagef(CodeRabbitMQ, "--rabbitmq needs to know what to listen to: give --exchange as well")
+	}
+	rabbit, err := rabbitmq.New(rabbitmq.Options{URL: s.rabbit, Exchanges: s.exchange, Keys: s.keys, Version: Version})
+	if err != nil {
+		return nil, nil, usagef(CodeRabbitMQ, "--rabbitmq: %v", err)
+	}
+	return rabbit, nil, nil
+}
+
 // kafkaAdapter builds the adapter for --kafka.
 func (s source) kafkaAdapter() (broker.Adapter, http.Handler, error) {
 	switch {
@@ -140,6 +166,12 @@ func (s source) kafkaAdapter() (broker.Adapter, http.Handler, error) {
 // adapter builds the source's adapter, and the handler for POST
 // /v1/ingest when it has one.
 func (s source) adapter() (broker.Adapter, http.Handler, error) {
+	if s.rabbit != "" {
+		return s.rabbitAdapter()
+	}
+	if len(s.exchange) > 0 || len(s.keys) > 0 {
+		return nil, nil, usagef(CodeRabbitMQ, "--exchange and --routing-key choose on RabbitMQ: give --rabbitmq as well")
+	}
 	if s.kafka != "" {
 		return s.kafkaAdapter()
 	}

@@ -104,12 +104,16 @@ func binaryCloudEvent(m broker.Message) Event {
 }
 
 // ce reads an attribute of a binary-mode CloudEvent from the headers
-// that carry it: ce-<name> over HTTP and NATS, ce_<name> on Kafka.
+// that carry it: ce-<name> over HTTP and NATS, ce_<name> on Kafka, and
+// cloudEvents:<name> or cloudEvents_<name> over AMQP, which RabbitMQ
+// hands on as headers. Adapters lower-case header names.
 func ce(m broker.Message, name string) string {
-	if v := m.Attributes["ce-"+name]; v != "" {
-		return v
+	for _, prefix := range []string{"ce-", "ce_", "cloudevents:", "cloudevents_"} {
+		if v := m.Attributes[prefix+name]; v != "" {
+			return v
+		}
 	}
-	return m.Attributes["ce_"+name]
+	return ""
 }
 
 // bare reads a message that carries no envelope, on a bus that says

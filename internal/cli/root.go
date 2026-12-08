@@ -50,7 +50,8 @@ func New() *App {
 		Short: "Catch events and serve what was heard over HTTP",
 		Long: `evic catches events and answers questions about them over HTTP.
 It listens for events, on an Amazon EventBridge bus (--bus), Kafka
-topics (--kafka), NATS subjects (--nats) or delivered to it over HTTP,
+topics (--kafka), NATS subjects (--nats), RabbitMQ exchanges (--rabbitmq)
+or delivered to it over HTTP,
 keeps what it heard in memory and answers questions about them over a
 small HTTP API, so a test can say "this command caused that event" with any HTTP client: curl, a
 test runner, an agent, or apic (evic init --apic).

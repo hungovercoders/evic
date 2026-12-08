@@ -16,6 +16,7 @@ ground, [the last section](#commands-and-flags) is generated from it, and
 evic serve [--bus name [--pattern file]] [--addr 127.0.0.1:4010] [--contracts dir] [--buffer 1000] [--quiet]
 evic serve --nats url [--subject subject]... [--addr …] [--contracts dir] [--buffer 1000] [--quiet]
 evic serve --kafka brokers --topic topic... [--addr …] [--contracts dir] [--buffer 1000] [--quiet]
+evic serve --rabbitmq url --exchange exchange... [--routing-key key]... [--addr …] [--contracts dir] [--buffer 1000] [--quiet]
 ```
 
 Listens for events and serves the [HTTP API](http-api.md) until
@@ -29,6 +30,9 @@ interrupted, then cleans up and exits `0`.
 | `--subject` | every subject | A NATS subject to listen on, wildcards allowed; repeat it for more. Needs `--nats` |
 | `--kafka` | none | Read from this Kafka cluster (`host:port` or `tls://host:port`, comma-separated) instead of `POST /v1/ingest`. See [Listening on Kafka](#listening-on-kafka) |
 | `--topic` | none | A Kafka topic to read, from where it ends when evic starts; repeat it for more. Needs `--kafka`, which needs at least one |
+| `--rabbitmq` | none | Listen on this RabbitMQ broker (`amqp://host:port/vhost` or `amqps://host:port/vhost`) instead of `POST /v1/ingest`. See [Listening on RabbitMQ](#listening-on-rabbitmq) |
+| `--exchange` | none | A RabbitMQ exchange to bind evic's own queue to; repeat it for more. Needs `--rabbitmq`, which needs at least one |
+| `--routing-key` | `#` | A binding key, used with every `--exchange`, `*` and `#` allowed; repeat it for more. Needs `--rabbitmq` |
 | `--addr` | `127.0.0.1:4010` | Where to listen. Port `0` picks a free one; the first line on stderr says which |
 | `--contracts` | none | A directory of AsyncAPI 3 documents to [validate payloads](validation.md) against |
 | `--buffer` | `1000` | How many events to keep; the oldest are dropped first |
@@ -40,10 +44,10 @@ with the reason when a contract covers it. On a terminal those lines
 are coloured (set `NO_COLOR` to stop it). With `--json` each of those is
 a JSON object instead, the first being
 `{"listening": "http://127.0.0.1:4010", "adapter": "webhook", "contracts": [...]}`;
-`adapter` is `eventbridge` with `--bus`, `nats` with `--nats` and `kafka`
-with `--kafka`. That line is written only once events will be caught.
+`adapter` is `eventbridge` with `--bus`, `nats` with `--nats`, `kafka`
+with `--kafka` and `rabbitmq` with `--rabbitmq`. That line is written only once events will be caught.
 
-Without `--bus`, `--nats` or `--kafka`, events reach it at
+Without `--bus`, `--nats`, `--kafka` or `--rabbitmq`, events reach it at
 `POST /v1/ingest`: see [Ingest](http-api.md#ingest). With any of them
 there is no `/v1/ingest`.
 
@@ -203,12 +207,73 @@ What it does not do:
 
 evic holds no Kafka client library: it speaks the protocol itself.
 
+## Listening on RabbitMQ
+
+```sh
+evic serve --rabbitmq amqp://localhost --exchange payments --routing-key 'payment.#'
+```
+
+`--rabbitmq` gives evic a queue of its own: it asks the broker for a
+queue the broker names, binds it to each `--exchange` with each
+`--routing-key`, and reads from it. So it hears a copy of what is
+published from the moment it is ready, nothing from before, and the
+queues your services read from are not touched: no consumer loses a
+message to evic. The queue is exclusive to evic's connection and the
+broker deletes it when the connection ends, so there is nothing to
+clean up. An exchange must exist when evic starts; evic declares none.
+
+| Setting | From |
+| --- | --- |
+| Broker | `--rabbitmq`: `amqp://host[:port][/vhost]`; the port is `5672` unless given, and a bare `host[:port]` is read as `amqp://` |
+| Virtual host | The path of the address: `amqp://host/staging`. None is the default one, `/` |
+| TLS | `amqps://host[:port][/vhost]`, on port `5671` unless given |
+| Credentials | `user:password@` before the host, or `RABBITMQ_USER` and `RABBITMQ_PASSWORD`; `guest` and `guest` when neither is given, which RabbitMQ accepts from the same machine only |
+| CA certificate | `RABBITMQ_CA`: a PEM file, for a broker whose certificate your machine does not already trust |
+
+Which messages it hears is the exchange's business, as it is for any
+queue:
+
+- On a **topic** exchange a `--routing-key` is a pattern of words
+  separated by dots, where `*` is one word and `#` any number. The
+  default, `#`, is every message.
+- On a **direct** exchange a key matches only itself, so name each one
+  you want: `#` there is a literal key that nothing is published with.
+- A **fanout** exchange ignores keys: evic hears everything.
+- On a **headers** exchange evic binds without arguments, which matches
+  every message.
+
+What a message becomes:
+
+- A CloudEvent, structured (JSON with `specversion`) or binary
+  (`cloudEvents:` headers, as CloudEvents has them over AMQP; `ce-` and
+  `ce_` are read too), is read as one, as on any other bus.
+- Anything else is read whole as the payload, and **its routing key is
+  its type**: a message published with `payment.settled` is asked for
+  with `type=payment.settled`. One published with no routing key, as is
+  usual on a fanout exchange, takes the exchange's name. A body that is
+  not JSON becomes a JSON string.
+
+What it does not do:
+
+- **Read an existing queue.** That would take messages from the service
+  that owns it. evic only ever reads its own.
+- **Streams, and AMQP 1.0.** evic speaks AMQP 0-9-1, which every
+  RabbitMQ release serves.
+- **Client-certificate, OAuth and LDAP-specific authentication.** A
+  username and password, sent with `PLAIN`.
+- **Reconnect.** If the connection ends, the broker closes it or the
+  queue is deleted, evic stops with [E203](errors.md#e203): its queue
+  went with the connection, and what was published meanwhile with it.
+
+evic holds no AMQP client library: it speaks the protocol itself.
+
 ## `evic tail`
 
 ```sh
 evic tail [bus] [--pattern file] [--addr 127.0.0.1:4010] [--contracts dir]
 evic tail --nats url [--subject subject]... [--addr …] [--contracts dir]
 evic tail --kafka brokers --topic topic... [--addr …] [--contracts dir]
+evic tail --rabbitmq url --exchange exchange... [--routing-key key]... [--addr …] [--contracts dir]
 evic tail payments | jq 'select(.valid == false)'
 ```
 
@@ -216,7 +281,8 @@ Writes each event to stdout as one line of JSON, in the shape
 `/v1/events` returns them. With a bus it listens there exactly as
 `serve --bus` does, `--pattern` included; with `--nats` it subscribes
 exactly as `serve --nats` does; with `--kafka` it reads the topics
-exactly as `serve --kafka` does; with none of them it listens for
+exactly as `serve --kafka` does; with `--rabbitmq` it binds a queue
+exactly as `serve --rabbitmq` does; with none of them it listens for
 deliveries to `POST /v1/ingest`. Nothing is kept: there is `/v1/health` (and
 `/v1/ingest` when there is no bus or server), and no `/v1/events`. It runs
 until interrupted, then cleans up and exits `0`.
@@ -228,7 +294,7 @@ evic ui [the flags of evic serve, bar --quiet]
 ```
 
 `ui` is `serve` with a screen. It listens exactly as `serve` does, on
-`POST /v1/ingest`, a bus, NATS or Kafka, and answers the same
+`POST /v1/ingest`, a bus, NATS, Kafka or RabbitMQ, and answers the same
 [HTTP API](http-api.md) at the same address, so tests run against it
 unchanged. What it adds is something to watch:
 
@@ -373,10 +439,13 @@ evic serve [flags]
 | `--buffer` | `1000` | how many events to keep; the oldest are dropped first |
 | `--bus` |  | listen on this EventBridge bus (a name or an ARN) instead of POST /v1/ingest |
 | `--contracts` |  | directory of AsyncAPI 3 documents to validate payloads against |
+| `--exchange` | `[]` | RabbitMQ exchange to bind a queue of evic's own to; repeat for more (with --rabbitmq) |
 | `--kafka` |  | read from this Kafka cluster (host:port or tls://host:port, comma-separated) instead of POST /v1/ingest |
 | `--nats` |  | listen on this NATS server (nats://host:port or tls://host:port) instead of POST /v1/ingest |
 | `--pattern` |  | file holding an EventBridge event pattern; with --bus, only matching events are caught |
 | `--quiet` |  | do not log each event to stderr |
+| `--rabbitmq` |  | listen on this RabbitMQ broker (amqp://host:port/vhost or amqps://host:port/vhost) instead of POST /v1/ingest |
+| `--routing-key` | `[]` | binding key for each exchange, * and # allowed; repeat for more (with --rabbitmq; default #, every message on a topic exchange) |
 | `--subject` | `[]` | NATS subject to listen on, wildcards allowed; repeat for more (with --nats; default every subject) |
 | `--topic` | `[]` | Kafka topic to read, from where it ends now; repeat for more (with --kafka) |
 
@@ -413,9 +482,12 @@ evic tail [bus] [flags]
 | --- | --- | --- |
 | `--addr` | `127.0.0.1:4010` | address to listen on (port 0 picks a free one) |
 | `--contracts` |  | directory of AsyncAPI 3 documents to validate payloads against |
+| `--exchange` | `[]` | RabbitMQ exchange to bind a queue of evic's own to; repeat for more (with --rabbitmq) |
 | `--kafka` |  | read from this Kafka cluster (host:port or tls://host:port, comma-separated) instead of a bus or POST /v1/ingest |
 | `--nats` |  | listen on this NATS server (nats://host:port or tls://host:port) instead of a bus or POST /v1/ingest |
 | `--pattern` |  | file holding an EventBridge event pattern; with a bus, only matching events are printed |
+| `--rabbitmq` |  | listen on this RabbitMQ broker (amqp://host:port/vhost or amqps://host:port/vhost) instead of a bus or POST /v1/ingest |
+| `--routing-key` | `[]` | binding key for each exchange, * and # allowed; repeat for more (with --rabbitmq; default #, every message on a topic exchange) |
 | `--subject` | `[]` | NATS subject to listen on, wildcards allowed; repeat for more (with --nats; default every subject) |
 | `--topic` | `[]` | Kafka topic to read, from where it ends now; repeat for more (with --kafka) |
 
@@ -433,9 +505,12 @@ evic ui [flags]
 | `--buffer` | `1000` | how many events to keep; the oldest are dropped first |
 | `--bus` |  | listen on this EventBridge bus (a name or an ARN) instead of POST /v1/ingest |
 | `--contracts` |  | directory of AsyncAPI 3 documents to validate payloads against |
+| `--exchange` | `[]` | RabbitMQ exchange to bind a queue of evic's own to; repeat for more (with --rabbitmq) |
 | `--kafka` |  | read from this Kafka cluster (host:port or tls://host:port, comma-separated) instead of POST /v1/ingest |
 | `--nats` |  | listen on this NATS server (nats://host:port or tls://host:port) instead of POST /v1/ingest |
 | `--pattern` |  | file holding an EventBridge event pattern; with --bus, only matching events are caught |
+| `--rabbitmq` |  | listen on this RabbitMQ broker (amqp://host:port/vhost or amqps://host:port/vhost) instead of POST /v1/ingest |
+| `--routing-key` | `[]` | binding key for each exchange, * and # allowed; repeat for more (with --rabbitmq; default #, every message on a topic exchange) |
 | `--subject` | `[]` | NATS subject to listen on, wildcards allowed; repeat for more (with --nats; default every subject) |
 | `--topic` | `[]` | Kafka topic to read, from where it ends now; repeat for more (with --kafka) |
 

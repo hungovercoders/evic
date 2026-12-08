@@ -22,6 +22,7 @@ contracts a change is checked against.
 | `internal/broker/webhook` | The adapter with no bus: events delivered to `POST /v1/ingest` | `broker`, `envelope` |
 | `internal/broker/eventbridge` | The EventBridge adapter: a temporary rule and SQS queue, and the signed HTTPS client that makes them | `broker` |
 | `internal/broker/kafka` | The Kafka adapter: a reader of topics over its own client for the Kafka protocol, with its own snappy and lz4 decoders; `kafkatest` beneath it is the fake cluster the tests use | `broker` |
+| `internal/broker/rabbitmq` | The RabbitMQ adapter: a queue of its own bound to exchanges, over its own client for AMQP 0-9-1; `rabbitmqtest` beneath it is the fake broker the tests use | `broker` |
 | `internal/broker/nats` | The NATS adapter: a subscriber over its own client for the NATS protocol; `natstest` beneath it is the fake server the tests use | `broker` |
 
 Nothing imports apic. `scripts/integration` runs apic as a program, and
@@ -174,6 +175,37 @@ a user sees.
 - It has been run against Apache Kafka 4.1 by hand (every compression,
   PLAIN and both SCRAMs, TLS); CI runs it against `kafkatest` only.
 
+## The RabbitMQ adapter
+
+`evic serve --rabbitmq <url> --exchange <exchange>` and the same on
+`evic tail` select it;
+[cli.md](../website/src/content/docs/cli.md#listening-on-rabbitmq) has
+what a user sees.
+
+- **Its own client.** `wire.go` is AMQP 0-9-1's framing, the methods
+  evic sends and reads, and field tables; `rabbitmq.go` logs in with
+  `PLAIN`, opens one channel, then declares, binds and consumes.
+- **A queue of its own**, declared with no name, exclusive and
+  auto-delete, and consumed without acknowledgements. Reading a queue a
+  service owns would take its messages, so there is no flag for it.
+  `Close` says `connection.close` and hangs up; the broker deletes the
+  queue with the connection.
+- **Open returns once `basic.consume-ok` arrives**, after every bind.
+  The broker says no by closing the channel or connection with a reason,
+  and that text is the error; the `authentication_failure_close`
+  capability makes it say why a login failed, not just hang up.
+- **Heartbeats** at the broker's interval, capped at thirty seconds;
+  two intervals of silence is a dead connection.
+- **No reconnect.** The connection ending, the broker closing it and
+  `basic.cancel` (the queue was deleted) are all E203.
+- Headers are copied as text (a nested table or array is left out), and
+  `broker.AttrSubject` is the routing key, or the exchange when there is
+  none. `envelope.Read` reads `cloudevents:` and `cloudevents_` headers
+  as it does `ce-`: the AMQP binding of CloudEvents spells them so.
+- It has been run against RabbitMQ 3.12 by hand (every exchange type, a
+  virtual host, TLS, a body in several frames, an idle connection); CI
+  runs it against `rabbitmqtest` only.
+
 ## The terminal UI
 
 `evic ui` is `listen` (what `serve` runs) with `internal/ui` in front of
@@ -205,7 +237,7 @@ error is printed.
 ## What is planned
 
 An SNS adapter would sit beside these, Kafka would grow zstd and a
-metadata refresh, NATS would grow
+metadata refresh, RabbitMQ would grow streams, NATS would grow
 JetStream and `.creds` authentication if they are asked for, and the EventBridge
 client would grow the rest of AWS's credential chain if static keys
 prove too little. None of that changes the HTTP API.
