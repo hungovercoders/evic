@@ -1,9 +1,19 @@
 ---
-title: evic
+title: apic calls, evic catches
 description: evic catches events and serves what it heard over HTTP, so a test can say that a command caused an event with the HTTP client it already has.
-template: splash
 hero:
-  tagline: apic calls, evic catches. evic listens for events and serves what it heard over HTTP, so a test can say "this command caused that event" with the HTTP client it already has.
+  title: apic calls, evic catches
+  tagline: evic listens for events and serves what it heard over HTTP, so a test can say "this command caused that event" with the HTTP client it already has.
+  image:
+    file: ../../assets/logo.svg
+    alt: ''
+  actions:
+    - text: Get started
+      link: /evic/getting-started/
+      icon: right-arrow
+    - text: Read the HTTP API
+      link: /evic/http-api/
+      variant: secondary
 ---
 
 import { CardGrid, LinkCard } from '@astrojs/starlight/components';
@@ -11,13 +21,12 @@ import { base } from '../../../site.mjs';
 
 {/* Links are built on the site's base path, which a relative link in a component would not follow. */}
 
-```sh
-evic serve --bus payments --contracts ./asyncapi   # terminal 1: listen on the bus
-evic init --apic                                   # terminal 2: events.http, in your apic project
-apic test                                          # features that assert on events
-```
+## An event is something a test can ask about
 
-```gherkin
+A command went in over HTTP; did the event come out? With evic listening,
+a scenario says so in the same breath as the request that caused it:
+
+```gherkin title="settlement.feature"
 Scenario: Settling a payment publishes PaymentSettled
   Given a payment of 25.50 GBP is taken
   When the payment is settled
@@ -25,9 +34,37 @@ Scenario: Settling a payment publishes PaymentSettled
   And no PaymentFailed event is published for paymentId "{{paymentId}}"
 ```
 
+Three commands stand behind it:
+
+```sh
+# terminal 1: listen on the bus
+evic serve --bus payments --contracts ./asyncapi
+
+# terminal 2: write events.http into your apic project, then run the features
+evic init --apic
+apic test
+```
+
 [apic](https://apic.sh/) needs no changes for this: evic is an HTTP API,
 and `events.http` is a file of ordinary requests against it. Anything
-that can make an HTTP request can ask the same questions.
+that can make an HTTP request can ask the same questions:
+
+```sh
+curl 'http://127.0.0.1:4010/v1/events?type=PaymentSettled'
+```
+
+## What evic does
+
+<CardGrid>
+	<LinkCard title="Hears an event" href={base + 'getting-started/#hear-an-event'} description="Deliver events over HTTP, or listen on an Amazon EventBridge bus, and ask for what arrived." />
+	<LinkCard title="Says nothing turned up" href={base + 'http-api/#absent-nothing-should-turn-up'} description="absent watches for a while and answers whether a match was heard, so a test can assert on silence." />
+	<LinkCard title="Picks events with where" href={base + 'where/'} description="One small syntax for conditions on an event's fields, the same in a URL and in a body." />
+	<LinkCard title="Checks contracts" href={base + 'validation/'} description="Give it AsyncAPI 3 documents and each event says whether its payload is valid." />
+	<LinkCard title="Works with apic" href={base + 'getting-started/#assert-on-events-from-apic'} description="evic init --apic writes events.http, and your features assert on events in plain steps." />
+	<LinkCard title="Works for agents" href={base + 'getting-started/#for-agents'} description="An MCP server, an Agent Skill and --json on every command, with a stable code on every error." />
+</CardGrid>
+
+## Where next
 
 <CardGrid>
 	<LinkCard title="Getting started" href={base + 'getting-started/'} description="Install evic, deliver an event and ask about it, in five minutes." />
