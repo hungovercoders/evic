@@ -14,6 +14,15 @@ that depend on it, and how it is built and published.
   Starlight's palette, and `src/assets/logo.svg` is the mark in the
   header and the landing page's hero, with `public/favicon.svg` a copy
   of it.
+- `public/assets/evic-demo.svg` is the animated terminal recording on
+  the landing page and the README, with `evic-demo-poster.svg` its last
+  frame. `task shots` (`scripts/shot`) writes both from a real `evic
+  serve`: it delivers an event, asks about it over HTTP and draws what
+  the terminal showed, so the picture cannot show output evic does not
+  produce. Run it after changing what evic prints or answers; the cursor
+  in it differs from run to run. `plugins/rehype-recordings.mjs` serves
+  the poster under `prefers-reduced-motion` and lets the recording
+  scroll sideways on a phone.
 - Every page needs a `title:` and a one-line `description:` in its front
   matter, not an H1. The description is the page's summary in `llms.txt`
   and its meta description.

@@ -21,6 +21,13 @@ import { base } from '../../../site.mjs';
 
 {/* Links are built on the site's base path, which a relative link in a component would not follow. */}
 
+## Watch it catch one
+
+evic starts listening, a service publishes an event, and a test asks the
+two questions it has: was it published, and did nothing go wrong?
+
+![evic serve: an event is delivered, then asked for over HTTP, then a second question confirms no failure event turned up](assets/evic-demo.svg)
+
 ## An event is something a test can ask about
 
 A command went in over HTTP; did the event come out? With evic listening,

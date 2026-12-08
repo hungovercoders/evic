@@ -1,3 +1,4 @@
+<p align="center"><img src="website/src/assets/logo.svg" width="72" alt=""></p>
 <h1 align="center">evic</h1>
 
 <p align="center"><strong>apic calls, evic catches</strong>: evic listens for events and serves what it heard over HTTP, so a test can say "this command caused that event" with the HTTP client it already has.</p>
@@ -8,11 +9,9 @@
 
 </div>
 
-```sh
-evic serve --bus payments --contracts ./asyncapi   # terminal 1: listen on the bus
-evic init --apic                       # terminal 2: events.http, in your apic project
-apic test                              # features that assert on events
-```
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="website/public/assets/evic-demo-poster.svg"><img src="website/public/assets/evic-demo.svg" width="820" alt="evic serve"></picture></p>
+
+After `evic init --apic`, an `apic test` feature asks the same:
 
 ```gherkin
 Scenario: Settling a payment publishes PaymentSettled
@@ -22,8 +21,8 @@ Scenario: Settling a payment publishes PaymentSettled
   And no PaymentFailed event is published for paymentId "{{paymentId}}"
 ```
 
-[apic](https://apic.sh/) needs no changes for this: evic is an HTTP API,
-and `events.http` is a file of ordinary requests against it.
+[apic](https://apic.sh/) needs no changes: `events.http` is a file of
+ordinary requests against evic's HTTP API.
 
 ## Install
 
@@ -44,18 +43,16 @@ go install github.com/hungovercoders/evic/cmd/evic@latest         # Go 1.26+
   the payload under `data`.
 - **Contracts.** `--contracts <dir>` checks each payload against its
   AsyncAPI 3 message.
-- **`evic tail`** prints JSON lines; **`evic init --apic`** writes
-  `events.http`.
-- **For agents**: `evic mcp`, `evic skill install`, and a stable code on
-  every error.
+- **`evic tail`** prints events as JSON lines.
+- **For agents**: `evic mcp`, `evic skill install`, a code on every error.
 
 ## Documentation
 
-The pages are in [website/src/content/docs](website/src/content/docs):
-getting started, the commands, and the HTTP API and `where` syntax,
+[hungovercoders.github.io/evic](https://hungovercoders.github.io/evic/)
+has getting started, the commands, and the HTTP API and `where` syntax,
 which are the contract and only grow within `/v1`.
 [examples/payments](examples/payments) is the whole idea in one
-directory (`task test:integration` runs it).
+directory.
 
 ## Contributing
 

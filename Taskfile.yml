@@ -97,6 +97,11 @@ tasks:
     cmds:
       - npm run dev
 
+  shots:
+    desc: Regenerate the terminal recording in website/public/assets from real evic output (needs port 4010 free)
+    cmds:
+      - go run ./scripts/shot
+
   docs:build:
     desc: Build the documentation site into website/dist; fails on a broken internal link or anchor
     dir: website
