@@ -13,6 +13,7 @@ evic serve --bus payments                    # listen on an EventBridge bus inst
 evic serve --bus payments --pattern p.json   # only events matching an EventBridge event pattern
 evic serve --nats nats://localhost:4222 --subject 'payments.>'   # listen on NATS subjects instead
 evic serve --kafka localhost:9092 --topic payments   # read Kafka topics instead
+evic serve --rabbitmq amqp://localhost --exchange payments   # bind a queue to RabbitMQ exchanges instead
 evic serve --contracts ./asyncapi            # check each payload against its AsyncAPI 3 message
 evic serve --addr 127.0.0.1:0 --json         # a free port; the first stderr line is {"listening": …}
 evic ui                                      # serve, with a screen: watch events arrive (needs a terminal)
@@ -20,6 +21,7 @@ evic tail                                    # print events as JSON lines instea
 evic tail payments | jq 'select(.valid == false)'
 evic tail --nats nats://localhost:4222       # every subject on a NATS server
 evic tail --kafka localhost:9092 --topic payments   # a Kafka topic, from where it ends now
+evic tail --rabbitmq amqp://localhost --exchange payments --routing-key 'payment.#'
 evic init --apic                             # write events.http into an apic project
 evic mcp                                     # the same questions, as tools for an AI agent
 evic skill install                           # brief an AI agent on evic, in this project
@@ -99,3 +101,10 @@ group, and creates nothing. `tls://host:port` asks for TLS;
 `KAFKA_USERNAME` and `KAFKA_PASSWORD` log in (`KAFKA_SASL_MECHANISM` for
 SCRAM). A message that is not a CloudEvent takes its topic as its
 `type`. More in [the commands](https://hungovercoders.github.io/evic/cli/#listening-on-kafka).
+
+`--rabbitmq` binds a queue of evic's own to each `--exchange`, with each
+`--routing-key` (`#` by default), and the broker deletes it when evic
+stops. Credentials go in the address (`amqp://user:password@host/vhost`)
+or in `RABBITMQ_USER` and `RABBITMQ_PASSWORD`; `amqps://` asks for TLS.
+A message that is not a CloudEvent takes its routing key as its `type`.
+More in [the commands](https://hungovercoders.github.io/evic/cli/#listening-on-rabbitmq).

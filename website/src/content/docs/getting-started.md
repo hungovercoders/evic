@@ -1,6 +1,6 @@
 ---
 title: Getting started
-description: Install evic, deliver an event, ask what was heard, then listen on an EventBridge bus, NATS or Kafka and assert on events from apic.
+description: Install evic, deliver an event, ask what was heard, then listen on an EventBridge bus, NATS, Kafka or RabbitMQ and assert on events from apic.
 ---
 
 evic listens for events and answers questions about them over HTTP. This
@@ -99,12 +99,22 @@ It joins no consumer group and leaves nothing on the cluster. A message
 that is not a CloudEvent is named after its topic:
 see [Listening on Kafka](cli.md#listening-on-kafka).
 
+On RabbitMQ, it binds a queue of its own to the exchanges you name:
+
+```sh
+evic serve --rabbitmq amqp://localhost --exchange payments
+```
+
+The queue goes when evic does, and no other consumer loses a message to
+it. A message that is not a CloudEvent is named after its routing key:
+see [Listening on RabbitMQ](cli.md#listening-on-rabbitmq).
+
 `evic ui` takes the same flags as `evic serve` and does the same job
 with a screen: events are listed as they arrive, and the one under the
 cursor is opened beside them. See [`evic ui`](cli.md#evic-ui).
 
-`evic tail payments`, `evic tail --nats …` or `evic tail --kafka …` prints events as JSON
-lines, for looking rather than testing.
+`evic tail payments`, `evic tail --nats …`, `evic tail --kafka …` or
+`evic tail --rabbitmq …` prints events as JSON lines, for looking rather than testing.
 
 ## Assert on events from apic
 

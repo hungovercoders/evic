@@ -55,6 +55,10 @@ needs a terminal, so do not start it yourself: use `evic serve`.
 - `evic serve --kafka <brokers> --topic <topic>`: evic reads those Kafka
   topics from where they end when it starts, with no consumer group. A
   message that is not a CloudEvent has its topic as its `type`.
+- `evic serve --rabbitmq <url> --exchange <exchange>`: evic binds a
+  queue of its own to those RabbitMQ exchanges (`--routing-key` narrows
+  it; the default is `#`), and the broker deletes it when evic stops. A
+  message that is not a CloudEvent has its routing key as its `type`.
 - `evic serve --bus <name>`: evic subscribes to that Amazon EventBridge
   bus through a temporary rule and SQS queue named `evic-…`, and removes
   them when it stops. It needs `AWS_REGION` and credentials in the

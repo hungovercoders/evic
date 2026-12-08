@@ -1,7 +1,7 @@
 <p align="center"><img src="website/src/assets/logo.svg" width="72" alt=""></p>
 <h1 align="center">evic</h1>
 
-<p align="center"><strong>Catch events, ask about them over HTTP.</strong> evic listens on Amazon EventBridge, Kafka, NATS or a webhook and keeps what it heard, so a test can say "this command caused that event" with any HTTP client.</p>
+<p align="center"><strong>Catch events, ask about them over HTTP.</strong> evic listens on Amazon EventBridge, Kafka, NATS, RabbitMQ or a webhook and keeps what it heard, so a test can say "this command caused that event" with any HTTP client.</p>
 
 <div align="center">
 
@@ -12,14 +12,14 @@
 <p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="website/public/assets/evic-demo-poster.svg"><img src="website/public/assets/evic-demo.svg" width="820" alt="evic serve"></picture></p>
 
 ```sh
-evic serve --bus payments   # or --kafka, --nats
+evic serve --bus payments   # or Kafka, NATS, RabbitMQ
 curl 'http://127.0.0.1:4010/v1/events?type=PaymentSettled'
 curl 'http://127.0.0.1:4010/v1/events?type=PaymentFailed&absent=3s'
 ```
 
 ## Install
 
-There is no release yet, so for now:
+There is no release yet, so:
 
 ```sh
 go install github.com/hungovercoders/evic/cmd/evic@latest         # Go 1.26+
@@ -27,13 +27,13 @@ go install github.com/hungovercoders/evic/cmd/evic@latest         # Go 1.26+
 
 ## What it does
 
-- **`evic serve --bus payments`** listens on an Amazon EventBridge bus
-  through a temporary rule and queue, `--kafka` reads Kafka topics,
-  `--nats` NATS subjects; with none, events are posted to `/v1/ingest`.
-- **`/v1/events`** answers by `type`, by `where=<path>:<value>` and since
+- **`evic serve --bus payments`** listens on an Amazon EventBridge bus,
+  `--kafka` on Kafka topics, `--nats` on NATS subjects, `--rabbitmq` on
+  RabbitMQ exchanges; with none, events are posted to `/v1/ingest`.
+- **`/v1/events`** answers by `type`, `where=<path>:<value>` and since
   a cursor; `absent=3s` asks that nothing matching turns up.
-- **One shape.** CloudEvents and EventBridge events both come out with
-  the payload under `data`.
+- **One shape.** CloudEvents and EventBridge events both have the
+  payload under `data`.
 - **Contracts.** `--contracts <dir>` checks each payload against its
   AsyncAPI 3 message.
 - **`evic ui`** is `serve` with a screen; **`evic tail`** prints JSON lines.

@@ -21,12 +21,14 @@ func TestReadPutsThePayloadUnderData(t *testing.T) {
 		body  string
 		attrs map[string]string
 	}{
-		"a structured CloudEvent":                  {`{"specversion":"1.0","id":"e-1","type":"PaymentSettled","source":"payments","time":"2026-12-07T10:00:00Z","data":{"paymentId":"p-1"}}`, nil},
-		"an EventBridge event":                     {`{"version":"0","id":"e-1","detail-type":"PaymentSettled","source":"payments","account":"1","time":"2026-12-07T10:00:00Z","region":"eu-west-2","resources":[],"detail":{"paymentId":"p-1"}}`, nil},
-		"a CloudEvent inside an EventBridge event": {`{"id":"outer","detail-type":"wrapper","source":"bus","time":"2026-01-01T00:00:00Z","detail":{"specversion":"1.0","id":"e-1","type":"PaymentSettled","source":"payments","time":"2026-12-07T10:00:00Z","data":{"paymentId":"p-1"}}}`, nil},
-		"a binary CloudEvent":                      {`{"paymentId":"p-1"}`, map[string]string{"ce-specversion": "1.0", "ce-id": "e-1", "ce-type": "PaymentSettled", "ce-source": "payments", "ce-time": "2026-12-07T10:00:00Z"}},
-		"a binary CloudEvent on Kafka":             {`{"paymentId":"p-1"}`, map[string]string{"ce_specversion": "1.0", "ce_id": "e-1", "ce_type": "PaymentSettled", "ce_source": "payments", "ce_time": "2026-12-07T10:00:00Z"}},
-		"a time in another zone":                   {`{"specversion":"1.0","id":"e-1","type":"PaymentSettled","source":"payments","time":"2026-12-07T11:00:00+01:00","data":{"paymentId":"p-1"}}`, nil},
+		"a structured CloudEvent":                    {`{"specversion":"1.0","id":"e-1","type":"PaymentSettled","source":"payments","time":"2026-12-07T10:00:00Z","data":{"paymentId":"p-1"}}`, nil},
+		"an EventBridge event":                       {`{"version":"0","id":"e-1","detail-type":"PaymentSettled","source":"payments","account":"1","time":"2026-12-07T10:00:00Z","region":"eu-west-2","resources":[],"detail":{"paymentId":"p-1"}}`, nil},
+		"a CloudEvent inside an EventBridge event":   {`{"id":"outer","detail-type":"wrapper","source":"bus","time":"2026-01-01T00:00:00Z","detail":{"specversion":"1.0","id":"e-1","type":"PaymentSettled","source":"payments","time":"2026-12-07T10:00:00Z","data":{"paymentId":"p-1"}}}`, nil},
+		"a binary CloudEvent":                        {`{"paymentId":"p-1"}`, map[string]string{"ce-specversion": "1.0", "ce-id": "e-1", "ce-type": "PaymentSettled", "ce-source": "payments", "ce-time": "2026-12-07T10:00:00Z"}},
+		"a binary CloudEvent on Kafka":               {`{"paymentId":"p-1"}`, map[string]string{"ce_specversion": "1.0", "ce_id": "e-1", "ce_type": "PaymentSettled", "ce_source": "payments", "ce_time": "2026-12-07T10:00:00Z"}},
+		"a binary CloudEvent over AMQP":              {`{"paymentId":"p-1"}`, map[string]string{"cloudevents:specversion": "1.0", "cloudevents:id": "e-1", "cloudevents:type": "PaymentSettled", "cloudevents:source": "payments", "cloudevents:time": "2026-12-07T10:00:00Z"}},
+		"a binary CloudEvent over AMQP, underscored": {`{"paymentId":"p-1"}`, map[string]string{"cloudevents_specversion": "1.0", "cloudevents_id": "e-1", "cloudevents_type": "PaymentSettled", "cloudevents_source": "payments", "cloudevents_time": "2026-12-07T10:00:00Z"}},
+		"a time in another zone":                     {`{"specversion":"1.0","id":"e-1","type":"PaymentSettled","source":"payments","time":"2026-12-07T11:00:00+01:00","data":{"paymentId":"p-1"}}`, nil},
 	}
 	for name, c := range cases {
 		got, err := read(t, c.body, c.attrs)
