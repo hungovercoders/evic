@@ -26,7 +26,9 @@ local equivalent of `ci.yml`, bar the integration job.
   with apic's `setup-apic` action, then `scripts/integration` starts the
   AWS Emulator, builds evic and the example API, starts the API
   publishing to a bus and evic listening on it, and has apic validate,
-  format-check and run `examples/payments` against them. It is the one
+  format-check and run `examples/payments` against them. It then has
+  evic listen on an SNS topic in the emulator, standard and FIFO, and
+  runs the example's `@mock` scenarios against `evic mock`. It is the one
   job that needs the network: to fetch apic, and to build the emulator's
   image from `examples/payments/compose.yaml`, which downloads AWS's
   package (some 300 MB). The script uses an `aws-emulator` on PATH in

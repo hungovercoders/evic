@@ -1,7 +1,9 @@
 // Command integration proves evic end to end with the payments example:
 // it starts the AWS Emulator, builds evic and the example's API, starts
 // the API publishing to an EventBridge bus and evic listening on it, and
-// has apic validate and run examples/payments against them. apic is not a
+// has apic validate and run examples/payments against them. It then has
+// evic listen on an SNS topic in the same emulator (sns.go), and runs the
+// example's @mock scenarios against evic mock. apic is not a
 // dependency of evic (the HTTP API is the only contract between them), so
 // it is found on PATH, or at the path in APIC.
 //
@@ -95,6 +97,11 @@ func run() error {
 	}
 	if err := interrupt(serve); err != nil {
 		return logs(err)
+	}
+	for _, topic := range []string{"orders", "orders.fifo"} {
+		if err := onTopic(evic, aws, topic); err != nil {
+			return err
+		}
 	}
 	if err := mocked(apic, evic); err != nil {
 		return err
