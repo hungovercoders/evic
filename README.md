@@ -51,8 +51,7 @@ Then a PaymentSettled event is published for paymentId "{{paymentId}}"
 ## Documentation
 
 [hungovercoders.github.io/evic](https://hungovercoders.github.io/evic/)
-has getting started, the commands, and the HTTP API and `where` syntax,
-which are the contract and only grow within `/v1`.
+has the commands, the HTTP API and the `where` syntax.
 [examples/payments](examples/payments) is the whole idea in one
 directory.
 
