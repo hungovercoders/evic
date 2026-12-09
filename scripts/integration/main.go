@@ -87,7 +87,7 @@ func run() error {
 	for _, args := range [][]string{
 		{"validate", "-C", project},
 		{"fmt", "--check", "-C", project},
-		{"test", "-C", project, "--var", "evicUrl=" + evicURL, "--var", "baseUrl=" + apiURL},
+		{"test", "-C", project, "--tags", "~@mock", "--var", "evicUrl=" + evicURL, "--var", "baseUrl=" + apiURL},
 	} {
 		if err := step(apic, args...); err != nil {
 			return logs(err)
@@ -95,6 +95,9 @@ func run() error {
 	}
 	if err := interrupt(serve); err != nil {
 		return logs(err)
+	}
+	if err := mocked(apic, evic); err != nil {
+		return err
 	}
 	fmt.Println("integration: ok")
 	return nil
@@ -129,6 +132,30 @@ func startEvic(evic string, aws []string) (*exec.Cmd, *log, string, error) {
 		return nil, nil, "", fmt.Errorf("evic did not start: %w\n%s", err, out)
 	}
 	return serve, out, url, nil
+}
+
+// mocked runs the scenarios that need no API and no bus: evic mock
+// publishes events made from the example's contract when apic asks.
+func mocked(apic, evic string) error {
+	out := &log{}
+	// nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command -- the binary this script has just built
+	mock := exec.Command(evic, "mock", "--json", "--every", "0", "--addr", "127.0.0.1:0", "--contracts", filepath.Join(project, "asyncapi")) //nolint:gosec // the binary this script has just built
+	mock.Stderr = out
+	if err := mock.Start(); err != nil {
+		return err
+	}
+	defer func() { _ = mock.Process.Kill() }() // a no-op once it has exited
+	url, err := listening(out)
+	if err != nil {
+		return fmt.Errorf("evic mock did not start: %w\n%s", err, out)
+	}
+	if err := step(apic, "test", "-C", project, "--tags", "@mock", "--var", "evicUrl="+url); err != nil {
+		return fmt.Errorf("%w\nevic mock: %s", err, out)
+	}
+	if err := interrupt(mock); err != nil {
+		return fmt.Errorf("%w\nevic mock: %s", err, out)
+	}
+	return nil
 }
 
 // startAPI runs the example's API on a free port, publishing to the bus.
