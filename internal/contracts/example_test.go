@@ -99,3 +99,58 @@ func TestExampleOfNothing(t *testing.T) {
 		}
 	}
 }
+
+// built is what the builder makes of a schema written as JSON.
+func built(t *testing.T, schema string) string {
+	t.Helper()
+	var node map[string]any
+	if err := json.Unmarshal([]byte(schema), &node); err != nil {
+		t.Fatal(err)
+	}
+	defs, _ := node["$defs"].(map[string]any)
+	out, err := json.Marshal(builder{defs: defs, within: map[string]bool{}}.build(node, depth))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(out)
+}
+
+// The shapes a contract is likely to hold that a careless builder gets
+// wrong: each of these once built a payload its own schema refused.
+func TestExampleHoldsToTheSchema(t *testing.T) {
+	for name, c := range map[string]struct{ schema, want string }{
+		"a required name in one branch of allOf keeps the type another gives it": {
+			`{"allOf":[{"$ref":"#/$defs/Base"},{"type":"object","required":["count"]}],
+			  "$defs":{"Base":{"type":"object","properties":{"count":{"type":"integer"}}}}}`,
+			`{"count":1}`,
+		},
+		"a required name nothing describes gets a placeholder": {
+			`{"allOf":[{"type":"object","required":["id"]},{"type":"object","properties":{"n":{"type":"integer"}}}]}`,
+			`{"id":"string","n":1}`,
+		},
+		"a chain of references is followed to its end": {
+			`{"$ref":"#/$defs/Order","$defs":{
+			  "Order":{"type":"object","properties":{"customer":{"$ref":"#/$defs/Customer"}}},
+			  "Customer":{"type":"object","properties":{"address":{"$ref":"#/$defs/Address"}}},
+			  "Address":{"type":"object","required":["country"],"properties":{"country":{"$ref":"#/$defs/Country"}}},
+			  "Country":{"type":"string","enum":["GB","FR"]}}}`,
+			`{"customer":{"address":{"country":"GB"}}}`,
+		},
+		"references that go round in a circle end": {
+			`{"$ref":"#/$defs/A","$defs":{"A":{"$ref":"#/$defs/B"},"B":{"$ref":"#/$defs/A"}}}`,
+			`null`,
+		},
+		"an object with a choice keeps its own properties": {
+			`{"type":"object","required":["id"],"properties":{"id":{"type":"integer"}},
+			  "oneOf":[{"required":["card"],"properties":{"card":{"type":"string"}}},{"required":["iban"],"properties":{"iban":{"type":"string"}}}]}`,
+			`{"card":"string","id":1}`,
+		},
+		"a range narrower than one":    {`{"type":"number","exclusiveMinimum":0,"exclusiveMaximum":1}`, `0.5`},
+		"a range between two integers": {`{"type":"number","exclusiveMinimum":5,"exclusiveMaximum":6}`, `5.5`},
+		"an array that must be empty":  {`{"type":"array","maxItems":0,"items":{"type":"string"}}`, `[]`},
+	} {
+		if got := built(t, c.schema); got != c.want {
+			t.Errorf("%s:\n got %s\nwant %s", name, got, c.want)
+		}
+	}
+}

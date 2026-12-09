@@ -53,6 +53,9 @@ func (m *Mock) Listening(url string) { m.evic.Store(&url) }
 // ErrNoContract reports a type no message of the contracts is named after.
 var ErrNoContract = errors.New("no contract has a message of that name")
 
+// errRefused marks an event evic's own ingest route did not take.
+var errRefused = errors.New("not ingested")
+
 // ErrStarting reports that evic is not listening yet.
 var ErrStarting = errors.New("evic is not listening yet")
 
@@ -153,7 +156,7 @@ func (m *Mock) Publish(ctx context.Context, eventType string, changes map[string
 		return Published{}, err
 	}
 	if status, err := m.post(ctx, *base+"/v1/ingest", body); err != nil || status >= 300 {
-		return Published{}, fmt.Errorf("evic did not take the event (status %d): %w", status, errors.Join(err, ErrStarting))
+		return Published{}, fmt.Errorf("evic did not take the event (status %d): %w", status, errors.Join(err, errRefused))
 	}
 	out := Published{Event: event}
 	if m.To != "" {
@@ -265,14 +268,7 @@ func (m *Mock) list(w http.ResponseWriter) {
 
 func (m *Mock) publish(w http.ResponseWriter, r *http.Request) {
 	var req request
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&req); err != nil {
-		server.Fail(w, http.StatusBadRequest, "bad-body", "", "the body must be a JSON object with type, and data (an object laid over the example payload) if wanted: "+err.Error())
-		return
-	}
-	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
-		server.Fail(w, http.StatusBadRequest, "bad-body", "", "the body must be one JSON object")
+	if !server.Body(w, r, &req, "type, and data (an object laid over the example payload) if wanted") {
 		return
 	}
 	published, err := m.Publish(r.Context(), req.Type, req.Data)

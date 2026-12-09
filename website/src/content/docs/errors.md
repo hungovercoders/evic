@@ -56,7 +56,7 @@ A mistake on the command line without a more specific code. It should be rare: i
 
 **Bad flag or argument.** Exit 2.
 
-The command line could not be read: an unknown command or flag, a flag given a value of the wrong kind, an argument a command does not take (`evic serve extra`, two buses to `evic tail`), or a value out of range such as `--buffer 0`.
+The command line could not be read: an unknown command or flag, a flag given a value of the wrong kind, an argument a command does not take (`evic serve extra`, two buses to `evic tail`), a value out of range such as `--buffer 0`, or a bus flag given an empty value, as `--nats "$NATS_URL"` is when the variable is not set.
 
 *What to do:* Check the command's flags with evic <command> --help.
 
@@ -64,7 +64,7 @@ The command line could not be read: an unknown command or flag, a flag given a v
 
 **Contracts cannot be read.** Exit 2.
 
-`--contracts` names a directory that does not exist, holds no AsyncAPI 3 document, or holds one evic cannot use: not YAML or JSON, an `asyncapi` version other than 3, or a payload schema that does not compile. The message names the file. See [validation](validation.md).
+`evic mock` was given no `--contracts`, which it makes its events from, or `--contracts` names a directory that does not exist, holds no AsyncAPI 3 document, or holds one evic cannot use: not YAML or JSON, an `asyncapi` version other than 3, or a payload schema that does not compile. The message names the file. See [validation](validation.md).
 
 *What to do:* Point --contracts at a directory holding at least one AsyncAPI 3 document (.yaml, .yml or .json).
 
@@ -82,7 +82,7 @@ The command line could not be read: an unknown command or flag, a flag given a v
 
 `--pattern` was given without a bus to filter, names a file that cannot be read, or the file is not a JSON object. evic checks no more than that before it starts; whether EventBridge accepts the pattern is [E202](#e202).
 
-*What to do:* Give --pattern a file holding one JSON object, an EventBridge event pattern, together with --bus.
+*What to do:* Give --pattern a file holding one JSON object, an EventBridge event pattern, together with --bus (or the bus's name, to evic tail).
 
 ## E105
 
@@ -112,7 +112,7 @@ The command line could not be read: an unknown command or flag, a flag given a v
 
 **Kafka cluster or topic cannot be used.** Exit 2.
 
-`--kafka` is not a list of brokers evic can use (`host:port` or `tls://host:port`, separated by commas), no `--topic` was given with it or one is not a name Kafka allows, `--topic` was given without `--kafka`, `--kafka` was given together with a bus or `--nats`, `KAFKA_SASL_MECHANISM` is not one evic speaks, or the file `KAFKA_CA` names cannot be read. Nothing has been connected to when this is reported; a cluster that cannot be reached, refuses evic or has no such topic is [E202](#e202). See [listening on Kafka](cli.md#listening-on-kafka).
+`--kafka` is not a list of brokers evic can use (`host:port` or `tls://host:port`, separated by commas), no `--topic` was given with it or one is not a name Kafka allows, `--topic` was given without `--kafka`, `--kafka` was given together with a bus, `--nats` or `--subject`, `KAFKA_SASL_MECHANISM` is not one evic speaks, or the file `KAFKA_CA` names cannot be read. Nothing has been connected to when this is reported; a cluster that cannot be reached, refuses evic or has no such topic is [E202](#e202). See [listening on Kafka](cli.md#listening-on-kafka).
 
 *What to do:* Give --kafka a broker such as localhost:9092, and --topic a topic to read with it.
 
@@ -120,7 +120,7 @@ The command line could not be read: an unknown command or flag, a flag given a v
 
 **Not a terminal.** Exit 2.
 
-`evic ui` draws on a terminal and reads keys from one, and its input or output is something else: a pipe, a file, a CI job. It is the one command that is interactive, and it has no `--json`. Everything it shows is there without it: `evic serve` logs each event and answers at `/v1/events`, and `evic tail` prints each as a line of JSON.
+`evic ui` (or `evic demo --ui`, the same screen) draws on a terminal and reads keys from one, and its input or output is something else: a pipe, a file, a CI job. It is the one command that is interactive, and it has no `--json`. Everything it shows is there without it: `evic serve` logs each event and answers at `/v1/events`, and `evic tail` prints each as a line of JSON.
 
 *What to do:* Run evic ui in a terminal; in a script or a pipeline use evic serve, or evic tail for JSON lines.
 
@@ -128,7 +128,7 @@ The command line could not be read: an unknown command or flag, a flag given a v
 
 **RabbitMQ broker or exchange cannot be used.** Exit 2.
 
-`--rabbitmq` is not an address evic can use (`amqp://host:port/vhost` or `amqps://host:port/vhost`, with an optional `user:password@` before the host), no `--exchange` was given with it or one is the default exchange, which cannot be bound to, a name is longer than the 255 bytes AMQP allows, `--exchange` or `--routing-key` was given without `--rabbitmq`, `--rabbitmq` was given together with a bus, `--nats` or `--kafka`, or the file `RABBITMQ_CA` names cannot be read. Nothing has been connected to when this is reported; a broker that cannot be reached, refuses evic or has no such exchange is [E202](#e202). See [listening on RabbitMQ](cli.md#listening-on-rabbitmq).
+`--rabbitmq` is not an address evic can use (`amqp://host:port/vhost` or `amqps://host:port/vhost`, with an optional `user:password@` before the host), no `--exchange` was given with it or one is the default exchange, which cannot be bound to, a name is longer than the 255 bytes AMQP allows, `--exchange` or `--routing-key` was given without `--rabbitmq`, `--rabbitmq` was given together with a bus, `--nats`, `--kafka`, `--subject` or `--topic`, or the file `RABBITMQ_CA` names cannot be read. Nothing has been connected to when this is reported; a broker that cannot be reached, refuses evic or has no such exchange is [E202](#e202). See [listening on RabbitMQ](cli.md#listening-on-rabbitmq).
 
 *What to do:* Give --rabbitmq an address such as amqp://localhost, and --exchange an exchange to bind to with it.
 

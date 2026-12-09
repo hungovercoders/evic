@@ -26,12 +26,13 @@ No network is needed: the tests run against `net/http/httptest` servers.
 
 ```sh
 task --list             # every task, with descriptions
-task check              # what CI runs: lint, test, race, licences
+task check              # most of what CI runs: lint, test, race, licences
 task test:integration   # apic runs examples/payments against evic (needs apic on PATH)
 ```
 
-Run `task check` before opening a pull request. It is the same set CI runs,
-so a green run locally usually means a green run there.
+Run `task check` before opening a pull request. CI adds codespell
+(`task docs:check`), govulncheck and the integration test, so a green run
+locally usually means a green run there.
 
 ## What makes a change easy to accept
 

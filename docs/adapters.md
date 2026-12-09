@@ -25,11 +25,15 @@ sees, the settings it reads and the permissions it needs.
 - **Receive** long-polls for twenty seconds, deletes what it took, and
   drops probes: the one time an adapter looks at a body, and only for
   this run's random token. A failed poll is retried; three in a row end
-  the run.
+  the run. An event whose delete failed is still handed on (the queue
+  will hand it over again, so it is heard twice, not lost), and three
+  failed deletes in a row end the run.
 - **Close** removes the target, the rule and the queue, each whatever
   became of the one before, counting "not there" as removed. Open records
-  a thing before the call that creates it, so a call whose answer was
-  lost is still cleaned up, and runs Close itself when it fails.
+  the rule and the target before the call that creates them, so a call
+  whose answer was lost is still cleaned up, and runs Close itself when
+  it fails. The queue is known only by the URL `CreateQueue` answers
+  with: one whose answer was lost is left, empty, named `evic-…`.
 - Names are `evic-<8 hex>`, new each run: SQS refuses a queue name for a
   minute after one is deleted.
 
@@ -50,10 +54,15 @@ has what a user sees and the permissions it needs.
   with the message's attributes lower-cased, so a binary-mode
   CloudEvent's `ce-` attributes are read by `envelope`. It sets
   `broker.AttrSubject` to the topic's name, which is the type of a
-  message with no envelope. A failed poll is retried; three end the run.
+  message with no envelope. A failed poll is retried; three end the run,
+  and a failed delete is treated as the EventBridge adapter treats it.
 - **Close** unsubscribes and deletes the queue, counting "not there" as
-  removed. A `Subscribe` whose answer was lost leaves a subscription
-  evic cannot name; deleting the queue leaves it delivering nowhere.
+  removed. After a `Subscribe` whose answer was lost, Close subscribes
+  again, which answers with the subscription there is, and removes it.
+- **One account.** The queue's policy is written before the queue
+  exists, from the topic's ARN, so it assumes the topic is in the
+  account the credentials belong to. A topic in another account has not
+  been tried.
 - `scripts/integration` runs it against the AWS Emulator, on a standard
   topic and a FIFO one: a CloudEvent in each mode and a bare message
   are heard, and the subscription and queue are gone afterwards. It has
@@ -61,7 +70,7 @@ has what a user sees and the permissions it needs.
 
 ## The NATS adapter
 
-`evic serve --nats <url>` and `evic tail --nats <url>` select it;
+`evic serve --nats <url>`, and the same on `tail` and `ui`, select it;
 [cli.md](../website/src/content/docs/cli.md#listening-on-nats) has what a
 user sees.
 
@@ -86,7 +95,7 @@ user sees.
 ## The Kafka adapter
 
 `evic serve --kafka <brokers> --topic <topic>` and the same on
-`evic tail` select it;
+`tail` and `ui` select it;
 [cli.md](../website/src/content/docs/cli.md#listening-on-kafka) has what
 a user sees.
 
@@ -134,7 +143,7 @@ a user sees.
 ## The RabbitMQ adapter
 
 `evic serve --rabbitmq <url> --exchange <exchange>` and the same on
-`evic tail` select it;
+`tail` and `ui` select it;
 [cli.md](../website/src/content/docs/cli.md#listening-on-rabbitmq) has
 what a user sees.
 

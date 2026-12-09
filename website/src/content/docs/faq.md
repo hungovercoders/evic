@@ -58,7 +58,7 @@ loop. The other causes, in the order worth checking:
 - evic was not listening yet when the event was published. Wait for
   `/v1/health` to answer `200` first.
 - The `since` cursor was taken after the action, not before.
-- The `type` is not what you think. On Kafka, NATS and RabbitMQ a
+- The `type` is not what you think. On SNS, Kafka, NATS and RabbitMQ a
   message that is not a CloudEvent is named after its topic, subject or
   routing key. Ask without `type` and look.
 - A `where` path is missing its `data.` prefix. evic refuses that with

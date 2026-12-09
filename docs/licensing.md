@@ -35,6 +35,12 @@
   from another project; the tree carries no third-party source files and
   should stay that way.
 
+The container image carries one thing the binary does not: Mozilla's CA
+certificate store, under MPL-2.0, as Alpine packages it. It is data
+beside evic, not linked into it, and the image's
+`/usr/share/doc/evic/CA-CERTIFICATES.md` names the package and the
+licence.
+
 The documentation site's npm packages (`website/package.json`) build the
 site and are not in the binary or any release artefact, so the notices
 do not list them. Keep them permissive all the same. The one exception

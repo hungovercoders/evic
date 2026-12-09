@@ -2,8 +2,7 @@ version: "2"
 linters:
   default: standard
   # Beyond the standard set (errcheck, govet, ineffassign, staticcheck,
-  # unused). The same list apic runs, for the same reasons; docs/ci.md has
-  # them.
+  # unused). The same list apic runs, for the reasons beside each.
   enable:
     - bodyclose # evic serves and makes HTTP requests; a leaked body is a real bug
     - copyloopvar

@@ -5,14 +5,14 @@
 
 <div align="center">
 
-[![CI](https://github.com/hungovercoders/evic/actions/workflows/ci.yml/badge.svg)](https://github.com/hungovercoders/evic/actions/workflows/ci.yml) ![Go 1.26+](https://img.shields.io/badge/go-1.26%2B-00ADD8) [![MIT licence](https://img.shields.io/badge/licence-MIT-7c5cff)](LICENSE)
+[![CI](https://github.com/hungovercoders/evic/actions/workflows/ci.yml/badge.svg)](https://github.com/hungovercoders/evic/actions/workflows/ci.yml) ![Go 1.24+](https://img.shields.io/badge/go-1.24%2B-00ADD8) [![MIT licence](https://img.shields.io/badge/licence-MIT-7c5cff)](LICENSE)
 
 </div>
 
 <p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="website/public/assets/evic-demo-poster.svg"><img src="website/public/assets/evic-demo.svg" width="820" alt="evic serve"></picture></p>
 
 ```sh
-evic serve --bus payments   # or Kafka, NATS, RabbitMQ
+evic serve --bus payments   # or SNS, Kafka, NATS, RabbitMQ
 curl 'http://127.0.0.1:4010/v1/events?type=PaymentSettled'
 curl 'http://127.0.0.1:4010/v1/events?type=PaymentFailed&absent=3s'
 ```
@@ -22,7 +22,7 @@ curl 'http://127.0.0.1:4010/v1/events?type=PaymentFailed&absent=3s'
 There is no release yet, so:
 
 ```sh
-go install github.com/hungovercoders/evic/cmd/evic@latest         # Go 1.26+
+go install github.com/hungovercoders/evic/cmd/evic@latest         # Go 1.24+
 ```
 
 ## What it does

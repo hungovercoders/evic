@@ -41,7 +41,7 @@ nfpms:
     maintainer: hungovercoders <https://github.com/hungovercoders/evic/issues>
     description: |-
       Catch events and serve what was heard over HTTP.
-      evic listens for events, on an Amazon EventBridge bus, Kafka
+      evic listens for events, on an Amazon EventBridge bus, an Amazon SNS topic, Kafka
       topics, NATS subjects, RabbitMQ exchanges or delivered over HTTP, and answers questions about them,
       so a test can say "this command caused that event" with any HTTP
       client.
@@ -75,6 +75,28 @@ nfpms:
 
 checksum:
   name_template: checksums.txt
+
+# Keyless signing: cosign gets a short-lived certificate from Fulcio, bound
+# to release.yml's OIDC identity, and the signature is logged in Rekor.
+# There is no private key to hold or rotate. Only checksums.txt is signed:
+# it names every archive and package with its SHA-256, so one signature
+# covers the release.
+signs:
+  - cmd: cosign
+    certificate: "${artifact}.pem"
+    args:
+      - sign-blob
+      - "--output-certificate=${certificate}"
+      - "--output-signature=${signature}"
+      - "${artifact}"
+      - "--yes"
+    artifacts: checksum
+    output: true
+
+# One SPDX SBOM per archive, made by syft, so what is inside a downloaded
+# binary can be read without trusting go.mod to still match it.
+sboms:
+  - artifacts: archive
 
 # `brew install hungovercoders/tap/evic`. On each release goreleaser writes
 # Casks/evic.rb to hungovercoders/homebrew-tap, the tap apic's cask is in,

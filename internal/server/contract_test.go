@@ -1,6 +1,6 @@
 package server
 
-// These tests pin the contract in docs/http-api.md: the routes, the
+// These tests pin the contract in the site's http-api.md: the routes, the
 // parameters, every response body byte for byte and every error code.
 // events.http files in other people's repositories depend on them, so a
 // test here changes only when the contract gains something; a change to
@@ -196,6 +196,9 @@ func TestContractErrors(t *testing.T) {
 		{"search: not JSON", "POST", "/v1/events/search", "type=A", 400, "bad-body", ""},
 		{"search: an unknown field", "POST", "/v1/events/search", `{"wher":[]}`, 400, "bad-body", ""},
 		{"search: two documents", "POST", "/v1/events/search", `{}{}`, 400, "bad-body", ""},
+		{"search: null", "POST", "/v1/events/search", `null`, 400, "bad-body", ""},
+		{"search: an array", "POST", "/v1/events/search", `[]`, 400, "bad-body", ""},
+		{"a character after a bracket", "GET", "/v1/events?where=data.items[0]x:1", "", 400, "bad-where", "where"},
 		{"search: a bad condition", "POST", "/v1/events/search", `{"where":["nope"]}`, 400, "bad-where", "where"},
 		{"search: a bad window", "POST", "/v1/events/search", `{"absent":"soon"}`, 400, "bad-absent", "absent"},
 		{"the unversioned path", "GET", "/events", "", 404, "not-found", ""},

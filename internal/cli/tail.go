@@ -38,7 +38,10 @@ until interrupted, and its output is the same with or without --json.`,
   evic tail --rabbitmq amqp://localhost --exchange payments
   evic tail payments --contracts ./asyncapi | jq 'select(.valid == false)'`,
 		Args: cobra.MaximumNArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := named(cmd, args); err != nil {
+				return err
+			}
 			if len(args) == 1 {
 				from.bus = args[0]
 			}
@@ -55,6 +58,9 @@ until interrupted, and its output is the same with or without --json.`,
 					mux := http.NewServeMux()
 					mux.Handle("/v1/ingest", api)
 					mux.Handle("/v1/health", api)
+					mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
+						server.Fail(w, http.StatusNotFound, "not-found", "", "no such route: evic tail keeps nothing to ask about, so it has only /v1/ingest and /v1/health")
+					})
 					return mux
 				},
 				started: func(url, adapter string) {

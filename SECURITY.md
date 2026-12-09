@@ -2,7 +2,7 @@
 
 evic listens on a socket, holds the events it hears in memory and serves
 them to whoever asks. Events can carry personal data, and with `--bus`
-evic holds AWS credentials and creates resources in an AWS account. Bugs
+or `--sns` evic holds AWS credentials and creates resources in an AWS account. Bugs
 in any of that are worth reporting.
 
 ## Reporting a vulnerability

@@ -54,7 +54,7 @@ needs a terminal, so do not start it yourself: use `evic serve`.
 
 ## Where events come from
 
-- `evic serve` with no `--bus`: the service under test (or you) posts
+- `evic serve` with no bus flag: the service under test (or you) posts
   events to `POST /v1/ingest`, as CloudEvents or EventBridge envelopes.
 - `evic serve --nats <url> --subject '<subject>'`: evic subscribes to
   those NATS subjects. A message that is not a CloudEvent has its
@@ -99,7 +99,7 @@ request with a `# @step` line, beside the ones that are there.
 
 ## When something fails
 
-Every command takes `--json` and exits `0` ok, `1` failed, `2` usage.
+Every command bar `evic ui` takes `--json` and exits `0` ok, `1` failed, `2` usage.
 With `--json` an error is one object on stderr, `{"error", "exit",
 "code", "hint", "docs"}`: branch on `code` (`E103` the address is taken,
 `E201` AWS settings are missing, `E202` the bus could not be listened

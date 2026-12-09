@@ -26,6 +26,7 @@ import (
 	"github.com/hungovercoders/evic/internal/envelope"
 	"github.com/hungovercoders/evic/internal/server"
 	"github.com/hungovercoders/evic/internal/store"
+	"github.com/spf13/cobra"
 )
 
 // closeTimeout is how long an adapter gets to remove what it created
@@ -216,6 +217,21 @@ type source struct {
 	resume *kafka.Position
 }
 
+// named refuses a source given with nothing in it, as an unset variable
+// leaves it (--nats "$NATS_URL"): read as not given, that would listen
+// for deliveries over HTTP and hear nothing, without a word.
+func named(cmd *cobra.Command, args []string) error {
+	for _, flag := range []string{"bus", "sns", "nats", "kafka", "rabbitmq"} {
+		if f := cmd.Flags().Lookup(flag); f != nil && f.Changed && f.Value.String() == "" {
+			return usagef(CodeFlag, "--%s was given an empty value: name what to listen on, or leave the flag out", flag)
+		}
+	}
+	if len(args) > 0 && args[0] == "" {
+		return usagef(CodeFlag, "the bus was given as an empty name: name it, or leave it out")
+	}
+	return nil
+}
+
 // reconnects reports whether the source has a connection to lose:
 // NATS, Kafka and RabbitMQ. Deliveries over HTTP have none, and the
 // EventBridge and SNS adapters poll, and try a failed poll again
@@ -345,7 +361,7 @@ func (s source) adapter() (broker.Adapter, http.Handler, error) {
 	}
 	if s.bus == "" {
 		if s.pattern != "" {
-			return nil, nil, usagef(CodePattern, "--pattern filters a bus: give --bus as well")
+			return nil, nil, usagef(CodePattern, "--pattern filters a bus: give --bus as well, or the bus's name to evic tail")
 		}
 		hook := webhook.New()
 		return hook, hook.Handler(), nil

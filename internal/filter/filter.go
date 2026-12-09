@@ -85,6 +85,9 @@ func (p *parser) cond() (Cond, error) {
 				return c, err
 			}
 			c.path = append(c.path, seg)
+		default:
+			// Only a ] leaves the parser anywhere else.
+			return c, fmt.Errorf("expected ., [ or : at offset %d", p.pos)
 		}
 	}
 }

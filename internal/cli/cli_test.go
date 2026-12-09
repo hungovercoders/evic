@@ -179,8 +179,8 @@ func TestTailPrintsJSONLines(t *testing.T) {
 	if got := stdout.String(); got != want {
 		t.Errorf("tail printed\n%s\nwant\n%s", got, want)
 	}
-	if code, _ := send(t, "GET", url+"/v1/events", ""); code != 404 {
-		t.Errorf("tail answered /v1/events with %d, want 404: it keeps nothing", code)
+	if code, body := send(t, "GET", url+"/v1/events", ""); code != 404 || !strings.Contains(body, `"code":"not-found"`) {
+		t.Errorf("tail answered /v1/events with %d %s, want the API's 404: it keeps nothing", code, body)
 	}
 	if code := wait(); code != exitOK {
 		t.Errorf("stopping exited %d", code)
@@ -311,5 +311,19 @@ func TestServeColoursItsLogOnATerminal(t *testing.T) {
 	}
 	if stripped := regexp.MustCompile(`\x1b\[[0-9;]*m`).ReplaceAllString(coloured, ""); stripped != plainText {
 		t.Errorf("without its colour the log is\n%s\nwant\n%s", stripped, plainText)
+	}
+}
+
+// A bus flag given nothing, as an unset variable leaves it, is refused:
+// read as not given, evic would listen for deliveries and hear nothing.
+func TestAnEmptyBusFlagIsRefused(t *testing.T) {
+	for _, args := range [][]string{
+		{"serve", "--nats", ""}, {"serve", "--bus", ""}, {"serve", "--sns", ""}, {"serve", "--kafka", "", "--topic", "t"},
+		{"tail", "--rabbitmq", ""}, {"tail", ""}, {"ui", "--nats", ""},
+	} {
+		code, _, stderr := run(t, append(args, "--json")...)
+		if code != 2 || !strings.Contains(stderr, `"code":"E101"`) || !strings.Contains(stderr, "empty") {
+			t.Errorf("%v: exit %d: %s", args, code, stderr)
+		}
 	}
 }

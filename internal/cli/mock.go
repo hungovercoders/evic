@@ -81,6 +81,7 @@ It runs until interrupted. --json makes the log lines JSON, as for serve.`,
 					return mux
 				},
 				started: func(url, adapter string) {
+					m.Listening(url)
 					a.announce(url, adapter, set.Types())
 					a.mockSays(m, url, every)
 				},
@@ -90,7 +91,6 @@ It runs until interrupted. --json makes the log lines JSON, as for serve.`,
 					}
 				},
 				publish: func(ctx context.Context, url string) {
-					m.Listening(url)
 					if every > 0 {
 						m.Run(ctx, every, a.mockTold)
 					}

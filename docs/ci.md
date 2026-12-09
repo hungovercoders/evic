@@ -1,7 +1,9 @@
 # CI and linting
 
-What the workflows run and why each linter is on. `task check` is the
-local equivalent of `ci.yml`, bar the integration job.
+What the workflows run and why the linters are on. `task check` runs
+most of `ci.yml` locally: lint, test, race and licences. CI adds
+codespell (`task docs:check`), govulncheck (`task vuln`) and the
+integration job.
 
 ## The Go linters
 
@@ -33,8 +35,11 @@ local equivalent of `ci.yml`, bar the integration job.
   image from `examples/payments/compose.yaml`, which downloads AWS's
   package (some 300 MB). The script uses an `aws-emulator` on PATH in
   preference to Docker; `EVIC_EMULATOR` picks one.
-- CodeQL runs weekly and per pull request. Dependabot watches `gomod` and
-  `github-actions` weekly.
+- Actions are pinned to a commit, with the version beside it. The one
+  exception is `hungovercoders/apic/setup-apic@v0` in the integration
+  job: apic's own moving tag, so the test runs against its latest v0.
+- CodeQL runs weekly and per pull request. Dependabot watches `gomod`,
+  `github-actions` and the site's `npm` weekly.
 - `release.yml` runs on a version tag; see [releasing.md](releasing.md).
 - `docs.yml` builds the documentation site, which checks its internal
   links, and publishes it from `main`; see [docs-site.md](docs-site.md).

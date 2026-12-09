@@ -12,7 +12,7 @@ field in a response, a new parameter, a new error code for a request that
 was already refused. A client must ignore fields it does not know.
 Anything that would change what an existing request means, or remove
 something, is `/v2`, served beside `/v1`. `internal/server/contract_test.go`
-pins every example on this page byte for byte.
+pins the examples on this page byte for byte, bar those of `/v1/mock`.
 
 | Route | Does |
 | --- | --- |
@@ -267,11 +267,12 @@ when there is none.
 | 400 | `unknown-param` | the name | A query parameter evic does not have |
 | 400 | `bad-query` | | The query string could not be decoded (`%zz`) |
 | 400 | `bad-body` | | `POST /v1/events/search` or `POST /v1/mock` without one JSON object of known fields |
-| 400 | `bad-event` | | `POST /v1/ingest` with something evic cannot read as an event (`413` when the body is over 1 MiB) |
+| 400 | `bad-event` | | `POST /v1/ingest` with something evic cannot read as an event (`413` when the body is over 1 MiB, `503` when evic is shutting down) |
 | 404 | `not-found` | | No such route; `/events` without `/v1` is one |
 | 405 | `method-not-allowed` | | The route exists and takes another method (named in `Allow`) |
 | 400 | `bad-type` | `type` | `POST /v1/mock` with no `type`, or one no contract has a message for |
 | 503 | `starting` | | `POST /v1/mock` before evic is listening |
+| 500 | `failed` | | `POST /v1/mock` could not deliver the event to evic itself |
 | 503 | `gap` | | An `absent` window found no match, and evic was not listening for part of what it covers. Only with `--reconnect` |
 
 ## Cursors

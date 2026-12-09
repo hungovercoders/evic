@@ -23,7 +23,7 @@ func (a *App) uiCmd() *cobra.Command {
 		Use:   "ui",
 		Short: "Listen as serve does, and watch the events arrive on a full-screen terminal UI",
 		Long: `ui is serve with a screen. It listens exactly as serve does, with the same
-flags, and answers the same HTTP API, so tests can run against it; and it
+flags bar --quiet, and answers the same HTTP API, so tests can run against it; and it
 draws what it hears: a list of events as they arrive, with the one under
 the cursor opened beside it: its envelope, what its contract says of it,
 and its payload.
@@ -41,7 +41,10 @@ In a script or a pipeline use serve, or tail for JSON lines.`,
   evic ui --bus payments
   evic ui --kafka localhost:9092 --topic payments`,
 		Args: cobra.NoArgs,
-		RunE: func(*cobra.Command, []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := named(cmd, args); err != nil {
+				return err
+			}
 			if buffer < 1 {
 				return usagef(CodeFlag, "--buffer must be at least 1")
 			}

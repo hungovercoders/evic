@@ -28,7 +28,9 @@ if [ -z "$VERSION" ]; then
   VERSION=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p')
   [ -n "$VERSION" ] || { echo "could not determine latest version" >&2; exit 1; }
 fi
+# EVIC_VERSION may be given with or without the v the tags carry.
 number=${VERSION#v}
+VERSION="v$number"
 
 if [ -z "$INSTALL_DIR" ]; then
   if [ -w /usr/local/bin ]; then INSTALL_DIR=/usr/local/bin; else INSTALL_DIR="$HOME/.local/bin"; fi

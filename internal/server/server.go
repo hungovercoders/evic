@@ -5,6 +5,7 @@
 package server
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -143,14 +144,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 	var req request
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&req); err != nil {
-		fail(w, http.StatusBadRequest, "bad-body", "", "the body must be a JSON object with type, where (an array of <path>:<value> strings), since and absent, all optional: "+err.Error())
-		return
-	}
-	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
-		fail(w, http.StatusBadRequest, "bad-body", "", "the body must be one JSON object")
+	if !Body(w, r, &req, "type, where (an array of <path>:<value> strings), since and absent, all optional") {
 		return
 	}
 	s.answer(w, r, req)
@@ -294,6 +288,32 @@ func only(method string, next http.HandlerFunc) http.HandlerFunc {
 // Fail writes an error body, for a route served beside the API's own.
 func Fail(w http.ResponseWriter, status int, code, param, message string) {
 	fail(w, status, code, param, message)
+}
+
+// Body reads a request's body, one JSON object of known fields, into
+// the value given. Anything else is refused with bad-body, naming the
+// fields, and Body reports false.
+func Body(w http.ResponseWriter, r *http.Request, into any, fields string) bool {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	var raw json.RawMessage
+	err := dec.Decode(&raw)
+	if err == nil && !bytes.HasPrefix(raw, []byte("{")) {
+		err = errors.New("it is not an object")
+	}
+	if err == nil {
+		strict := json.NewDecoder(bytes.NewReader(raw))
+		strict.DisallowUnknownFields()
+		err = strict.Decode(into)
+	}
+	if err != nil {
+		fail(w, http.StatusBadRequest, "bad-body", "", "the body must be a JSON object with "+fields+": "+err.Error())
+		return false
+	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		fail(w, http.StatusBadRequest, "bad-body", "", "the body must be one JSON object")
+		return false
+	}
+	return true
 }
 
 // Write writes a JSON body as the API does.
