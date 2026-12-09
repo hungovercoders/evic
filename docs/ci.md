@@ -55,10 +55,10 @@ installer put in place, so a deliberately deleted one does not come back.
 
 - The profile is `ui`, for the documentation site under `website/`. On
   top of hygiene (docs size, structure and accuracy, the entry files,
-  complexity, PR labels, the CSP exceptions) and
+  complexity, PR labels, the CSP exceptions, the privacy statement) and
   security (SAST, secrets, vulnerabilities, licences) that brings the
   browser checks (smoke, end-to-end, accessibility, SEO, broken links,
-  Core Web Vitals, `robots.txt`, `llms.txt`), DAST and the HTTPS check.
+  Core Web Vitals, the sitemap, `robots.txt`, `llms.txt`), DAST and the HTTPS check.
   There is no API to probe, so the API checks are not installed.
 - On a pull request and a push the browser checks build the site with
   the root `package.json`'s `build` script and serve `website/dist`
@@ -70,13 +70,6 @@ installer put in place, so a deliberately deleted one does not come back.
   `.zap/rules.tsv` accepts the three DAST alerts only a header can
   answer, and the smoke test does not assert the share image's
   `Cross-Origin-Resource-Policy`.
-- Two checks are listed under `workflows.disabled` for faults in
-  slopstopper, each marked with its upstream issue so a refresh brings
-  it back once fixed. The sitemap check doubles a sub-path when it
-  rebases the sitemap's entries, so it would fail against the published
-  site. The privacy check's workflow never builds the site its `<meta>`
-  source needs; run `task ss:hygiene:privacy` after `npm run build`
-  when the privacy page or the footer changes.
 - The doc-updater workflows are deleted and listed under
   `workflows.disabled`: they need a `COPILOT_GITHUB_TOKEN` secret, and
   without one the weekly run fails on `main`.

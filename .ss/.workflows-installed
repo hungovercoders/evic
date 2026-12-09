@@ -4,6 +4,7 @@ ss-hygiene-docs-accuracy-check.yml
 ss-hygiene-docs-size-check.yml
 ss-hygiene-docs-structure-check.yml
 ss-hygiene-entry-files-check.yml
+ss-hygiene-privacy-check.yml
 ss-hygiene-auto-label-pr.yml
 ss-security-sast-check.yml
 ss-security-secrets-check.yml
@@ -21,4 +22,5 @@ ss-reliability-core-web-vitals.yml
 ss-reliability-seo-check.yml
 ss-reliability-llms-txt-check.yml
 ss-reliability-robots-txt-check.yml
+ss-reliability-sitemap-check.yml
 ss-security-https-check.yml

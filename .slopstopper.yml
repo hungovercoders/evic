@@ -84,24 +84,6 @@ headers:
 # The doc-updater is an agentic workflow that needs a COPILOT_GITHUB_TOKEN
 # secret; without one its weekly run fails on main and opens an issue, so
 # it stays out until someone sets that up.
-#
-# Two checks are out because of faults in slopstopper, not the site.
-#
-# The sitemap check: against a site under a sub-path it rebases each
-# sitemap entry onto the address under test without taking the sub-path
-# off first, so https://hungovercoders.github.io/evic/sitemap-0.xml is
-# fetched as …/evic/evic/sitemap-0.xml and every scheduled and post-deploy
-# run would fail. It passes against the local build, served from the root.
-#
-# The privacy check: with a <meta> headers source it wants the built site,
-# and its workflow never builds one, so it cannot complete in CI. It
-# passes locally once `npm run build` has run: `task ss:hygiene:privacy`.
 workflows:
-  disabled:
-    - ss-hygiene-doc-updater.md
-    - ss-hygiene-doc-updater.lock.yml
-    # slopstopper-workaround: hungovercoders/slopstopper#629 the sitemap check doubles a sub-path when it rebases sitemap entries
-    - ss-reliability-sitemap-check.yml
-    # slopstopper-workaround: hungovercoders/slopstopper#630 the privacy workflow has no build step, so a <meta> headers source fails in CI
-    - ss-hygiene-privacy-check.yml
+  disabled: [ss-hygiene-doc-updater.md, ss-hygiene-doc-updater.lock.yml]
   enabled: []
