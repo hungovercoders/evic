@@ -109,6 +109,7 @@ homebrew_casks:
       - man/evic-demo.1
       - man/evic-init.1
       - man/evic-mcp.1
+      - man/evic-mock.1
       - man/evic-serve.1
       - man/evic-skill-install.1
       - man/evic-skill.1

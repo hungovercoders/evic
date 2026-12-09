@@ -13,6 +13,7 @@ contracts a change is checked against.
 | `internal/mcp` | A Model Context Protocol server over stdio: `initialize`, `tools/list`, `tools/call`. No SDK | nothing of evic's |
 | `skills` | The Agent Skill `evic skill` prints and installs, embedded | nothing of evic's |
 | `internal/demo` | `evic demo`: a made-up payments service's contract, and the publisher that posts its story to the running evic's own `/v1/ingest` | `contracts` |
+| `internal/mock` | `evic mock`: an event for each message of the contracts (`contracts.Example`), posted to the running evic's own `/v1/ingest` and to a consumer, and the `/v1/mock` route that asks for one | `contracts`, `server` |
 | `internal/ui` | `evic ui`: a model driven by `Update` and drawn by `View`, the program that runs it on a terminal, and the headless driver tests and the screenshot use | `store`, `filter` |
 | `internal/server` | The HTTP API: routes, parameters, response and error bodies | `store`, `filter`, `contracts` |
 | `internal/store` | The events held, cursors, queries and absent windows | `envelope`, `filter`, `contracts` |

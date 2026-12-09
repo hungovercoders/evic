@@ -1,0 +1,61 @@
+{
+  "type": "object",
+  "properties": {
+    "types": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "The name of a message in the contracts."
+          },
+          "data": {
+            "description": "The payload it publishes first: the message's example, or one built from its schema."
+          },
+          "valid": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "That payload against its own contract; false means the message needs an example."
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "Where in the payload the problem is."
+                },
+                "message": {
+                  "type": "string",
+                  "description": "What is wrong there."
+                }
+              },
+              "required": [
+                "path",
+                "message"
+              ]
+            },
+            "description": "Why valid is false; empty otherwise."
+          }
+        },
+        "required": [
+          "type",
+          "data",
+          "valid",
+          "errors"
+        ]
+      },
+      "description": "What the mock can publish, by type, sorted."
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/hungovercoders/evic/main/schemas/mock-types.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The answer to GET /v1/mock (evic mock)",
+  "required": [
+    "types"
+  ]
+}

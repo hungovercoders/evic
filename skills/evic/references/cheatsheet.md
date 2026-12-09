@@ -20,6 +20,8 @@ evic serve --nats nats://localhost:4222 --reconnect 30s   # ride out a lost conn
 evic ui                                      # serve, with a screen: watch events arrive (needs a terminal)
 evic demo                                    # try it with no setup: a made-up service publishes events to it
 evic demo --ui                               # the same, on the screen
+evic mock --contracts ./asyncapi             # stand in for a service: publish events made from its contracts
+curl -d '{"type":"PaymentSettled","data":{"paymentId":"p-1"}}' http://127.0.0.1:4010/v1/mock   # ask the mock for one
 evic tail                                    # print events as JSON lines instead of keeping them
 evic tail payments | jq 'select(.valid == false)'
 evic tail --nats nats://localhost:4222       # every subject on a NATS server

@@ -1,0 +1,120 @@
+asyncapi: 3.0.0
+info:
+  title: Orders events, for the example builder
+  version: 1.0.0
+channels:
+  orders:
+    address: orders
+    messages:
+      OrderPlaced:
+        $ref: "#/components/messages/OrderPlaced"
+      OrderShipped:
+        $ref: "#/components/messages/OrderShipped"
+      OrderTagged:
+        $ref: "#/components/messages/OrderTagged"
+components:
+  messages:
+    OrderPlaced:
+      payload:
+        $ref: "#/components/schemas/Order"
+    OrderShipped:
+      payload:
+        type: object
+        required: [orderId, carrier]
+        properties:
+          orderId:
+            type: string
+          carrier:
+            type: string
+      examples:
+        - name: by post
+          payload:
+            orderId: o-1
+            carrier: Royal Mail
+        - name: by courier
+          payload:
+            orderId: o-2
+            carrier: DPD
+    OrderTagged:
+      payload:
+        type: object
+        required: [tag]
+        properties:
+          tag:
+            type: string
+            pattern: "^t-[0-9]+$"
+  schemas:
+    Order:
+      allOf:
+        - $ref: "#/components/schemas/Identified"
+        - type: object
+          required: [status, total, lines, placedAt, customer]
+          properties:
+            status:
+              enum: [placed, paid]
+            channel:
+              const: web
+            total:
+              type: number
+              exclusiveMinimum: 0
+              maximum: 0.5
+            quantity:
+              type: integer
+              minimum: 3
+              multipleOf: 2
+            code:
+              type: string
+              minLength: 8
+            short:
+              type: string
+              maxLength: 3
+            placedAt:
+              type: string
+              format: date-time
+            note:
+              type: [string, "null"]
+            gift:
+              type: boolean
+            currency:
+              type: string
+              default: GBP
+            lines:
+              type: array
+              minItems: 2
+              items:
+                type: object
+                required: [sku]
+                properties:
+                  sku:
+                    type: string
+                    examples: [A1]
+            customer:
+              $ref: "#/components/schemas/Customer"
+    Identified:
+      type: object
+      required: [orderId]
+      properties:
+        orderId:
+          type: string
+          format: uuid
+    Customer:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        referredBy:
+          $ref: "#/components/schemas/Customer"
+        contact:
+          oneOf:
+            - type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+            - type: object
+              required: [phone]
+              properties:
+                phone:
+                  type: string

@@ -415,6 +415,78 @@ stderr is `serve`'s log, with those suggestions after its first line;
 until interrupted and exits `0`. `--ui` without a terminal is
 [E109](errors.md#e109).
 
+## `evic mock`
+
+```sh
+evic mock --contracts dir [--every 1.5s] [--to url] [--source evic-mock] [--addr 127.0.0.1:4010] [--buffer 1000] [--quiet]
+```
+
+`mock` stands in for a service that is not there: not written yet, not
+runnable on this machine, or not worth starting for the test in hand.
+It is `serve` with a publisher made from `--contracts`. For each message
+in those AsyncAPI 3 documents it makes an event and delivers it to its
+own `POST /v1/ingest`, so `/v1/events`, `absent` and the contracts'
+verdicts all work as they do for the real service.
+
+| Flag | Default | Means |
+| --- | --- | --- |
+| `--contracts` | none; required | The AsyncAPI 3 documents to make events from, and to [validate](validation.md) them against |
+| `--every` | `1.5s` | How long to wait between events, going round the messages in name order; at least `100ms`. `0` publishes only when asked |
+| `--to` | none | Also post each event to this address, as a structured CloudEvent: the consumer under test |
+| `--source` | `evic-mock` | Who the events say they are from |
+| `--addr` | `127.0.0.1:4010` | Where to listen. Port `0` picks a free one |
+| `--buffer` | `1000` | How many events to keep; the oldest are dropped first |
+| `--quiet` | off | Do not log each event |
+
+Where a payload comes from:
+
+1. **The message's own examples**, when it has any: the `payload` of
+   each entry under `examples`, taken in turn. Whoever wrote the
+   contract knows what a real event looks like, so this is the better
+   mock.
+2. **Its schema**, otherwise: every property, with a value of its type.
+   A `const`, `default`, `enum` or schema-level `examples` gives the
+   value; a `format` gives one in that format; `minimum`, `maximum`,
+   `minLength`, `maxLength` and `minItems` are kept to; the first of a
+   `oneOf` or `anyOf` is taken; an `allOf` is merged.
+
+A built payload does not follow a `pattern` or a condition (`if`, `not`,
+`dependentRequired`). `mock` checks each payload against its own
+contract when it starts and names those that do not hold; they are
+published all the same, and marked `INVALID` like any event that breaks
+its contract. Give those messages an example.
+
+Events are numbered from `mock-1`.
+
+### Asking for an event
+
+A test usually wants one particular event, not the next one round.
+`POST /v1/mock` publishes it now, with `data` laid over the payload:
+
+```sh
+curl http://127.0.0.1:4010/v1/mock                                    # what it can publish
+curl -d '{"type":"PaymentSettled","data":{"paymentId":"p-1"}}' http://127.0.0.1:4010/v1/mock
+curl 'http://127.0.0.1:4010/v1/events?type=PaymentSettled&where=data.paymentId:p-1'
+```
+
+With `--every 0` nothing is published that was not asked for, which is
+what a test wants: an `absent` window then holds unless the test itself
+caused an event. The route is in [the HTTP API](http-api.md#mock).
+
+### Testing a consumer
+
+`--to` turns it round. The service that *handles* the events is the one
+under test, and evic is its publisher:
+
+```sh
+evic mock --contracts ./asyncapi --every 0 --to http://localhost:8080/events
+curl -d '{"type":"PaymentSettled"}' http://127.0.0.1:4010/v1/mock
+```
+
+The answer says how the consumer took the event (`to.status`). A
+consumer that cannot be reached, or answers with an error, is reported
+on stderr and does not stop the mock.
+
 ## `evic init --apic`
 
 ```sh
@@ -543,6 +615,24 @@ evic mcp [flags]
 | Flag | Default | Means |
 | --- | --- | --- |
 | `--url` | `http://127.0.0.1:4010` | where evic serve is listening |
+
+### `evic mock`
+
+Stand in for a service that is not there: publish events made from its AsyncAPI contracts.
+
+```sh
+evic mock [flags]
+```
+
+| Flag | Default | Means |
+| --- | --- | --- |
+| `--addr` | `127.0.0.1:4010` | address to listen on (port 0 picks a free one) |
+| `--buffer` | `1000` | how many events to keep; the oldest are dropped first |
+| `--contracts` |  | directory of AsyncAPI 3 documents to make the events from, and to validate payloads against |
+| `--every` | `1.5s` | how long to wait between events; 0 publishes only when POST /v1/mock asks |
+| `--quiet` |  | do not log each event to stderr |
+| `--source` | `evic-mock` | who the events say they are from |
+| `--to` |  | also post each event, as a structured CloudEvent, to this address: the consumer under test |
 
 ### `evic serve`
 
