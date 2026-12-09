@@ -53,10 +53,26 @@ never those files. `mise.toml` pins the CLI, `task` and Node for CI and
 local runs alike; `.ss/.workflows-installed` records which workflows the
 installer put in place, so a deliberately deleted one does not come back.
 
-- The profile is `library`: evic is a CLI with nothing deployed, so the
-  browser, SEO, DAST and API checks are not installed. What runs is
-  hygiene (docs size, structure and accuracy, the entry files, complexity,
-  PR labels) and security (SAST, secrets, vulnerabilities, licences).
+- The profile is `ui`, for the documentation site under `website/`. On
+  top of hygiene (docs size, structure and accuracy, the entry files,
+  complexity, PR labels, the CSP exceptions, the privacy statement) and
+  security (SAST, secrets, vulnerabilities, licences) that brings the
+  browser checks (smoke, end-to-end, accessibility, SEO, broken links,
+  Core Web Vitals, `robots.txt`, `llms.txt`), DAST and the HTTPS check.
+  There is no API to probe, so the API checks are not installed.
+- On a pull request and a push the browser checks build the site with
+  the root `package.json`'s `build` script and serve `website/dist`
+  (`SERVE_ROOT` in `mise.toml`) at `localhost:8080`. On a schedule and
+  after a deploy they audit `urls.production`, the GitHub Pages address
+  with its `/evic` sub-path.
+- GitHub Pages sends no headers of the site's choosing. The
+  Content-Security-Policy is a `<meta>` tag (`headers.format: meta`),
+  `.zap/rules.tsv` accepts the three DAST alerts only a header can
+  answer, and the smoke test does not assert the share image's
+  `Cross-Origin-Resource-Policy`.
+- The sitemap check is listed under `workflows.disabled`: it doubles a
+  sub-path when it rebases the sitemap's entries, so it would fail
+  against the published site. `.slopstopper.yml` has the detail.
 - The doc-updater workflows are deleted and listed under
   `workflows.disabled`: they need a `COPILOT_GITHUB_TOKEN` secret, and
   without one the weekly run fails on `main`.

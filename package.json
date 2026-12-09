@@ -1,6 +1,10 @@
 {
   "name": "evic",
   "private": true,
+  "description": "slopstopper's browser-check dependencies; the site itself is website/",
+  "scripts": {
+    "build": "npm --prefix website ci && SITE_URL=http://localhost:8080 SITE_BASE=/ npm --prefix website run build"
+  },
   "devDependencies": {
     "@axe-core/playwright": "^4.11.1",
     "@lhci/cli": "^0.14.0",

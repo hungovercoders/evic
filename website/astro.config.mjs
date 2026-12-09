@@ -5,6 +5,8 @@ import starlightLinksValidator from 'starlight-links-validator';
 import { unified } from '@astrojs/markdown-remark';
 import remarkDocLinks from './plugins/remark-doc-links.mjs';
 import rehypeRecordings from './plugins/rehype-recordings.mjs';
+import focusable from './plugins/ec-focusable.mjs';
+import metaCSP from './plugins/meta-csp.mjs';
 import { sidebar } from './src/sidebar.mjs';
 import { site, base } from './site.mjs';
 
@@ -42,10 +44,19 @@ export default defineConfig({
 				baseUrl: 'https://github.com/hungovercoders/evic/edit/main/website/src/content/docs/',
 			},
 			customCss: ['./src/styles/custom.css'],
-			// Internal links and anchors are checked at build time.
-			plugins: [starlightLinksValidator()],
+			// Code blocks a keyboard can scroll from the first paint (plugins/ec-focusable.mjs).
+			expressiveCode: { plugins: [focusable()] },
+			// Starlight's footer plus the privacy line (src/components/Footer.astro).
+			components: { Footer: './src/components/Footer.astro' },
+			// Internal links and anchors are checked at build time. The hero's
+			// links are written for /evic/ and moved by src/routeData.ts in a
+			// build with another base, where the validator cannot follow them.
+			plugins: [starlightLinksValidator({ exclude: base === '/evic/' ? [] : ['/evic/**'] })],
+			routeMiddleware: './src/routeData.ts',
 			// src/sidebar.mjs, which llms.txt also reads.
 			sidebar,
 		}),
+		// Last, so it hashes the scripts of the pages as they are published.
+		metaCSP(),
 	],
 });

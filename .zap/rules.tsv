@@ -24,3 +24,14 @@
 #                # Cosmos emulator). ZAP's heuristic matches SQL syntax in
 #                # <pre><code> blocks as if the application were leaking
 #                # source code; it isn't
+
+# GitHub Pages sends no response headers of the site's choosing, so the
+# Content-Security-Policy is a <meta> tag in every page
+# (website/plugins/meta-csp.mjs). These three alerts are about headers a
+# <meta> tag cannot stand in for; each is accepted by alert ref, so the
+# rest of its plugin still blocks.
+10038-1	IGNORE	# CSP Header Not Set: the policy is in a <meta> tag; Pages cannot send the header
+10020-1	IGNORE	# Missing Anti-clickjacking Header: X-Frame-Options and frame-ancestors are header-only
+10055-13	IGNORE	# CSP: Failure to Define Directive with No Fallback: frame-ancestors cannot be set from <meta>
+
+10055-6	IGNORE	# style-src 'unsafe-inline': Starlight sets CSS custom properties through style attributes, which hashes cannot cover
