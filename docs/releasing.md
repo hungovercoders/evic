@@ -16,7 +16,7 @@ after it, make the `ghcr.io/hungovercoders/evic` package public.
 
 1. In `CHANGELOG.md`, rename `## Unreleased` to `## 0.1.0 - 2027-01-15`
    (the version and the date) and add a fresh, empty `## Unreleased` above
-   it. Merge that.
+   it. Run `task docs:changelog`, so the site's page follows. Merge that.
 2. Tag the merge commit and push the tag:
 
    ```sh

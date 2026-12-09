@@ -8,7 +8,10 @@ export const sidebar = [
 		label: 'Start',
 		items: [
 			{ label: 'Getting started', slug: 'getting-started' },
+			{ label: 'Cookbook', slug: 'cookbook' },
 			{ label: 'Cheat sheet', slug: 'cheatsheet' },
+			{ label: 'Questions', slug: 'faq' },
+			{ label: 'evic and the alternatives', slug: 'comparison' },
 		],
 	},
 	{
@@ -19,11 +22,8 @@ export const sidebar = [
 			{ label: 'Validation', slug: 'validation' },
 			{ label: 'Commands', slug: 'cli' },
 			{ label: 'Errors', slug: 'errors' },
-			{
-				label: 'Changelog',
-				link: 'https://github.com/hungovercoders/evic/blob/main/CHANGELOG.md',
-				attrs: { target: '_blank' },
-			},
+			{ label: 'For agents and scripts', slug: 'agents' },
+			{ label: 'Changelog', slug: 'changelog' },
 			{
 				label: 'Architecture',
 				link: 'https://github.com/hungovercoders/evic/blob/main/docs/architecture.md',

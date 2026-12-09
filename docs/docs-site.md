@@ -1,7 +1,9 @@
 # The docs site and the generated pages
 
-`website/` is the user documentation: getting started, the HTTP API, the
-`where` syntax, validation, the commands, the errors and the cheat sheet.
+`website/` is the user documentation: getting started, the cookbook,
+the HTTP API, the `where` syntax, validation, the commands, the errors,
+the contract for agents and scripts, the questions, the comparison, the
+changelog and the cheat sheet.
 `docs/` is for working on evic. This page is the site's layout, the links
 that depend on it, and how it is built and published.
 
@@ -68,6 +70,9 @@ heading needs the same care as renaming a flag.
   command tree.
 - `task skill` copies `cheatsheet.md` into the skill, with absolute
   links.
+- `changelog.md` is written whole by `task docs:changelog` from
+  `CHANGELOG.md`, less its heading: a line added there needs the task
+  run, and the test says so.
 
 Each has a test that fails when the committed copy is stale, so `go test
 ./...` catches a forgotten run.
@@ -87,6 +92,5 @@ switched on for the repository with "GitHub Actions" as its source
 (Settings, Pages); until then the deploy job fails and the address
 above answers 404. It has not run yet.
 
-Unlike apic's site there is no Vale or lychee run, no changelog page (the
-sidebar links to `CHANGELOG.md`), no share image and no response headers
-of its own. Add them from apic's `website/` when they are wanted.
+Unlike apic's site there is no Vale or lychee run, no share image and
+no response headers of its own. Add them from apic's `website/` when they are wanted.

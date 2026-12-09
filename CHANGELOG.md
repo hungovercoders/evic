@@ -6,7 +6,7 @@ What changed in each release of evic, newest first. A release's notes on GitHub 
 
 ### Added
 
-- A documentation site, built from `website/`: getting started, the HTTP API, the `where` syntax, validation, the commands, the errors and the cheat sheet. Error hints and the skill link to it.
+- A documentation site, built from `website/`: getting started, a cookbook, the HTTP API, the `where` syntax, validation, the commands, the errors, the contract for agents and scripts, questions, a comparison with the alternatives, this changelog and the cheat sheet. Error hints and the skill link to it.
 - `hungovercoders/evic/setup-evic` installs a pinned, checksum-verified evic on a GitHub Actions runner.
 - Releases also carry deb, rpm and apk packages, a container image at `ghcr.io/hungovercoders/evic` and a Homebrew cask (`brew install hungovercoders/tap/evic`).
 - `evic mcp` serves what evic heard to an AI agent as Model Context Protocol tools, `events` and `health`, asking a running `evic serve`.

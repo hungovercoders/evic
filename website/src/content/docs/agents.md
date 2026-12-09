@@ -1,0 +1,128 @@
+---
+title: For agents and scripts
+description: "What a program can rely on when it drives evic: exit codes, what --json prints for each command, error codes, the MCP tools and the Agent Skill."
+---
+
+evic is built to be driven by a program as readily as by a person: a
+shell script, a CI job, an AI agent. This page is what such a caller can
+rely on. Like [the HTTP API](http-api.md), it is a contract: within a
+major version a change here may only add.
+
+## The rules
+
+- **No prompts.** Every command runs to the end, or until interrupted,
+  without asking anything. [`evic ui`](cli.md#evic-ui) and `evic demo
+  --ui` are the exception: they draw on a terminal, and without one they
+  exit `2` with [E109](errors.md#e109) and do nothing else.
+- **Exit codes mean one thing each.**
+
+  | Exit | Means |
+  | --- | --- |
+  | `0` | evic did what was asked. For `serve`, `tail` and `demo` that includes being stopped with Ctrl-C or `SIGTERM` |
+  | `1` | The command was well formed and evic could not do it: a bus that refused, a connection that ended, a file that cannot be written |
+  | `2` | The command line was wrong: an unknown flag, an address that is not one, flags that do not go together |
+
+- **stdout is the answer, stderr is the commentary.** `serve` writes
+  nothing to stdout at all; `tail` writes only events.
+- **`--json` works on every command**, and makes everything a program
+  might read JSON, errors included.
+- **A question's answer is in the HTTP response, not in an exit code.**
+  "Was the event published?" is asked of `/v1/events`; `count` says. An
+  evic command exiting `0` says only that evic ran.
+
+## What `--json` prints
+
+| Command | stdout | stderr |
+| --- | --- | --- |
+| `evic serve --json` | nothing | First `{"listening": "http://…", "adapter": "…", "contracts": […]}`, written only once events will be caught; then one event per line, in the shape `/v1/events` returns them. `--quiet` drops the events |
+| `evic demo --json` | nothing | The same as `serve --json` |
+| `evic tail` | One event per line, with or without `--json` | A line saying what it is tailing |
+| `evic init --apic --json` | `{"written": ["…/events.http"]}` | nothing |
+| `evic skill --json` | `{"files": {"SKILL.md": "…", "references/cheatsheet.md": "…"}}` | nothing |
+| `evic skill install --json` | `{"name": "evic", "written": ["…"]}` | nothing |
+| `evic version --json` | `{"version": "…"}` | nothing |
+| `evic mcp` | The protocol, which is JSON already | nothing |
+
+`adapter` is `webhook`, `eventbridge`, `nats`, `kafka` or `rabbitmq`.
+`contracts` is the event types that will be validated, and `null`
+without `--contracts`.
+
+## Errors
+
+A failed command writes one object to stderr with `--json`, and exits
+with its `exit`:
+
+```json
+{"error": "unknown flag: --nope", "exit": 2, "code": "E101", "hint": "Check the command's flags with evic <command> --help.", "docs": "https://hungovercoders.github.io/evic/errors/#e101"}
+```
+
+Branch on `code`. It never changes meaning and new ones are only added;
+`error` and `hint` are for a person and may be reworded. Codes starting
+`E1` are the command line and exit `2`; codes starting `E2` are evic
+failing to do what a well-formed command asked and exit `1`.
+[The errors page](errors.md) has every one.
+
+The HTTP API has its own errors, such as `bad-where`: they are answers
+to a request, come back with status `400` and are listed with
+[the API](http-api.md#errors).
+
+## Starting evic from a script
+
+```sh
+evic serve --addr 127.0.0.1:0 --contracts ./asyncapi --json 2> evic.log &
+pid=$!
+until url=$(jq -er 'select(.listening) | .listening' evic.log 2>/dev/null | head -1); do sleep 0.2; done
+
+# ... run what publishes, and ask "$url/v1/events" ...
+
+kill "$pid"; wait "$pid"     # SIGTERM: evic cleans up and exits 0
+```
+
+- Port `0` picks a free port, and the `listening` line says which.
+- That line is written only when evic is ready, so reading it is the
+  wait. On a fixed address, `GET /v1/health` answering `200` says the
+  same.
+- Stop it with `SIGTERM` or Ctrl-C, never `SIGKILL`: with `--bus` evic
+  has a rule and a queue on the bus to remove.
+
+Then ask the way [the skill](#the-agent-skill) describes: take a
+`cursor`, do the thing, and ask with `since`.
+
+## MCP
+
+```sh
+evic mcp [--url http://127.0.0.1:4010]
+```
+
+For an agent that calls tools rather than running commands, `evic mcp`
+is a [Model Context Protocol](https://modelcontextprotocol.io/) server
+on stdin and stdout with two read-only tools, `events` and `health`,
+which ask a running `evic serve`. A request evic refuses comes back as a
+tool error carrying evic's own error body, so the agent can correct it
+and call again. [The commands](cli.md#evic-mcp) has the tools' arguments.
+
+## The Agent Skill
+
+```sh
+evic skill install     # into .claude/skills/evic and .agents/skills/evic
+```
+
+The [Agent Skill](https://agentskills.io/) is the briefing an agent
+reads before working with events: the mark, act, ask loop, what `count`
+of `0` means straight after an action, why `valid: null` is not a pass,
+and how to get events to evic. It is compiled into the binary, so it
+matches the evic that printed it.
+
+## JSON Schemas
+
+The shapes are published as JSON Schemas in
+[`schemas/`](https://github.com/hungovercoders/evic/tree/main/schemas):
+the answer of `/v1/events`, one event, the search body, the health
+answer, the API's error and the `--json` error object. They are
+generated from the types evic serialises, and a test fails when they
+drift.
+
+## `llms.txt`
+
+[`llms.txt`](https://hungovercoders.github.io/evic/llms.txt) is a map of
+this site for an assistant, generated from the pages themselves.
