@@ -118,6 +118,11 @@ tasks:
     cmds:
       - go run ./scripts/errdocs
 
+  docs:changelog:
+    desc: Regenerate website/src/content/docs/changelog.md from CHANGELOG.md (a test fails when it is stale)
+    cmds:
+      - go run ./scripts/changelogdocs
+
   schemas:
     desc: Regenerate schemas/ from the server's response types (a test fails when it is stale)
     cmds:

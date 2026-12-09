@@ -166,5 +166,13 @@ Every command takes `--json`, exits `0`, `1` or `2` by outcome and never
 prompts, and every error carries a stable code ([errors](errors.md)).
 `evic skill install` writes the evic Agent Skill into a project, and
 `evic mcp` serves what evic heard as Model Context Protocol tools.
-[The commands](cli.md) has each, and the [cheat sheet](cheatsheet.md) is
-evic on one page.
+[For agents and scripts](agents.md) is the whole contract, and the
+[cheat sheet](cheatsheet.md) is evic on one page.
+
+## Where next
+
+- [The cookbook](cookbook.md): the same assertions from a shell, pytest,
+  JavaScript and GitHub Actions.
+- [Questions](faq.md), starting with why a test got `count: 0`.
+- [evic and the alternatives](comparison.md): when a mock or a consumer
+  in the test is the better choice.
