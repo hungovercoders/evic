@@ -86,7 +86,7 @@ func (c *evicClient) tools() []mcp.Tool {
 						"description": "Conditions as <path>:<value>, all of which must hold, for example data.paymentId:p-1 or source:payments-api. A path starts with id, type, source, time or data.",
 					},
 					"since":  text("A cursor from an earlier call: only events heard after it. Omit for every event evic holds."),
-					"absent": text("A window such as 3s (at most 5m): watch that long for a match and answer as soon as one exists. absent.held in the answer is true when none did."),
+					"absent": text("A window such as 3s (at most 5m): watch that long for a match and answer as soon as one exists. absent.held in the answer is true when none did. The error gap means evic was not listening for part of what was asked about, so it cannot say."),
 				},
 			},
 			Call: func(ctx context.Context, arguments json.RawMessage) (mcp.Result, error) {
@@ -99,7 +99,7 @@ func (c *evicClient) tools() []mcp.Tool {
 		},
 		{
 			Name: "health", Title: "Is evic listening", ReadOnly: true,
-			Description: "Whether evic is listening for events yet, with which adapter (webhook or eventbridge), its version and how many events it holds. status is ok once events published from now on will be caught.",
+			Description: "Whether evic is listening for events yet, with which adapter (webhook or eventbridge), its version and how many events it holds. status is ok once events published from now on will be caught, and reconnecting while a lost connection to the bus is being made again.",
 			InputSchema: map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{}},
 			Call: func(ctx context.Context, _ json.RawMessage) (mcp.Result, error) {
 				return c.ask(ctx, http.MethodGet, "/v1/health", nil), nil
@@ -129,8 +129,11 @@ func (c *evicClient) ask(ctx context.Context, method, path string, body []byte) 
 	if err != nil || json.Unmarshal(raw, &answer) != nil {
 		return unreachable(c.base, fmt.Errorf("%s answered %s with something that is not evic's JSON", c.base, resp.Status))
 	}
-	// 503 is /v1/health saying "starting": an answer, not a failure.
-	return mcp.Result{Value: json.RawMessage(raw), IsError: resp.StatusCode >= 400 && resp.StatusCode != http.StatusServiceUnavailable}
+	// 503 from /v1/health is it saying "starting" or "reconnecting": an
+	// answer, not a failure. From the events it is evic unable to say
+	// that nothing was published, which is one.
+	answered := resp.StatusCode < 400 || (path == "/v1/health" && resp.StatusCode == http.StatusServiceUnavailable)
+	return mcp.Result{Value: json.RawMessage(raw), IsError: !answered}
 }
 
 func unreachable(base string, err error) mcp.Result {

@@ -34,7 +34,7 @@ major version a change here may only add.
 
 | Command | stdout | stderr |
 | --- | --- | --- |
-| `evic serve --json` | nothing | First `{"listening": "http://…", "adapter": "…", "contracts": […]}`, written only once events will be caught; then one event per line, in the shape `/v1/events` returns them. `--quiet` drops the events |
+| `evic serve --json` | nothing | First `{"listening": "http://…", "adapter": "…", "contracts": […]}`, written only once events will be caught; then one event per line, in the shape `/v1/events` returns them. `--quiet` drops the events. With `--reconnect`, `{"reconnecting": true, "adapter": "…", "reason": "…"}` when the connection to the bus ends and `{"reconnected": true, "adapter": "…", "away": "1.2s", "missed": true}` when evic is listening again; `missed` is `false` on Kafka, which reads on from where it stopped |
 | `evic demo --json` | nothing | The same as `serve --json` |
 | `evic tail` | One event per line, with or without `--json` | A line saying what it is tailing |
 | `evic init --apic --json` | `{"written": ["…/events.http"]}` | nothing |

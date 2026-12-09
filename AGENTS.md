@@ -68,6 +68,7 @@ them), and the AsyncAPI reader is a hand-written walker, not a library.
 | changing what `valid` and `errors` mean | Read [the site's validation.md](website/src/content/docs/validation.md): how an event finds its AsyncAPI message and what each verdict means |
 | adding or changing a command or a flag | Read [the site's cli.md](website/src/content/docs/cli.md): every command, its flags and what it prints |
 | adding an adapter, a command or an envelope, or touching `--json` or an exit code | Read [docs/architecture.md](docs/architecture.md): the package map, an event's path through them and the adapter interface |
+| changing how a bus is listened to, what happens when a connection ends, or `--reconnect` | Read [docs/adapters.md](docs/adapters.md): each adapter on the wire, and how a stopped one is replaced without hiding what was missed |
 | editing the site, a generated page or the address the binary links to | Read [docs/docs-site.md](docs/docs-site.md): the layout, the link contract and how it is published |
 | changing a workflow or a linter setting, adding a `//nolint`, or fixing a failing slopstopper check | Read [docs/ci.md](docs/ci.md): what CI runs, why each linter is on, and the quality suite's config |
 | adding a dependency, or touching a licence or notices file | Read [docs/licensing.md](docs/licensing.md): the permissive-only rule and the notices generator |

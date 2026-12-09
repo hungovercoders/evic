@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -19,6 +20,7 @@ func (a *App) serveCmd() *cobra.Command {
 	var (
 		addr, contractsDir string
 		from               source
+		reconnect          time.Duration
 		buffer             int
 		quiet              bool
 	)
@@ -78,8 +80,8 @@ It runs until interrupted. Each event is logged to stderr as it arrives;
 				return err
 			}
 			return a.listen(listening{
-				source: from,
-				addr:   addr, set: set, buffer: buffer,
+				source: from, reconnect: reconnect,
+				addr: addr, set: set, buffer: buffer,
 				routes:  func(api http.Handler) http.Handler { return api },
 				started: func(url, adapter string) { a.announce(url, adapter, set.Types()) },
 				heard: func(rec store.Record) {
@@ -99,6 +101,7 @@ It runs until interrupted. Each event is logged to stderr as it arrives;
 	cmd.Flags().StringVar(&from.rabbit, "rabbitmq", "", "listen on this RabbitMQ broker (amqp://host:port/vhost or amqps://host:port/vhost) instead of POST /v1/ingest")
 	cmd.Flags().StringArrayVar(&from.exchange, "exchange", nil, "RabbitMQ exchange to bind a queue of evic's own to; repeat for more (with --rabbitmq)")
 	cmd.Flags().StringArrayVar(&from.keys, "routing-key", nil, "binding key for each exchange, * and # allowed; repeat for more (with --rabbitmq; default #, every message on a topic exchange)")
+	cmd.Flags().DurationVar(&reconnect, "reconnect", 0, "keep trying this long to listen again when the connection to NATS, Kafka or RabbitMQ ends, such as 30s; the default is to stop with E203")
 	cmd.Flags().StringVar(&addr, "addr", DefaultAddr, "address to listen on (port 0 picks a free one)")
 	cmd.Flags().StringVar(&contractsDir, "contracts", "", "directory of AsyncAPI 3 documents to validate payloads against")
 	cmd.Flags().IntVar(&buffer, "buffer", 1000, "how many events to keep; the oldest are dropped first")

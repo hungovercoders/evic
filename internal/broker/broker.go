@@ -36,7 +36,8 @@ type Adapter interface {
 	// will be caught.
 	Open(ctx context.Context) error
 	// Receive blocks until messages arrive or ctx ends. It returns
-	// ctx.Err() when ctx ends, and any other error is fatal to the run.
+	// ctx.Err() when ctx ends, and any other error is the end of this
+	// adapter: the run ends, or with --reconnect another is opened.
 	Receive(ctx context.Context) ([]Message, error)
 	// Close removes everything Open created. It is idempotent and takes
 	// its own context, because the run's context is already cancelled

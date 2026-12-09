@@ -107,8 +107,18 @@ func (m *Model) header() string {
 	if m.skipped > 0 {
 		counts += fmt.Sprintf(" · %d unreadable", m.skipped)
 	}
+	switch m.gaps {
+	case 0:
+	case 1:
+		counts += " · 1 gap"
+	default:
+		counts += fmt.Sprintf(" · %d gaps", m.gaps)
+	}
 	state := "● live"
-	if !m.follow {
+	switch {
+	case m.away:
+		state = "◌ reconnecting"
+	case !m.follow:
 		state = "‖ paused"
 	}
 	right := counts + "  " + state + " "
@@ -118,7 +128,10 @@ func (m *Model) header() string {
 	}
 	left = fit(left, room-1) + " "
 	stateColour := green
-	if !m.follow {
+	switch {
+	case m.away:
+		stateColour = red
+	case !m.follow:
 		stateColour = orange
 	}
 	return m.paint(accent, left[:len(" evic")]) + left[len(" evic"):] + counts + "  " + m.paint(stateColour, state) + " "

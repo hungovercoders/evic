@@ -5,12 +5,14 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/hungovercoders/evic/internal/broker"
@@ -41,9 +43,17 @@ func loadContracts(dir string) (*contracts.Set, error) {
 	return set, nil
 }
 
+// The waits between attempts to reconnect: the first, and the longest
+// it doubles up to.
+const (
+	retryFirst = 250 * time.Millisecond
+	retryMost  = 5 * time.Second
+)
+
 // pump moves events from the adapter into the store until ctx ends,
 // telling heard about each one. A message evic cannot read is reported
-// and skipped: one bad event must not end a test run.
+// and skipped: one bad event must not end a test run. It returns the
+// adapter's own error when listening stops, and nil when ctx ended.
 func (a *App) pump(ctx context.Context, adapter broker.Adapter, set *contracts.Set, st *store.Store, heard func(store.Record), skipped func(error)) error {
 	for {
 		msgs, err := adapter.Receive(ctx)
@@ -51,7 +61,7 @@ func (a *App) pump(ctx context.Context, adapter broker.Adapter, set *contracts.S
 			if ctx.Err() != nil {
 				return nil
 			}
-			return failf(CodeListen, "%s: %w", adapter.Name(), err)
+			return err
 		}
 		for _, m := range msgs {
 			ev, err := envelope.Read(m)
@@ -63,6 +73,117 @@ func (a *App) pump(ctx context.Context, adapter broker.Adapter, set *contracts.S
 			heard(st.Add(ev, valid, problems))
 		}
 	}
+}
+
+// link is the adapter a run is listening with, which --reconnect
+// replaces when its connection ends.
+type link struct {
+	mu      sync.Mutex
+	adapter broker.Adapter
+}
+
+func (k *link) get() broker.Adapter {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.adapter
+}
+
+func (k *link) set(adapter broker.Adapter) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.adapter = adapter
+}
+
+// follow pumps events until ctx ends. When the adapter stops and
+// --reconnect was given, it opens another in its place and carries on,
+// with the store told of the stretch nothing was heard in; otherwise,
+// or when that takes longer than --reconnect allows, the run is over.
+func (a *App) follow(ctx context.Context, l listening, k *link, st *store.Store, srv *server.Server) error {
+	for {
+		adapter := k.get()
+		err := a.pump(ctx, adapter, l.set, st, l.heard, l.skipped)
+		if err == nil {
+			return nil
+		}
+		if l.reconnect <= 0 {
+			return failf(CodeListen, "%s: %w", adapter.Name(), err)
+		}
+		lost := time.Now()
+		st.Lost(lost)
+		srv.Away(true)
+		l.lost(adapter.Name(), err)
+		resumed, failed := a.reopen(ctx, l, k, lost.Add(l.reconnect))
+		if ctx.Err() != nil {
+			return nil
+		}
+		if failed != nil {
+			return failf(CodeListen, "%s: %w; reconnecting for %s did not bring it back: %w", adapter.Name(), err, l.reconnect, failed)
+		}
+		back := time.Now()
+		if resumed {
+			st.Resumed()
+		} else {
+			st.Recovered(back)
+		}
+		srv.Away(false)
+		l.back(adapter.Name(), back.Sub(lost), resumed)
+	}
+}
+
+// reopen closes the link's adapter and opens another like it, trying
+// until the deadline. It reports whether the new one took up where the
+// old one stopped, which Kafka can: its offsets say where that was.
+func (a *App) reopen(ctx context.Context, l listening, k *link, deadline time.Time) (resumed bool, err error) {
+	old := k.get()
+	a.closeAdapter(old)
+	from := l.source
+	if cluster, ok := old.(*kafka.Adapter); ok {
+		from.resume = cluster.Position()
+	}
+	for wait := retryFirst; ; wait = min(wait*2, retryMost) {
+		next, _, err := from.adapter()
+		if err != nil {
+			return false, err
+		}
+		attempt, cancel := context.WithDeadline(ctx, deadline)
+		err = next.Open(attempt)
+		cancel()
+		if err == nil {
+			k.set(next)
+			return from.resume != nil, nil
+		}
+		if ctx.Err() != nil || time.Now().Add(wait).After(deadline) {
+			return false, err
+		}
+		select {
+		case <-ctx.Done():
+			return false, err
+		case <-time.After(wait):
+		}
+	}
+}
+
+// sayLost and sayBack are what serve and tail print, on stderr, when the
+// connection ends and when it is back.
+func (a *App) sayLost(adapter string, err error) {
+	if a.json {
+		_ = json.NewEncoder(a.Stderr).Encode(map[string]any{"reconnecting": true, "adapter": adapter, "reason": err.Error()})
+		return
+	}
+	fmt.Fprintf(a.Stderr, "evic: %s: %v; reconnecting\n", adapter, err)
+}
+
+func (a *App) sayBack(adapter string, away time.Duration, resumed bool) {
+	away = away.Round(time.Millisecond)
+	if a.json {
+		_ = json.NewEncoder(a.Stderr).Encode(map[string]any{"reconnected": true, "adapter": adapter, "away": away.String(), "missed": !resumed})
+		return
+	}
+	if resumed {
+		fmt.Fprintf(a.Stderr, "evic: %s: listening again after %s, from where it stopped: nothing was missed\n", adapter, away)
+		return
+	}
+	fmt.Fprintf(a.Stderr, "evic: %s: listening again after %s; events published meanwhile were not heard\n", adapter, away)
 }
 
 // closeAdapter removes what the adapter created, on a context of its own:
@@ -88,6 +209,16 @@ type source struct {
 	rabbit   string   // a RabbitMQ broker's address
 	exchange []string // the RabbitMQ exchanges to bind to
 	keys     []string // the binding keys; none is "#"
+	// resume is where an earlier Kafka adapter stopped, for the one
+	// that replaces it.
+	resume *kafka.Position
+}
+
+// reconnects reports whether the source has a connection to lose:
+// NATS, Kafka and RabbitMQ. Deliveries over HTTP have none, and the
+// EventBridge adapter polls, and tries a failed poll again itself.
+func (s source) reconnects() bool {
+	return s.nats != "" || s.kafka != "" || s.rabbit != ""
 }
 
 // what names the source for the line tail prints when it starts. It
@@ -156,7 +287,7 @@ func (s source) kafkaAdapter() (broker.Adapter, http.Handler, error) {
 	case len(s.topics) == 0:
 		return nil, nil, usagef(CodeKafka, "--kafka needs to know what to read: give --topic as well")
 	}
-	cluster, err := kafka.New(kafka.Options{Brokers: s.kafka, Topics: s.topics})
+	cluster, err := kafka.New(kafka.Options{Brokers: s.kafka, Topics: s.topics, Resume: s.resume})
 	if err != nil {
 		return nil, nil, usagef(CodeKafka, "--kafka: %v", err)
 	}
@@ -223,6 +354,14 @@ type listening struct {
 	// skipped is told about a message evic could not read; nil says so
 	// on stderr.
 	skipped func(error)
+	// reconnect is how long to keep trying to listen again when the
+	// connection to the bus ends; zero is not at all.
+	reconnect time.Duration
+	// lost is told when the connection ended and why, and back when
+	// evic is listening again, how long it was away and whether it took
+	// up where it stopped; nil says so on stderr.
+	lost func(adapter string, err error)
+	back func(adapter string, away time.Duration, resumed bool)
 	// ctx, when set, ends the run when it ends, as well as Ctrl-C.
 	ctx context.Context
 	// publish, when set, runs beside the listening once events will be
@@ -230,9 +369,24 @@ type listening struct {
 	publish func(ctx context.Context, url string)
 }
 
+// reconnectable holds --reconnect to a length of time, and to a source
+// that has a connection to make again.
+func (l listening) reconnectable() error {
+	switch {
+	case l.reconnect < 0:
+		return usagef(CodeFlag, "--reconnect must be a length of time such as 30s, not less than none")
+	case l.reconnect > 0 && !l.source.reconnects():
+		return usagef(CodeFlag, "--reconnect is for --nats, --kafka and --rabbitmq, which have a connection to lose")
+	}
+	return nil
+}
+
 // listen opens the adapter, serves HTTP and pumps events until the
 // context ends (Ctrl-C) or something fails, then cleans up.
 func (a *App) listen(l listening) error {
+	if err := l.reconnectable(); err != nil {
+		return err
+	}
 	adapter, ingest, err := l.source.adapter()
 	if err != nil {
 		return err
@@ -244,6 +398,9 @@ func (a *App) listen(l listening) error {
 	}
 	if l.skipped == nil {
 		l.skipped = func(err error) { fmt.Fprintf(a.Stderr, "skipped a message: %v\n", err) }
+	}
+	if l.lost == nil {
+		l.lost, l.back = a.sayLost, a.sayBack
 	}
 
 	st := store.New(l.buffer)
@@ -263,7 +420,8 @@ func (a *App) listen(l listening) error {
 		}
 		return failf(CodeOpen, "%s: %w", adapter.Name(), err)
 	}
-	defer a.closeAdapter(adapter)
+	k := &link{adapter: adapter}
+	defer func() { a.closeAdapter(k.get()) }()
 	srv.Ready()
 	l.started("http://"+ln.Addr().String(), adapter.Name())
 	if l.publish != nil {
@@ -274,7 +432,7 @@ func (a *App) listen(l listening) error {
 	}
 
 	pumped := make(chan error, 1)
-	go func() { pumped <- a.pump(ctx, adapter, l.set, st, l.heard, l.skipped) }()
+	go func() { pumped <- a.follow(ctx, l, k, st, srv) }()
 	select {
 	case err = <-pumped:
 	case err = <-served:

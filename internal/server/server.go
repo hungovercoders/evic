@@ -34,11 +34,16 @@ type Server struct {
 	Ingest http.Handler
 
 	ready atomic.Bool
+	away  atomic.Bool
 }
 
 // Ready marks the adapter as listening: /v1/health answers 503 until it
 // is called.
 func (s *Server) Ready() { s.ready.Store(true) }
+
+// Away marks the adapter as reconnecting, or as listening again:
+// /v1/health answers 503 while it is.
+func (s *Server) Away(away bool) { s.away.Store(away) }
 
 // Handler returns the API's routes.
 func (s *Server) Handler() http.Handler {
@@ -62,6 +67,14 @@ type eventsBody struct {
 	Cursor string      `json:"cursor"`
 	Events []Event     `json:"events"`
 	Absent *absentBody `json:"absent,omitempty"`
+	Gaps   []gapBody   `json:"gaps,omitempty"`
+}
+
+// gapBody is a stretch evic was not listening; To is left out while it
+// is still away.
+type gapBody struct {
+	From string `json:"from"`
+	To   string `json:"to,omitempty"`
 }
 
 // Event is one event as the API, and evic tail, write it.
@@ -194,15 +207,16 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request, req request) {
 
 	var (
 		records []store.Record
+		gaps    []store.Gap
 		body    eventsBody
 		err     error
 	)
 	if window > 0 {
 		var held bool
-		records, body.Cursor, held, err = s.Store.Absent(r.Context(), q, window)
+		records, body.Cursor, gaps, held, err = s.Store.Absent(r.Context(), q, window)
 		body.Absent = &absentBody{Window: window.String(), Held: held}
 	} else {
-		records, body.Cursor, err = s.Store.Find(q)
+		records, body.Cursor, gaps, err = s.Store.Find(q)
 	}
 	switch {
 	case errors.Is(err, store.ErrCursor):
@@ -210,13 +224,43 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request, req request) {
 		return
 	case err != nil:
 		return // the caller went away during an absent window
+	case window > 0 && len(records) == 0 && len(gaps) > 0:
+		// Nothing matched, but evic was away for part of what was asked
+		// about: "nothing was published" is not something it can say.
+		fail(w, http.StatusServiceUnavailable, "gap", "", "evic was not listening "+span(gaps[len(gaps)-1])+": it cannot say that nothing was published")
+		return
 	}
+	body.Gaps = gapsOf(gaps)
 	body.Count = len(records)
 	body.Events = make([]Event, len(records))
 	for i, rec := range records {
 		body.Events[i] = EventOf(rec)
 	}
 	write(w, http.StatusOK, body)
+}
+
+// gapsOf renders the gaps an answer covers; none is no field at all.
+func gapsOf(gaps []store.Gap) []gapBody {
+	var out []gapBody
+	for _, g := range gaps {
+		gap := gapBody{From: stamp(g.From)}
+		if !g.To.IsZero() {
+			gap.To = stamp(g.To)
+		}
+		out = append(out, gap)
+	}
+	return out
+}
+
+// stamp writes a time as the API does: RFC 3339, UTC.
+func stamp(t time.Time) string { return t.UTC().Format(time.RFC3339) }
+
+// span says when a gap was, for a message.
+func span(g store.Gap) string {
+	if g.To.IsZero() {
+		return "from " + stamp(g.From) + " and is still reconnecting"
+	}
+	return "from " + stamp(g.From) + " to " + stamp(g.To)
 }
 
 // EventOf renders a stored event.
@@ -227,8 +271,11 @@ func EventOf(rec store.Record) Event {
 func (s *Server) health(w http.ResponseWriter, _ *http.Request) {
 	body := healthBody{Status: "ok", Version: s.Version, Adapter: s.Adapter, Buffered: s.Store.Len()}
 	status := http.StatusOK
-	if !s.ready.Load() {
+	switch {
+	case !s.ready.Load():
 		body.Status, status = "starting", http.StatusServiceUnavailable
+	case s.away.Load():
+		body.Status, status = "reconnecting", http.StatusServiceUnavailable
 	}
 	write(w, status, body)
 }

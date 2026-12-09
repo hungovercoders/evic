@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -15,6 +16,7 @@ func (a *App) uiCmd() *cobra.Command {
 	var (
 		addr, contractsDir string
 		from               source
+		reconnect          time.Duration
 		buffer             int
 	)
 	cmd := &cobra.Command{
@@ -51,7 +53,7 @@ In a script or a pipeline use serve, or tail for JSON lines.`,
 			if err != nil {
 				return err
 			}
-			return a.watch(out, listening{source: from, addr: addr, set: set, buffer: buffer})
+			return a.watch(out, listening{source: from, reconnect: reconnect, addr: addr, set: set, buffer: buffer})
 		},
 	}
 	cmd.Flags().StringVar(&from.bus, "bus", "", "listen on this EventBridge bus (a name or an ARN) instead of POST /v1/ingest")
@@ -63,6 +65,7 @@ In a script or a pipeline use serve, or tail for JSON lines.`,
 	cmd.Flags().StringVar(&from.rabbit, "rabbitmq", "", "listen on this RabbitMQ broker (amqp://host:port/vhost or amqps://host:port/vhost) instead of POST /v1/ingest")
 	cmd.Flags().StringArrayVar(&from.exchange, "exchange", nil, "RabbitMQ exchange to bind a queue of evic's own to; repeat for more (with --rabbitmq)")
 	cmd.Flags().StringArrayVar(&from.keys, "routing-key", nil, "binding key for each exchange, * and # allowed; repeat for more (with --rabbitmq; default #, every message on a topic exchange)")
+	cmd.Flags().DurationVar(&reconnect, "reconnect", 0, "keep trying this long to listen again when the connection to NATS, Kafka or RabbitMQ ends, such as 30s; the default is to stop with E203")
 	cmd.Flags().StringVar(&addr, "addr", DefaultAddr, "address to listen on (port 0 picks a free one)")
 	cmd.Flags().StringVar(&contractsDir, "contracts", "", "directory of AsyncAPI 3 documents to validate payloads against")
 	cmd.Flags().IntVar(&buffer, "buffer", 1000, "how many events to keep; the oldest are dropped first")
@@ -96,6 +99,8 @@ func (a *App) watch(out *os.File, l listening) error {
 	}
 	l.heard = func(rec store.Record) { send(ui.Heard{Record: rec}) }
 	l.skipped = func(err error) { send(ui.Skipped{Err: err}) }
+	l.lost = func(string, error) { send(ui.Away{}) }
+	l.back = func(_ string, _ time.Duration, resumed bool) { send(ui.Back{Missed: !resumed}) }
 	listened := make(chan error, 1)
 	go func() {
 		listened <- a.listen(l)

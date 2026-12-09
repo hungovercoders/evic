@@ -97,6 +97,14 @@ func (c *Cluster) Move(topic string) {
 	c.wake()
 }
 
+// Settle ends a move: the topic's leaders lead it again.
+func (c *Cluster) Settle(topic string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.moved, topic)
+	c.wake()
+}
+
 // Drop ends every connection, as a broker going away would.
 func (c *Cluster) Drop() {
 	c.mu.Lock()

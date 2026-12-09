@@ -214,6 +214,75 @@ func TestReceiveFailsWhenTheClusterChanges(t *testing.T) {
 	}
 }
 
+// An adapter given the position another stopped at reads on from there:
+// what was produced while neither was connected is caught, once.
+func TestResumesFromWhereAnotherStopped(t *testing.T) {
+	k := cluster(t, kafkatest.Config{Topics: map[string]int{"payments": 2}, Brokers: 2})
+	first := open(t, Options{Brokers: k.Addr()})
+	k.Publish("payments", 0, "before")
+	if got := bodies(receive(t, first, 1)); got != "before" {
+		t.Fatalf("got %q", got)
+	}
+	if first.Position() != nil {
+		t.Error("a position before Close: the offsets are still moving")
+	}
+	// Read by the adapter or not when it closes, this one is not lost.
+	k.Publish("payments", 1, "unclaimed")
+	k.Drop()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	var early []broker.Message
+	for {
+		msgs, err := first.Receive(ctx)
+		if err != nil {
+			break
+		}
+		early = append(early, msgs...)
+	}
+	if err := first.Close(ctx); err != nil {
+		t.Fatal(err)
+	}
+	pos := first.Position()
+	if pos == nil {
+		t.Fatal("no position after Close")
+	}
+
+	k.Publish("payments", 0, "while-away-0")
+	k.Publish("payments", 1, "while-away-1")
+	second := open(t, Options{Brokers: k.Addr(), Resume: pos})
+	k.Publish("payments", 0, "after")
+	got := append(early, receive(t, second, 4-len(early))...)
+	if want := "after unclaimed while-away-0 while-away-1"; bodies(got) != want {
+		t.Errorf("across the two adapters: %q, want %q", bodies(got), want)
+	}
+
+	// Opening again from the same position repeats it: a failed attempt
+	// to reconnect must not use the position up.
+	third := open(t, Options{Brokers: k.Addr(), Resume: pos})
+	if n := len(receive(t, third, 4-len(early))); n != 4-len(early) {
+		t.Errorf("the position gave %d messages the second time", n)
+	}
+}
+
+// A moved leader is found again by an adapter that resumes.
+func TestResumesAfterTheLeaderMoved(t *testing.T) {
+	k := cluster(t, kafkatest.Config{})
+	first := open(t, Options{Brokers: k.Addr()})
+	k.Move("payments")
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if _, err := first.Receive(ctx); err == nil {
+		t.Fatal("no error after the leader moved")
+	}
+	_ = first.Close(ctx)
+	k.Settle("payments")
+	k.Publish("payments", 0, "moved")
+	second := open(t, Options{Brokers: k.Addr(), Resume: first.Position()})
+	if got := bodies(receive(t, second, 1)); got != "moved" {
+		t.Errorf("got %q", got)
+	}
+}
+
 func TestReceiveAndCloseEnd(t *testing.T) {
 	k := cluster(t, kafkatest.Config{})
 	a := open(t, Options{Brokers: k.Addr()})

@@ -31,7 +31,8 @@ type Info struct {
 }
 
 // Msg is something that happened: a Key, a Heard event, a Skipped
-// message, or the terminal's size.
+// message, the connection going Away and coming Back, or the terminal's
+// size.
 type Msg any
 
 // Heard is an event evic caught.
@@ -39,6 +40,14 @@ type Heard struct{ Record store.Record }
 
 // Skipped is a message evic could not read as an event.
 type Skipped struct{ Err error }
+
+// Away says the connection to the bus ended and evic is reconnecting;
+// Back says it is listening again, and whether it missed what was
+// published meanwhile.
+type (
+	Away struct{}
+	Back struct{ Missed bool }
+)
 
 type sizeMsg struct{ width, height int }
 
@@ -75,6 +84,8 @@ type Model struct {
 	invalidOnly bool
 
 	heard, invalid, skipped int
+	away                    bool // reconnecting
+	gaps                    int  // stretches in which events were missed
 }
 
 // New is a model with nothing heard yet.
@@ -94,6 +105,13 @@ func (m *Model) Update(msg Msg) (quit bool) {
 		m.add(msg.Record)
 	case Skipped:
 		m.skipped++
+	case Away:
+		m.away = true
+	case Back:
+		m.away = false
+		if msg.Missed {
+			m.gaps++
+		}
 	case Key:
 		if m.typing {
 			m.edit(msg)

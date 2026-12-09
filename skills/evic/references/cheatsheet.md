@@ -16,6 +16,7 @@ evic serve --kafka localhost:9092 --topic payments   # read Kafka topics instead
 evic serve --rabbitmq amqp://localhost --exchange payments   # bind a queue to RabbitMQ exchanges instead
 evic serve --contracts ./asyncapi            # check each payload against its AsyncAPI 3 message
 evic serve --addr 127.0.0.1:0 --json         # a free port; the first stderr line is {"listening": …}
+evic serve --nats nats://localhost:4222 --reconnect 30s   # ride out a lost connection; gaps are reported
 evic ui                                      # serve, with a screen: watch events arrive (needs a terminal)
 evic demo                                    # try it with no setup: a made-up service publishes events to it
 evic demo --ui                               # the same, on the screen
@@ -53,6 +54,7 @@ curl 'http://127.0.0.1:4010/v1/events?type=PaymentFailed&absent=3s'     # watch:
 | `events[].data` | The payload, whatever envelope carried it |
 | `events[].valid` | `true`, `false` or `null` (no contract for the type); `errors` says why |
 | `absent.held` | `true` when the window passed with no match |
+| `gaps` | With `--reconnect`: when evic was not listening. An `absent` window over one is `503`, code `gap` |
 
 A `where` path starts with `id`, `type`, `source`, `time` or `data`:
 `data.customer.id:c-9`, `data.lines[0].sku:A1`. Values with a colon or

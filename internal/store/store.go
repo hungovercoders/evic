@@ -55,7 +55,25 @@ type Store struct {
 	mu      sync.Mutex
 	records []Record
 	last    uint64
-	changed chan struct{} // closed and replaced on every Add
+	named   uint64 // how many events have been heard: evic-<n> for one with no id
+	gaps    []gap
+	changed chan struct{} // closed and replaced on every Add, Lost and Recovered
+}
+
+// Gap is a stretch evic was not listening: its connection to the bus had
+// ended and it was reconnecting. What was published in it was not heard.
+type Gap struct {
+	// From is when evic noticed the connection had ended.
+	From time.Time
+	// To is when it was listening again; zero while it is still away.
+	To time.Time
+}
+
+// gap is a Gap and where it fell among the events: after the one
+// numbered after.
+type gap struct {
+	Gap
+	after uint64
 }
 
 // New returns a store that keeps the latest capacity events.
@@ -80,8 +98,9 @@ func (s *Store) Add(ev envelope.Event, valid *bool, problems []contracts.Problem
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.last++
+	s.named++
 	if ev.ID == "" {
-		ev.ID = "evic-" + strconv.FormatUint(s.last, 10)
+		ev.ID = "evic-" + strconv.FormatUint(s.named, 10)
 	}
 	if problems == nil {
 		problems = []contracts.Problem{}
@@ -94,8 +113,7 @@ func (s *Store) Add(ev envelope.Event, valid *bool, problems []contracts.Problem
 	if over := len(s.records) - s.capacity; over > 0 {
 		s.records = append(s.records[:0:0], s.records[over:]...)
 	}
-	close(s.changed)
-	s.changed = make(chan struct{})
+	s.wake()
 	return rec
 }
 
@@ -106,42 +124,103 @@ func (s *Store) Len() int {
 	return len(s.records)
 }
 
-// Find returns the matching events, oldest first, and the cursor that
-// excludes everything heard so far.
-func (s *Store) Find(q Query) ([]Record, string, error) {
+// Lost opens a gap: evic has stopped listening and is trying to again.
+func (s *Store) Lost(at time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.away() {
+		return
+	}
+	s.gaps = append(s.gaps, gap{Gap: Gap{From: at}, after: s.last})
+	s.wake()
+}
+
+// Recovered closes the open gap: evic is listening again, and missed
+// whatever was published since Lost. A cursor taken from now on is past
+// the gap, so the sequence moves on even though no event arrived.
+func (s *Store) Recovered(at time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.away() {
+		return
+	}
+	s.gaps[len(s.gaps)-1].To = at
+	s.last++
+	s.wake()
+}
+
+// Resumed forgets the open gap: evic is listening again from where it
+// stopped, so nothing was missed.
+func (s *Store) Resumed() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.away() {
+		return
+	}
+	s.gaps = s.gaps[:len(s.gaps)-1]
+	s.wake()
+}
+
+// away reports whether a gap is open.
+func (s *Store) away() bool {
+	return len(s.gaps) > 0 && s.gaps[len(s.gaps)-1].To.IsZero()
+}
+
+func (s *Store) wake() {
+	close(s.changed)
+	s.changed = make(chan struct{})
+}
+
+// missed is the gaps a question asked since a cursor covers: those that
+// began at or after it, the open one included.
+func (s *Store) missed(since uint64) []Gap {
+	var out []Gap
+	for _, g := range s.gaps {
+		if g.after >= since {
+			out = append(out, g.Gap)
+		}
+	}
+	return out
+}
+
+// Find returns the matching events, oldest first, the cursor that
+// excludes everything heard so far, and the gaps the question covers.
+func (s *Store) Find(q Query) ([]Record, string, []Gap, error) {
 	since, err := s.parseCursor(q.Since)
 	if err != nil {
-		return nil, "", err
+		return nil, "", nil, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.match(q, since), s.cursor(), nil
+	return s.match(q, since), s.cursor(), s.missed(since), nil
 }
 
 // Absent watches for a matching event for the length of the window. It
 // returns as soon as one is heard, an event already held included, with
-// held false; held is true when the window passed without one.
-func (s *Store) Absent(ctx context.Context, q Query, window time.Duration) (events []Record, cursor string, held bool, err error) {
+// held false; held is true when the window passed without one. It also
+// returns, with held false, as soon as the question covers a gap: evic
+// cannot say nothing was published while it was not listening.
+func (s *Store) Absent(ctx context.Context, q Query, window time.Duration) (events []Record, cursor string, gaps []Gap, held bool, err error) {
 	since, err := s.parseCursor(q.Since)
 	if err != nil {
-		return nil, "", false, err
+		return nil, "", nil, false, err
 	}
 	timer := time.NewTimer(window)
 	defer timer.Stop()
 	for {
 		s.mu.Lock()
-		events, cursor = s.match(q, since), s.cursor()
+		events, cursor, gaps = s.match(q, since), s.cursor(), s.missed(since)
 		changed := s.changed
 		s.mu.Unlock()
-		if len(events) > 0 {
-			return events, cursor, false, nil
+		if len(events) > 0 || len(gaps) > 0 {
+			return events, cursor, gaps, false, nil
 		}
 		select {
 		case <-changed:
 		case <-timer.C:
-			return events, cursor, true, nil
+			return events, cursor, nil, true, nil
 		case <-ctx.Done():
-			return events, cursor, false, ctx.Err()
+			return events, cursor, nil, false, ctx.Err()
 		}
 	}
 }
