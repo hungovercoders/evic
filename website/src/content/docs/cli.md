@@ -14,6 +14,7 @@ ground, [the last section](#commands-and-flags) is generated from it, and
 
 ```sh
 evic serve [--bus name [--pattern file]] [--addr 127.0.0.1:4010] [--contracts dir] [--buffer 1000] [--quiet]
+evic serve --sns topic-arn [--addr …] [--contracts dir] [--buffer 1000] [--quiet]
 evic serve --nats url [--subject subject]... [--reconnect 30s] [--addr …] [--contracts dir] [--buffer 1000] [--quiet]
 evic serve --kafka brokers --topic topic... [--reconnect 30s] [--addr …] [--contracts dir] [--buffer 1000] [--quiet]
 evic serve --rabbitmq url --exchange exchange... [--routing-key key]... [--reconnect 30s] [--addr …] [--contracts dir] [--buffer 1000] [--quiet]
@@ -26,6 +27,7 @@ interrupted, then cleans up and exits `0`.
 | --- | --- | --- |
 | `--bus` | none | Listen on this Amazon EventBridge bus, by name or ARN, instead of `POST /v1/ingest`. See [Listening on a bus](#listening-on-a-bus) |
 | `--pattern` | every event | A file holding an [EventBridge event pattern](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-patterns.html); only matching events are caught. Needs `--bus` |
+| `--sns` | none | Listen on this Amazon SNS topic, by its ARN, instead of `POST /v1/ingest`. See [Listening on an SNS topic](#listening-on-an-sns-topic) |
 | `--nats` | none | Listen on this NATS server (`nats://host:port` or `tls://host:port`) instead of `POST /v1/ingest`. See [Listening on NATS](#listening-on-nats) |
 | `--subject` | every subject | A NATS subject to listen on, wildcards allowed; repeat it for more. Needs `--nats` |
 | `--kafka` | none | Read from this Kafka cluster (`host:port` or `tls://host:port`, comma-separated) instead of `POST /v1/ingest`. See [Listening on Kafka](#listening-on-kafka) |
@@ -45,10 +47,10 @@ with the reason when a contract covers it. On a terminal those lines
 are coloured (set `NO_COLOR` to stop it). With `--json` each of those is
 a JSON object instead, the first being
 `{"listening": "http://127.0.0.1:4010", "adapter": "webhook", "contracts": [...]}`;
-`adapter` is `eventbridge` with `--bus`, `nats` with `--nats`, `kafka`
+`adapter` is `eventbridge` with `--bus`, `sns` with `--sns`, `nats` with `--nats`, `kafka`
 with `--kafka` and `rabbitmq` with `--rabbitmq`. That line is written only once events will be caught.
 
-Without `--bus`, `--nats`, `--kafka` or `--rabbitmq`, events reach it at
+Without `--bus`, `--sns`, `--nats`, `--kafka` or `--rabbitmq`, events reach it at
 `POST /v1/ingest`: see [Ingest](http-api.md#ingest). With any of them
 there is no `/v1/ingest`.
 
@@ -112,6 +114,63 @@ The permissions it needs, and nothing wider:
 `payments` is the bus; on the default bus a rule's ARN is
 `rule/evic-*`. `events:PutEvents` is for the probe. The queue's policy
 lets `events.amazonaws.com` send to it only on behalf of evic's own rule.
+
+## Listening on an SNS topic
+
+A topic cannot be read either. So `--sns` creates an SQS queue named
+`evic-<8 hex digits>`, subscribes it to the topic, long-polls the queue,
+and removes the subscription and the queue when evic stops, as on a bus.
+Killed outright it cannot, so look for `evic-` among the SQS queues and
+the topic's subscriptions.
+
+```sh
+evic serve --sns arn:aws:sns:eu-west-2:123456789012:orders
+```
+
+The topic is named by its ARN, which says whose account and which region
+it is in; `AWS_REGION` must be that region. AWS is found as it is for
+[a bus](#listening-on-a-bus), with `AWS_ENDPOINT_URL_SNS` for an
+emulator's SNS.
+
+The subscription asks for [raw delivery](https://docs.aws.amazon.com/sns/latest/dg/sns-large-payload-raw-message-delivery.html),
+so evic reads what was published and not SNS's notification around it:
+
+- A CloudEvent or an EventBridge event (a rule with the topic as its
+  target) is read as one.
+- A message whose attributes are `ce-specversion`, `ce-type` and the
+  rest is a CloudEvent in binary mode.
+- Anything else is read whole as the payload, with the topic's name as
+  its `type`.
+
+What it does not do:
+
+- **No probe.** evic is ready once SNS has accepted the subscription. It
+  does not publish to the topic to prove it, because every other
+  subscriber would receive that message.
+- **No filter policy.** Every message on the topic is caught; narrow
+  with `type` and `where` when asking.
+- **Ten attributes.** SNS does not deliver a message with more than ten
+  attributes to a raw subscription, so evic never sees one.
+- A FIFO topic (`….fifo`) gets a FIFO queue.
+
+The permissions it needs, and nothing wider:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Effect": "Allow", "Action": ["sns:Subscribe", "sns:Unsubscribe"], "Resource": "arn:aws:sns:*:*:orders" },
+    {
+      "Effect": "Allow",
+      "Action": ["sqs:CreateQueue", "sqs:GetQueueAttributes", "sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:DeleteQueue"],
+      "Resource": "arn:aws:sqs:*:*:evic-*"
+    }
+  ]
+}
+```
+
+The queue's policy lets `sns.amazonaws.com` send to it only on behalf of
+that topic.
 
 ## Listening on NATS
 
@@ -656,6 +715,7 @@ evic serve [flags]
 | `--rabbitmq` |  | listen on this RabbitMQ broker (amqp://host:port/vhost or amqps://host:port/vhost) instead of POST /v1/ingest |
 | `--reconnect` | `0s` | keep trying this long to listen again when the connection to NATS, Kafka or RabbitMQ ends, such as 30s; the default is to stop with E203 |
 | `--routing-key` | `[]` | binding key for each exchange, * and # allowed; repeat for more (with --rabbitmq; default #, every message on a topic exchange) |
+| `--sns` |  | listen on this Amazon SNS topic (its ARN) instead of POST /v1/ingest |
 | `--subject` | `[]` | NATS subject to listen on, wildcards allowed; repeat for more (with --nats; default every subject) |
 | `--topic` | `[]` | Kafka topic to read, from where it ends now; repeat for more (with --kafka) |
 
@@ -699,6 +759,7 @@ evic tail [bus] [flags]
 | `--rabbitmq` |  | listen on this RabbitMQ broker (amqp://host:port/vhost or amqps://host:port/vhost) instead of a bus or POST /v1/ingest |
 | `--reconnect` | `0s` | keep trying this long to listen again when the connection to NATS, Kafka or RabbitMQ ends, such as 30s; the default is to stop with E203 |
 | `--routing-key` | `[]` | binding key for each exchange, * and # allowed; repeat for more (with --rabbitmq; default #, every message on a topic exchange) |
+| `--sns` |  | listen on this Amazon SNS topic (its ARN) instead of a bus or POST /v1/ingest |
 | `--subject` | `[]` | NATS subject to listen on, wildcards allowed; repeat for more (with --nats; default every subject) |
 | `--topic` | `[]` | Kafka topic to read, from where it ends now; repeat for more (with --kafka) |
 
@@ -723,6 +784,7 @@ evic ui [flags]
 | `--rabbitmq` |  | listen on this RabbitMQ broker (amqp://host:port/vhost or amqps://host:port/vhost) instead of POST /v1/ingest |
 | `--reconnect` | `0s` | keep trying this long to listen again when the connection to NATS, Kafka or RabbitMQ ends, such as 30s; the default is to stop with E203 |
 | `--routing-key` | `[]` | binding key for each exchange, * and # allowed; repeat for more (with --rabbitmq; default #, every message on a topic exchange) |
+| `--sns` |  | listen on this Amazon SNS topic (its ARN) instead of POST /v1/ingest |
 | `--subject` | `[]` | NATS subject to listen on, wildcards allowed; repeat for more (with --nats; default every subject) |
 | `--topic` | `[]` | Kafka topic to read, from where it ends now; repeat for more (with --kafka) |
 

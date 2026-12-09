@@ -20,6 +20,7 @@ import (
 	"github.com/hungovercoders/evic/internal/broker/kafka"
 	"github.com/hungovercoders/evic/internal/broker/nats"
 	"github.com/hungovercoders/evic/internal/broker/rabbitmq"
+	"github.com/hungovercoders/evic/internal/broker/sns"
 	"github.com/hungovercoders/evic/internal/broker/webhook"
 	"github.com/hungovercoders/evic/internal/contracts"
 	"github.com/hungovercoders/evic/internal/envelope"
@@ -196,12 +197,13 @@ func (a *App) closeAdapter(adapter broker.Adapter) {
 	}
 }
 
-// source says where events come from: an EventBridge bus, a NATS server,
-// a Kafka cluster, a RabbitMQ broker, or deliveries over HTTP when none
-// is named.
+// source says where events come from: an EventBridge bus, an SNS topic,
+// a NATS server, a Kafka cluster, a RabbitMQ broker, or deliveries over
+// HTTP when none is named.
 type source struct {
 	bus      string
 	pattern  string   // a file holding an EventBridge event pattern
+	sns      string   // an SNS topic's ARN
 	nats     string   // a NATS server's address
 	subjects []string // the NATS subjects to listen on; none is all of them
 	kafka    string   // a Kafka cluster's brokers
@@ -216,7 +218,8 @@ type source struct {
 
 // reconnects reports whether the source has a connection to lose:
 // NATS, Kafka and RabbitMQ. Deliveries over HTTP have none, and the
-// EventBridge adapter polls, and tries a failed poll again itself.
+// EventBridge and SNS adapters poll, and try a failed poll again
+// themselves.
 func (s source) reconnects() bool {
 	return s.nats != "" || s.kafka != "" || s.rabbit != ""
 }
@@ -229,6 +232,8 @@ func (s source) what(url string) string {
 		return "RabbitMQ " + strings.Join(s.exchange, " ")
 	case s.bus != "":
 		return "the bus " + s.bus
+	case s.sns != "":
+		return "the topic " + s.sns
 	case s.kafka != "":
 		return "Kafka " + strings.Join(s.topics, " ")
 	case s.nats != "":
@@ -254,6 +259,26 @@ func (s source) natsAdapter() (broker.Adapter, http.Handler, error) {
 		return nil, nil, usagef(CodeNATS, "--nats: %v", err)
 	}
 	return server, nil, nil
+}
+
+// snsAdapter builds the adapter for --sns.
+func (s source) snsAdapter() (broker.Adapter, http.Handler, error) {
+	switch {
+	case s.bus != "" || s.nats != "" || s.kafka != "" || s.rabbit != "":
+		return nil, nil, usagef(CodeSNS, "--sns was given with a bus, --nats, --kafka or --rabbitmq: evic listens to one of them")
+	case s.pattern != "":
+		return nil, nil, usagef(CodePattern, "--pattern filters an EventBridge bus: with --sns, every message on the topic is caught")
+	case len(s.subjects) > 0 || len(s.topics) > 0 || len(s.exchange) > 0 || len(s.keys) > 0:
+		return nil, nil, usagef(CodeSNS, "--subject, --topic, --exchange and --routing-key choose on other buses: --sns names the one topic to listen to")
+	}
+	if _, _, err := sns.Check(s.sns); err != nil {
+		return nil, nil, usagef(CodeSNS, "--sns: %v", err)
+	}
+	topic, err := sns.New(sns.Options{Topic: s.sns})
+	if err != nil {
+		return nil, nil, failf(CodeAWS, "sns: %w", err)
+	}
+	return topic, nil, nil
 }
 
 // rabbitAdapter builds the adapter for --rabbitmq.
@@ -297,6 +322,9 @@ func (s source) kafkaAdapter() (broker.Adapter, http.Handler, error) {
 // adapter builds the source's adapter, and the handler for POST
 // /v1/ingest when it has one.
 func (s source) adapter() (broker.Adapter, http.Handler, error) {
+	if s.sns != "" {
+		return s.snsAdapter()
+	}
 	if s.rabbit != "" {
 		return s.rabbitAdapter()
 	}

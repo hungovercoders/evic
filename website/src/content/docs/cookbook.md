@@ -223,14 +223,15 @@ An array of events is taken in one request. See
 
 ```sh
 evic serve --bus payments                                     # Amazon EventBridge
+evic serve --sns arn:aws:sns:eu-west-2:123456789012:orders    # Amazon SNS
 evic serve --kafka localhost:9092 --topic payments            # Kafka
 evic serve --nats nats://localhost:4222 --subject 'payments.>'  # NATS
 evic serve --rabbitmq amqp://localhost --exchange payments    # RabbitMQ
 ```
 
 Whichever it is, the questions do not change: the tests above work
-against any of them. On Kafka, NATS and RabbitMQ a message that is not a
-CloudEvent takes its topic, subject or routing key as its `type`.
+against any of them. On SNS, Kafka, NATS and RabbitMQ a message that is
+not a CloudEvent takes its topic, subject or routing key as its `type`.
 [The commands](cli.md) has what each needs and what it leaves behind
 (nothing).
 

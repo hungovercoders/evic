@@ -4,9 +4,8 @@
 // long-polls the queue and Close removes both. Everything it creates is
 // named evic-<random>, so a leftover is easy to find.
 //
-// It talks to AWS over signed HTTPS with the standard library: there is
-// no SDK in evic. An emulator is reached the way the AWS CLI reaches
-// one, through AWS_ENDPOINT_URL (and AWS_CA_BUNDLE if it serves HTTPS).
+// It talks to AWS through internal/broker/aws, over signed HTTPS with
+// the standard library: there is no SDK in evic.
 package eventbridge
 
 import (
@@ -17,12 +16,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/hungovercoders/evic/internal/broker"
+	"github.com/hungovercoders/evic/internal/broker/aws"
 )
 
 // Prefix starts the name of everything the adapter creates.
@@ -72,15 +71,11 @@ type Adapter struct {
 // New returns an adapter for the bus, configured from the environment
 // and the AWS shared files.
 func New(opts Options) (*Adapter, error) {
-	s, err := resolve(os.Getenv)
+	c, err := aws.New()
 	if err != nil {
 		return nil, err
 	}
-	c, err := newClient(s)
-	if err != nil {
-		return nil, err
-	}
-	return newAdapter(c, opts)
+	return newAdapter(client{c}, opts)
 }
 
 func newAdapter(calls api, opts Options) (*Adapter, error) {
@@ -149,7 +144,7 @@ func (a *Adapter) open(ctx context.Context) error {
 	}
 
 	url, err := a.api.CreateQueue(ctx, name, map[string]string{
-		"Policy": queuePolicy(ruleARN, name),
+		"Policy": aws.QueuePolicy("events.amazonaws.com", ruleARN, name),
 		// Nothing waits in the queue for long; a leftover empties itself.
 		"MessageRetentionPeriod": "3600",
 	})
@@ -178,8 +173,7 @@ func (a *Adapter) open(ctx context.Context) error {
 // remove. Any other failure (a timeout, a dropped connection) leaves it
 // in doubt, and Close will try.
 func (a *Adapter) unless(err error, forget func()) {
-	var refused *apiError
-	if errors.As(err, &refused) {
+	if aws.Refused(err) {
 		a.mu.Lock()
 		forget()
 		a.mu.Unlock()
@@ -233,7 +227,7 @@ func (a *Adapter) awaitProbe(ctx context.Context, url string) error {
 // probes for Receive. It reports whether a probe was among them. Telling
 // a probe from an event is the one time the adapter looks at a body, and
 // it looks only for this run's token.
-func (a *Adapter) take(ctx context.Context, url string, msgs []queued) (probe bool, err error) {
+func (a *Adapter) take(ctx context.Context, url string, msgs []aws.Queued) (probe bool, err error) {
 	if len(msgs) == 0 {
 		return false, nil
 	}
@@ -270,7 +264,7 @@ func (a *Adapter) Receive(ctx context.Context) ([]broker.Message, error) {
 		if url == "" {
 			return nil, errors.New("the adapter is not open")
 		}
-		msgs, err := a.api.ReceiveMessages(ctx, url, maxWait)
+		msgs, err := a.api.ReceiveMessages(ctx, url, aws.MaxWait)
 		if err == nil {
 			failures = 0
 			_, err = a.take(ctx, url, msgs)
@@ -279,7 +273,7 @@ func (a *Adapter) Receive(ctx context.Context) ([]broker.Message, error) {
 			return nil, ctx.Err()
 		}
 		if err != nil {
-			if failures++; failures == 3 || gone(err) {
+			if failures++; failures == 3 || aws.Gone(err) {
 				return nil, err
 			}
 			select {
@@ -309,21 +303,21 @@ func (a *Adapter) Close(ctx context.Context) error {
 	defer a.mu.Unlock()
 	var errs []error
 	if a.targets {
-		if err := a.api.RemoveTargets(ctx, a.bus, a.name, targetID); err != nil && !gone(err) {
+		if err := a.api.RemoveTargets(ctx, a.bus, a.name, targetID); err != nil && !aws.Gone(err) {
 			errs = append(errs, err)
 		} else {
 			a.targets = false
 		}
 	}
 	if a.rule {
-		if err := a.api.DeleteRule(ctx, a.bus, a.name); err != nil && !gone(err) {
+		if err := a.api.DeleteRule(ctx, a.bus, a.name); err != nil && !aws.Gone(err) {
 			errs = append(errs, err)
 		} else {
 			a.rule = false
 		}
 	}
 	if a.queueURL != "" {
-		if err := a.api.DeleteQueue(ctx, a.queueURL); err != nil && !gone(err) {
+		if err := a.api.DeleteQueue(ctx, a.queueURL); err != nil && !aws.Gone(err) {
 			errs = append(errs, err)
 		} else {
 			a.queueURL = ""
@@ -342,27 +336,4 @@ func names() (name, token string, err error) {
 		return "", "", err
 	}
 	return Prefix + hex.EncodeToString(random[:4]), hex.EncodeToString(random[4:]), nil
-}
-
-// queuePolicy lets the rule, and nothing else, send to the queue. The
-// queue's ARN is needed before the queue exists; it is the rule's with
-// the service and resource changed, both being in the caller's account
-// and region.
-func queuePolicy(ruleARN, queue string) string {
-	resource := "*"
-	if parts := strings.SplitN(ruleARN, ":", 6); len(parts) == 6 {
-		resource = strings.Join([]string{parts[0], parts[1], "sqs", parts[3], parts[4], queue}, ":")
-	}
-	policy, _ := json.Marshal(map[string]any{
-		"Version": "2012-10-17",
-		"Statement": []map[string]any{{
-			"Sid":       "evic",
-			"Effect":    "Allow",
-			"Principal": map[string]string{"Service": "events.amazonaws.com"},
-			"Action":    "sqs:SendMessage",
-			"Resource":  resource,
-			"Condition": map[string]any{"ArnEquals": map[string]string{"aws:SourceArn": ruleARN}},
-		}},
-	})
-	return string(policy)
 }

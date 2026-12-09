@@ -58,6 +58,7 @@ In a script or a pipeline use serve, or tail for JSON lines.`,
 	}
 	cmd.Flags().StringVar(&from.bus, "bus", "", "listen on this EventBridge bus (a name or an ARN) instead of POST /v1/ingest")
 	cmd.Flags().StringVar(&from.pattern, "pattern", "", "file holding an EventBridge event pattern; with --bus, only matching events are caught")
+	cmd.Flags().StringVar(&from.sns, "sns", "", "listen on this Amazon SNS topic (its ARN) instead of POST /v1/ingest")
 	cmd.Flags().StringVar(&from.nats, "nats", "", "listen on this NATS server (nats://host:port or tls://host:port) instead of POST /v1/ingest")
 	cmd.Flags().StringArrayVar(&from.subjects, "subject", nil, "NATS subject to listen on, wildcards allowed; repeat for more (with --nats; default every subject)")
 	cmd.Flags().StringVar(&from.kafka, "kafka", "", "read from this Kafka cluster (host:port or tls://host:port, comma-separated) instead of POST /v1/ingest")

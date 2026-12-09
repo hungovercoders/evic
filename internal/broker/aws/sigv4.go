@@ -1,4 +1,4 @@
-package eventbridge
+package aws
 
 import (
 	"crypto/hmac"
@@ -13,15 +13,15 @@ import (
 // sign adds AWS Signature Version 4 headers to a request, written from
 // AWS's description of the algorithm ("Create a signed AWS API request"
 // in the IAM User Guide). It signs the host, the date, the session token
-// when there is one, and the content type and target the JSON protocols
+// when there is one, the content type, and the target the JSON protocols
 // send. Every request evic makes is to "/" with no query string, so the
 // canonical path and query are the request's own.
-func sign(req *http.Request, body []byte, s settings, service string, now time.Time) {
+func sign(req *http.Request, body []byte, s Settings, service string, now time.Time) {
 	stamp := now.UTC().Format("20060102T150405Z")
 	day := stamp[:8]
 	req.Header.Set("X-Amz-Date", stamp)
-	if s.sessionToken != "" {
-		req.Header.Set("X-Amz-Security-Token", s.sessionToken)
+	if s.SessionToken != "" {
+		req.Header.Set("X-Amz-Security-Token", s.SessionToken)
 	}
 
 	headers := map[string]string{"host": req.URL.Host}
@@ -48,14 +48,14 @@ func sign(req *http.Request, body []byte, s settings, service string, now time.T
 	canonical := strings.Join([]string{
 		req.Method, path, req.URL.RawQuery, canonicalHeaders.String(), signed, hexSum(body),
 	}, "\n")
-	scope := strings.Join([]string{day, s.region, service, "aws4_request"}, "/")
+	scope := strings.Join([]string{day, s.Region, service, "aws4_request"}, "/")
 	toSign := strings.Join([]string{"AWS4-HMAC-SHA256", stamp, scope, hexSum([]byte(canonical))}, "\n")
 
-	key := mac([]byte("AWS4"+s.secretAccessKey), day)
-	for _, part := range []string{s.region, service, "aws4_request"} {
+	key := mac([]byte("AWS4"+s.SecretAccessKey), day)
+	for _, part := range []string{s.Region, service, "aws4_request"} {
 		key = mac(key, part)
 	}
-	req.Header.Set("Authorization", "AWS4-HMAC-SHA256 Credential="+s.accessKeyID+"/"+scope+
+	req.Header.Set("Authorization", "AWS4-HMAC-SHA256 Credential="+s.AccessKeyID+"/"+scope+
 		", SignedHeaders="+signed+", Signature="+hex.EncodeToString(mac(key, toSign)))
 }
 

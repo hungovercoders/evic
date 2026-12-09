@@ -32,11 +32,12 @@ In scope, and the areas most worth looking at:
 - **AWS credentials** reaching anywhere but the `Authorization` and
   `X-Amz-Security-Token` headers of a request to the configured AWS
   endpoint: a log line, an error message, `/v1/health`, an event.
-- **The EventBridge adapter** creating, changing or deleting anything
-  not named `evic-<its own random suffix>`, leaving its rule or queue
-  behind after a clean stop, or writing a queue policy that lets anything
-  but its own rule send to the queue.
-- **The request signer** (`internal/broker/eventbridge/sigv4.go`): it is
+- **The EventBridge and SNS adapters** creating, changing or deleting
+  anything but their own rule, queue and subscription (the first two
+  named `evic-<a random suffix>`), leaving one behind after a clean
+  stop, or writing a queue policy that lets anything but their own rule
+  or the topic send to the queue.
+- **The request signer** (`internal/broker/aws/sigv4.go`): it is
   evic's own code, not an SDK's.
 - **The AsyncAPI reader** following a reference out of the contracts
   directory.
@@ -46,9 +47,9 @@ In scope, and the areas most worth looking at:
 
 ## Credentials
 
-With `--bus`, evic reads AWS credentials from the environment or the
+With `--bus` or `--sns`, evic reads AWS credentials from the environment or the
 shared credentials file, keeps them in memory for the run and uses them
-only to sign requests to EventBridge and SQS. It never writes, logs or
+only to sign requests to EventBridge, SNS and SQS. It never writes, logs or
 serves them. Some things follow from that, and are yours to arrange:
 
 - **Give it its own narrow credentials**: the policy in

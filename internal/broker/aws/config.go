@@ -1,4 +1,4 @@
-package eventbridge
+package aws
 
 import (
 	"bufio"
@@ -13,25 +13,26 @@ import (
 	"time"
 )
 
-// settings is where AWS is and who evic is to it, resolved the way the
+// Settings is where AWS is and who evic is to it, resolved the way the
 // AWS CLI resolves the same names: the environment first, then the
 // shared credentials and config files.
-type settings struct {
-	region          string
-	accessKeyID     string
-	secretAccessKey string
-	sessionToken    string
-	// events and sqs are the two services' endpoints.
-	events, sqs string
-	// caBundle, when set, is a PEM file trusted beside the system's
+type Settings struct {
+	// Region is the one every call is signed for.
+	Region          string
+	AccessKeyID     string
+	SecretAccessKey string
+	SessionToken    string
+	// Events, SQS and SNS are the services' endpoints.
+	Events, SQS, SNS string
+	// CABundle, when set, is a PEM file trusted beside the system's
 	// roots: an emulator serving HTTPS signs with a CA of its own.
-	caBundle string
+	CABundle string
 }
 
-// resolve reads the settings from getenv and the shared files it names.
+// Resolve reads the settings from getenv and the shared files it names.
 // Only static keys are understood: SSO, assumed roles, credential
 // processes and instance metadata are not (website/src/content/docs/cli.md says how to bridge).
-func resolve(getenv func(string) string) (settings, error) {
+func Resolve(getenv func(string) string) (Settings, error) {
 	profile := first(getenv("AWS_PROFILE"), "default")
 	home, _ := os.UserHomeDir()
 	credentials := section(first(getenv("AWS_SHARED_CREDENTIALS_FILE"), filepath.Join(home, ".aws", "credentials")), profile)
@@ -41,27 +42,29 @@ func resolve(getenv func(string) string) (settings, error) {
 	}
 	config := section(first(getenv("AWS_CONFIG_FILE"), filepath.Join(home, ".aws", "config")), configName)
 
-	s := settings{
-		region:   first(getenv("AWS_REGION"), getenv("AWS_DEFAULT_REGION"), config["region"]),
-		caBundle: first(getenv("AWS_CA_BUNDLE"), config["ca_bundle"]),
+	s := Settings{
+		Region:   first(getenv("AWS_REGION"), getenv("AWS_DEFAULT_REGION"), config["region"]),
+		CABundle: first(getenv("AWS_CA_BUNDLE"), config["ca_bundle"]),
 	}
 	switch {
 	case getenv("AWS_ACCESS_KEY_ID") != "" && getenv("AWS_SECRET_ACCESS_KEY") != "":
-		s.accessKeyID, s.secretAccessKey, s.sessionToken = getenv("AWS_ACCESS_KEY_ID"), getenv("AWS_SECRET_ACCESS_KEY"), getenv("AWS_SESSION_TOKEN")
+		s.AccessKeyID, s.SecretAccessKey, s.SessionToken = getenv("AWS_ACCESS_KEY_ID"), getenv("AWS_SECRET_ACCESS_KEY"), getenv("AWS_SESSION_TOKEN")
 	case credentials["aws_access_key_id"] != "":
-		s.accessKeyID, s.secretAccessKey, s.sessionToken = credentials["aws_access_key_id"], credentials["aws_secret_access_key"], credentials["aws_session_token"]
+		s.AccessKeyID, s.SecretAccessKey, s.SessionToken = credentials["aws_access_key_id"], credentials["aws_secret_access_key"], credentials["aws_session_token"]
 	default:
-		s.accessKeyID, s.secretAccessKey, s.sessionToken = config["aws_access_key_id"], config["aws_secret_access_key"], config["aws_session_token"]
+		s.AccessKeyID, s.SecretAccessKey, s.SessionToken = config["aws_access_key_id"], config["aws_secret_access_key"], config["aws_session_token"]
 	}
-	if s.accessKeyID == "" || s.secretAccessKey == "" {
-		return settings{}, errors.New("no AWS credentials: set AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, or put static keys in the shared credentials file (evic does not read SSO, assumed-role or instance credentials)")
+	if s.AccessKeyID == "" || s.SecretAccessKey == "" {
+		return Settings{}, errors.New("no AWS credentials: set AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, or put static keys in the shared credentials file (evic does not read SSO, assumed-role or instance credentials)")
 	}
-	if s.region == "" {
-		return settings{}, errors.New("no AWS region: set AWS_REGION")
+	if s.Region == "" {
+		return Settings{}, errors.New("no AWS region: set AWS_REGION")
 	}
 	everything := first(getenv("AWS_ENDPOINT_URL"), config["endpoint_url"])
-	s.events = strings.TrimRight(first(getenv("AWS_ENDPOINT_URL_EVENTBRIDGE"), everything, regional("events", s.region)), "/")
-	s.sqs = strings.TrimRight(first(getenv("AWS_ENDPOINT_URL_SQS"), everything, regional("sqs", s.region)), "/")
+	endpoint := func(variable, service string) string {
+		return strings.TrimRight(first(getenv(variable), everything, regional(service, s.Region)), "/")
+	}
+	s.Events, s.SQS, s.SNS = endpoint("AWS_ENDPOINT_URL_EVENTBRIDGE", "events"), endpoint("AWS_ENDPOINT_URL_SQS", "sqs"), endpoint("AWS_ENDPOINT_URL_SNS", "sns")
 	return s, nil
 }
 
@@ -76,12 +79,12 @@ func regional(service, region string) string {
 
 // httpClient trusts the CA bundle, if there is one, beside the system's
 // roots. The timeout outlasts the longest long poll.
-func (s settings) httpClient() (*http.Client, error) {
-	client := &http.Client{Timeout: 2 * maxWait * time.Second}
-	if s.caBundle == "" {
+func (s Settings) httpClient() (*http.Client, error) {
+	client := &http.Client{Timeout: 2 * MaxWait * time.Second}
+	if s.CABundle == "" {
 		return client, nil
 	}
-	pem, err := os.ReadFile(s.caBundle)
+	pem, err := os.ReadFile(s.CABundle)
 	if err != nil {
 		return nil, fmt.Errorf("the CA bundle: %w", err)
 	}
@@ -90,7 +93,7 @@ func (s settings) httpClient() (*http.Client, error) {
 		pool = x509.NewCertPool()
 	}
 	if !pool.AppendCertsFromPEM(pem) {
-		return nil, fmt.Errorf("the CA bundle %s holds no certificate", s.caBundle)
+		return nil, fmt.Errorf("the CA bundle %s holds no certificate", s.CABundle)
 	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.TLSClientConfig = &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}

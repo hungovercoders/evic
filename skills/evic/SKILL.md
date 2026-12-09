@@ -66,6 +66,10 @@ needs a terminal, so do not start it yourself: use `evic serve`.
   queue of its own to those RabbitMQ exchanges (`--routing-key` narrows
   it; the default is `#`), and the broker deletes it when evic stops. A
   message that is not a CloudEvent has its routing key as its `type`.
+- `evic serve --sns <topic-arn>`: evic subscribes a temporary SQS queue
+  named `evic-…` to that Amazon SNS topic, with the same AWS settings as
+  `--bus`. A message that is not a CloudEvent or an EventBridge event
+  has the topic's name as its `type`.
 - `evic serve --bus <name>`: evic subscribes to that Amazon EventBridge
   bus through a temporary rule and SQS queue named `evic-…`, and removes
   them when it stops. It needs `AWS_REGION` and credentials in the

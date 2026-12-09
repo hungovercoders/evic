@@ -35,6 +35,7 @@ func errorCases(t *testing.T) map[Code][]string {
 		CodeTerminal:  {"ui"},
 		CodeRabbitMQ:  {"serve", "--rabbitmq", "amqp://localhost"},
 		CodeNATS:      {"serve", "--subject", "payments.>"},
+		CodeSNS:       {"serve", "--sns", "orders"},
 		CodeAWS:       {"serve", "--bus", "b", "--addr", "127.0.0.1:0"},
 		CodeOpen:      {"serve", "--bus", "nope", "--addr", "127.0.0.1:0", "@endpoint=" + refuse.URL},
 		CodeWrite:     {"init", "--apic", "-C", filepath.Join(dir, "no", "such", "directory")},

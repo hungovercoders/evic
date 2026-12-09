@@ -10,11 +10,12 @@ The interface they share, and how to add one, are in
 (`cli/listen.go`); [cli.md](../website/src/content/docs/cli.md#listening-on-a-bus) has what a user
 sees, the settings it reads and the permissions it needs.
 
-- **No SDK.** `client.go` speaks the two services' JSON protocols and
-  `sigv4.go` signs, both written from AWS's documentation; `config.go`
-  resolves the standard `AWS_*` names and the shared files. The adapter
-  itself is written against the `api` interface in `client.go`, which is
-  also what its tests fake.
+- **No SDK.** `internal/broker/aws` is shared with the SNS adapter:
+  `client.go` speaks AWS's JSON and query protocols, `sigv4.go` signs,
+  `sqs.go` has the queue calls and `config.go` resolves the standard
+  `AWS_*` names and the shared files, all written from AWS's
+  documentation. The adapter adds the EventBridge calls and is written
+  against the `api` interface in its `client.go`, which its tests fake.
 - **Open** is `PutRule`, `CreateQueue` (with the policy that lets the
   rule send to it), `GetQueueAttributes`, `PutTargets`, then the probe.
   A rule is not live the moment AWS accepts it, so Open publishes a probe
@@ -31,6 +32,30 @@ sees, the settings it reads and the permissions it needs.
   lost is still cleaned up, and runs Close itself when it fails.
 - Names are `evic-<8 hex>`, new each run: SQS refuses a queue name for a
   minute after one is deleted.
+
+## The SNS adapter
+
+`evic serve --sns <topic-arn>` and the same on `tail` and `ui` select
+it; [cli.md](../website/src/content/docs/cli.md#listening-on-an-sns-topic)
+has what a user sees and the permissions it needs.
+
+- **Open** is `CreateQueue` (with the policy that lets the topic send to
+  it; a FIFO queue for a FIFO topic), `GetQueueAttributes`, then
+  `Subscribe` with `RawMessageDelivery`. SNS speaks the query protocol:
+  a form out, XML back.
+- **No probe.** A message published to a topic reaches every subscriber,
+  so Open cannot prove delivery as the EventBridge adapter does. It
+  returns when SNS accepts the subscription.
+- **Receive** long-polls, deletes what it took, and hands the body on
+  with the message's attributes lower-cased, so a binary-mode
+  CloudEvent's `ce-` attributes are read by `envelope`. It sets
+  `broker.AttrSubject` to the topic's name, which is the type of a
+  message with no envelope. A failed poll is retried; three end the run.
+- **Close** unsubscribes and deletes the queue, counting "not there" as
+  removed. A `Subscribe` whose answer was lost leaves a subscription
+  evic cannot name; deleting the queue leaves it delivering nowhere.
+- It is tested against fakes only (`sns_test.go` here and in `cli`): it
+  has not been run against AWS or an emulator.
 
 ## The NATS adapter
 

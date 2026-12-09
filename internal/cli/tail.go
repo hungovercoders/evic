@@ -23,7 +23,8 @@ func (a *App) tailCmd() *cobra.Command {
 		Short: "Print events as JSON lines as they arrive",
 		Long: `tail writes each event to stdout as one line of JSON, in the shape
 /v1/events returns them. Given a bus it listens on that Amazon EventBridge
-bus, as serve --bus does; given --nats it subscribes on that NATS server, as
+bus, as serve --bus does; given --sns it subscribes a queue to that SNS
+topic, as serve --sns does; given --nats it subscribes on that NATS server, as
 serve --nats does; given --kafka it reads that cluster's topics, as serve
 --kafka does; given --rabbitmq it binds a queue to that broker's exchanges,
 as serve --rabbitmq does; given none of them it listens for deliveries to
@@ -31,6 +32,7 @@ POST /v1/ingest. Nothing is kept and there is no /v1/events to ask. It runs
 until interrupted, and its output is the same with or without --json.`,
 		Example: `  evic tail
   evic tail payments
+  evic tail --sns arn:aws:sns:eu-west-2:123456789012:orders
   evic tail --nats nats://localhost:4222 --subject 'payments.>'
   evic tail --kafka localhost:9092 --topic payments
   evic tail --rabbitmq amqp://localhost --exchange payments
@@ -63,6 +65,7 @@ until interrupted, and its output is the same with or without --json.`,
 		},
 	}
 	cmd.Flags().StringVar(&from.pattern, "pattern", "", "file holding an EventBridge event pattern; with a bus, only matching events are printed")
+	cmd.Flags().StringVar(&from.sns, "sns", "", "listen on this Amazon SNS topic (its ARN) instead of a bus or POST /v1/ingest")
 	cmd.Flags().StringVar(&from.nats, "nats", "", "listen on this NATS server (nats://host:port or tls://host:port) instead of a bus or POST /v1/ingest")
 	cmd.Flags().StringArrayVar(&from.subjects, "subject", nil, "NATS subject to listen on, wildcards allowed; repeat for more (with --nats; default every subject)")
 	cmd.Flags().StringVar(&from.kafka, "kafka", "", "read from this Kafka cluster (host:port or tls://host:port, comma-separated) instead of a bus or POST /v1/ingest")

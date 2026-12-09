@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/hungovercoders/evic/internal/broker"
+	"github.com/hungovercoders/evic/internal/broker/aws"
 )
 
 // The adapter is used through the interface everywhere else.
@@ -28,7 +29,7 @@ type fake struct {
 	rule, target, queue bool
 	pattern             string
 	policy              string
-	messages            []queued
+	messages            []aws.Queued
 	deleted             int
 	receipt             int
 }
@@ -101,7 +102,7 @@ func (f *fake) PutEvent(_ context.Context, _, source, detailType, detail string)
 // deliver puts a message on the queue; the caller holds the lock.
 func (f *fake) deliver(body string) {
 	f.receipt++
-	f.messages = append(f.messages, queued{Body: body, Receipt: fmt.Sprintf("r%d", f.receipt)})
+	f.messages = append(f.messages, aws.Queued{Body: body, Receipt: fmt.Sprintf("r%d", f.receipt)})
 }
 
 func (f *fake) publish(body string) {
@@ -110,7 +111,7 @@ func (f *fake) publish(body string) {
 	f.deliver(body)
 }
 
-func (f *fake) ReceiveMessages(ctx context.Context, _ string, wait int) ([]queued, error) {
+func (f *fake) ReceiveMessages(ctx context.Context, _ string, wait int) ([]aws.Queued, error) {
 	for {
 		f.mu.Lock()
 		if err := f.do("ReceiveMessages"); err != nil {
@@ -119,14 +120,14 @@ func (f *fake) ReceiveMessages(ctx context.Context, _ string, wait int) ([]queue
 		}
 		if !f.queue {
 			f.mu.Unlock()
-			return nil, &apiError{Op: "ReceiveMessage", Code: "QueueDoesNotExist"}
+			return nil, &aws.Error{Op: "ReceiveMessage", Code: "QueueDoesNotExist"}
 		}
 		out := f.messages
 		f.messages = nil
 		f.mu.Unlock()
 		// Open's short looks come back empty at once; Receive's long
 		// poll waits for a message or the caller giving up.
-		if len(out) > 0 || wait < maxWait {
+		if len(out) > 0 || wait < aws.MaxWait {
 			return out, nil
 		}
 		select {
@@ -154,7 +155,7 @@ func (f *fake) RemoveTargets(context.Context, string, string, string) error {
 		return err
 	}
 	if !f.target {
-		return &apiError{Op: "RemoveTargets", Code: "ResourceNotFoundException"}
+		return &aws.Error{Op: "RemoveTargets", Code: "ResourceNotFoundException"}
 	}
 	f.target = false
 	return nil
@@ -167,7 +168,7 @@ func (f *fake) DeleteRule(context.Context, string, string) error {
 		return err
 	}
 	if f.target {
-		return &apiError{Op: "DeleteRule", Code: "ValidationException", Message: "Rule can't be deleted since it has targets."}
+		return &aws.Error{Op: "DeleteRule", Code: "ValidationException", Message: "Rule can't be deleted since it has targets."}
 	}
 	f.rule = false
 	return nil
@@ -180,7 +181,7 @@ func (f *fake) DeleteQueue(context.Context, string) error {
 		return err
 	}
 	if !f.queue {
-		return &apiError{Op: "DeleteQueue", Code: "QueueDoesNotExist"}
+		return &aws.Error{Op: "DeleteQueue", Code: "QueueDoesNotExist"}
 	}
 	f.queue = false
 	return nil
@@ -321,7 +322,7 @@ func TestAnEventCaughtDuringOpenIsKept(t *testing.T) {
 }
 
 func TestOpenThatFailsHalfwayLeavesNothingBehind(t *testing.T) {
-	refused := &apiError{Op: "x", Code: "AccessDeniedException", Message: "no"}
+	refused := &aws.Error{Op: "x", Code: "AccessDeniedException", Message: "no"}
 	dropped := errors.New("connection reset")
 	for _, step := range []string{"PutRule", "CreateQueue", "QueueARN", "PutTargets", "PutEvent", "ReceiveMessages", "DeleteMessages"} {
 		for kind, failure := range map[string]error{"refused": refused, "dropped": dropped} {

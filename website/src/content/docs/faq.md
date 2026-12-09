@@ -25,18 +25,21 @@ phrases), and neither tool knows the other exists.
 ## Does it replace my broker, or sit in front of it?
 
 Neither. evic is one more listener. On EventBridge it adds a rule and a
-queue of its own; on Kafka it reads topics without joining a consumer
+queue of its own; on SNS it subscribes a queue of its own to the
+topic; on Kafka it reads topics without joining a consumer
 group; on NATS it subscribes; on RabbitMQ it binds a queue of its own to
 your exchanges. Your services and their consumers see no difference,
 and no message is taken from them.
 
 ## What does it leave behind?
 
-Nothing. The EventBridge rule and queue are removed when evic stops,
+Nothing. The EventBridge rule and queue, and the SNS subscription and
+queue, are removed when evic stops,
 the RabbitMQ queue goes with the connection, and Kafka and NATS never
 had anything created on them. Stop evic with Ctrl-C or `SIGTERM` and not
 `SIGKILL`, so that it can clean up; if it was killed on an EventBridge
-bus, look for a rule and a queue named `evic-…`.
+bus or an SNS topic, look for a rule, a queue and a subscription named
+`evic-…`.
 
 ## Where are the events kept?
 
@@ -100,8 +103,8 @@ to say "nothing was published" across it. See
 
 ## Which buses, and which is next?
 
-Amazon EventBridge, Kafka, NATS and RabbitMQ, and deliveries over HTTP
-for everything else: an SNS HTTP subscription, an EventBridge API
+Amazon EventBridge, Amazon SNS, Kafka, NATS and RabbitMQ, and
+deliveries over HTTP for everything else: an EventBridge API
 destination or the service under test can post to `/v1/ingest`. There is
 no client SDK for any of them in the binary; each protocol is spoken
 directly. Ask for another in

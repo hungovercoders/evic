@@ -44,7 +44,7 @@ major version a change here may only add.
 | `evic version --json` | `{"version": "…"}` | nothing |
 | `evic mcp` | The protocol, which is JSON already | nothing |
 
-`adapter` is `webhook`, `eventbridge`, `nats`, `kafka` or `rabbitmq`.
+`adapter` is `webhook`, `eventbridge`, `sns`, `nats`, `kafka` or `rabbitmq`.
 `contracts` is the event types that will be validated, and `null`
 without `--contracts`.
 

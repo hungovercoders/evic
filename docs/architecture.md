@@ -22,7 +22,9 @@ contracts a change is checked against.
 | `internal/envelope` | Reading a message as an event: CloudEvents, EventBridge, a bare message on a subject | `broker` |
 | `internal/broker` | `Adapter` and `Message`: the seam a bus sits behind | nothing of evic's |
 | `internal/broker/webhook` | The adapter with no bus: events delivered to `POST /v1/ingest` | `broker`, `envelope` |
-| `internal/broker/eventbridge` | The EventBridge adapter: a temporary rule and SQS queue, and the signed HTTPS client that makes them | `broker` |
+| `internal/broker/aws` | What the AWS adapters share: settings, Signature Version 4, the JSON and query protocols over signed HTTPS, and the SQS calls | nothing of evic's |
+| `internal/broker/eventbridge` | The EventBridge adapter: a temporary rule with an SQS queue as its target | `broker`, `broker/aws` |
+| `internal/broker/sns` | The SNS adapter: a temporary SQS queue subscribed to a topic | `broker`, `broker/aws` |
 | `internal/broker/kafka` | The Kafka adapter: a reader of topics over its own client for the Kafka protocol, with its own snappy and lz4 decoders; `kafkatest` beneath it is the fake cluster the tests use | `broker` |
 | `internal/broker/rabbitmq` | The RabbitMQ adapter: a queue of its own bound to exchanges, over its own client for AMQP 0-9-1; `rabbitmqtest` beneath it is the fake broker the tests use | `broker` |
 | `internal/broker/nats` | The NATS adapter: a subscriber over its own client for the NATS protocol; `natstest` beneath it is the fake server the tests use | `broker` |
@@ -86,7 +88,7 @@ bus delivers an envelope evic does not read yet, that is a change to
 
 ## The adapters, and reconnecting
 
-What each adapter does on the wire (EventBridge, NATS, Kafka and
+What each adapter does on the wire (EventBridge, SNS, NATS, Kafka and
 RabbitMQ), and how `--reconnect` replaces one that has stopped, are in
 [adapters.md](adapters.md).
 

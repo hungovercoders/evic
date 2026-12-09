@@ -12,6 +12,7 @@ phrases a feature can use. Each line links to the page that says more.
 evic serve                                   # listen for POST /v1/ingest on 127.0.0.1:4010
 evic serve --bus payments                    # listen on an EventBridge bus instead
 evic serve --bus payments --pattern p.json   # only events matching an EventBridge event pattern
+evic serve --sns arn:aws:sns:eu-west-2:123456789012:orders   # listen on an SNS topic instead
 evic serve --nats nats://localhost:4222 --subject 'payments.>'   # listen on NATS subjects instead
 evic serve --kafka localhost:9092 --topic payments   # read Kafka topics instead
 evic serve --rabbitmq amqp://localhost --exchange payments   # bind a queue to RabbitMQ exchanges instead
@@ -97,6 +98,12 @@ When I list the events
 `AWS_ENDPOINT_URL` points it at an emulator. It creates a rule and a
 queue named `evic-<random>` and removes them when it stops. The
 permissions it needs are in [the commands](cli.md#listening-on-a-bus).
+
+`--sns` takes a topic's ARN and the same AWS settings. It subscribes a
+queue named `evic-<random>` to the topic and removes both when it stops.
+A message that is not a CloudEvent or an EventBridge event takes the
+topic's name as its `type`. More in
+[the commands](cli.md#listening-on-an-sns-topic).
 
 `--nats` subscribes and creates nothing. Credentials go in the address
 (`nats://user:password@host`) or in `NATS_USER` and `NATS_PASSWORD`, or

@@ -11,7 +11,7 @@
     },
     "adapter": {
       "type": "string",
-      "description": "What evic is listening with: webhook, eventbridge, nats, kafka or rabbitmq."
+      "description": "What evic is listening with: webhook, eventbridge, sns, nats, kafka or rabbitmq."
     },
     "buffered": {
       "type": "integer",

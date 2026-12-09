@@ -98,6 +98,15 @@ will be caught, and removes both when it stops.
 [Listening on a bus](cli.md#listening-on-a-bus) has the settings it reads
 and the permissions it needs. Your tests call the same API either way.
 
+On Amazon SNS, it subscribes a temporary queue to the topic you name by
+its ARN:
+
+```sh
+evic serve --sns arn:aws:sns:eu-west-2:123456789012:orders
+```
+
+See [Listening on an SNS topic](cli.md#listening-on-an-sns-topic).
+
 On NATS, it subscribes to the subjects you name:
 
 ```sh
