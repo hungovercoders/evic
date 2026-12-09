@@ -55,7 +55,7 @@ installer put in place, so a deliberately deleted one does not come back.
 
 - The profile is `ui`, for the documentation site under `website/`. On
   top of hygiene (docs size, structure and accuracy, the entry files,
-  complexity, PR labels, the CSP exceptions, the privacy statement) and
+  complexity, PR labels, the CSP exceptions) and
   security (SAST, secrets, vulnerabilities, licences) that brings the
   browser checks (smoke, end-to-end, accessibility, SEO, broken links,
   Core Web Vitals, `robots.txt`, `llms.txt`), DAST and the HTTPS check.
@@ -70,9 +70,13 @@ installer put in place, so a deliberately deleted one does not come back.
   `.zap/rules.tsv` accepts the three DAST alerts only a header can
   answer, and the smoke test does not assert the share image's
   `Cross-Origin-Resource-Policy`.
-- The sitemap check is listed under `workflows.disabled`: it doubles a
-  sub-path when it rebases the sitemap's entries, so it would fail
-  against the published site. `.slopstopper.yml` has the detail.
+- Two checks are listed under `workflows.disabled` for faults in
+  slopstopper, each marked with its upstream issue so a refresh brings
+  it back once fixed. The sitemap check doubles a sub-path when it
+  rebases the sitemap's entries, so it would fail against the published
+  site. The privacy check's workflow never builds the site its `<meta>`
+  source needs; run `task ss:hygiene:privacy` after `npm run build`
+  when the privacy page or the footer changes.
 - The doc-updater workflows are deleted and listed under
   `workflows.disabled`: they need a `COPILOT_GITHUB_TOKEN` secret, and
   without one the weekly run fails on `main`.
