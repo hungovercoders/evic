@@ -322,6 +322,54 @@ with [E109](errors.md#e109): in a script or a pipeline use `serve`, or
 `tail` for JSON lines. It draws in colour unless `NO_COLOR` is set. The
 list holds `--buffer` events, as the API does.
 
+## `evic demo`
+
+```sh
+evic demo [--addr 127.0.0.1:4010] [--every 1.5s] [--ui]
+```
+
+`demo` is `serve` with something to hear, for trying evic before there
+is a bus or a service to point it at. It starts evic as `serve` does,
+checks payloads against a built-in AsyncAPI contract, and runs a
+made-up payments service beside it that delivers an event to
+`POST /v1/ingest` every `--every`. Nothing is written, no bus is needed
+and nothing leaves the machine.
+
+| Flag | Default | Means |
+| --- | --- | --- |
+| `--addr` | `127.0.0.1:4010` | Where to listen. Port `0` picks a free one |
+| `--every` | `1.5s` | How long the made-up service waits between events; at least `100ms` |
+| `--ui` | off | Show the events on [`evic ui`](#evic-ui)'s screen in place of the log. Needs a terminal |
+
+The service tells the same story over and over, six events a round:
+
+| Event | Against its contract |
+| --- | --- |
+| `PaymentRequested`, then `PaymentSettled`, for one payment | valid |
+| `ReceiptEmailed` | no contract covers it |
+| `PaymentRequested` for a second payment | valid |
+| `PaymentSettled` for it, with its amount as text | **invalid** |
+| `PaymentRefunded` for the first payment | valid |
+
+Payments are numbered from `p-1000`, events from `demo-1`, and the
+source is `demo-payments`. It never publishes a `PaymentFailed`, though
+the contract has one, so there is something to ask that did *not*
+happen.
+
+The HTTP API is the real one. From a second terminal:
+
+```sh
+curl 'http://127.0.0.1:4010/v1/events?type=PaymentSettled'
+curl 'http://127.0.0.1:4010/v1/events?where=data.paymentId:p-1000'
+curl 'http://127.0.0.1:4010/v1/events?type=PaymentSettled&where=data.currency:EUR'
+curl 'http://127.0.0.1:4010/v1/events?type=PaymentFailed&absent=3s'
+```
+
+stderr is `serve`'s log, with those suggestions after its first line;
+`--json` makes every line JSON and leaves the suggestions out. It runs
+until interrupted and exits `0`. `--ui` without a terminal is
+[E109](errors.md#e109).
+
 ## `evic init --apic`
 
 ```sh
@@ -397,6 +445,20 @@ Every command also takes the global flags:
 | Flag | Default | Means |
 | --- | --- | --- |
 | `--json` |  | machine-readable JSON output |
+
+### `evic demo`
+
+Try evic with no setup: a made-up payments service publishes events to it.
+
+```sh
+evic demo [flags]
+```
+
+| Flag | Default | Means |
+| --- | --- | --- |
+| `--addr` | `127.0.0.1:4010` | address to listen on (port 0 picks a free one) |
+| `--every` | `1.5s` | how long the made-up service waits between events |
+| `--ui` |  | show the events on the full-screen terminal UI in place of the log (needs a terminal) |
 
 ### `evic init`
 

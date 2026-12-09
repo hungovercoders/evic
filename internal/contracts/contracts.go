@@ -92,11 +92,29 @@ func (s *Set) Validate(eventType string, data json.RawMessage) (*bool, []Problem
 	return &valid, nil
 }
 
+// Parse reads one AsyncAPI 3 document that is already in memory; name
+// stands where its path would in what the set says about it.
+func Parse(name string, raw []byte) (*Set, error) {
+	set := &Set{schemas: map[string]*jsonschema.Resolved{}, origin: map[string]string{}}
+	if err := set.add(name, raw); err != nil {
+		return nil, err
+	}
+	if len(set.schemas) == 0 {
+		return nil, fmt.Errorf("%s holds no AsyncAPI 3 message with a payload", name)
+	}
+	return set, nil
+}
+
 func (s *Set) load(path string) error {
 	raw, err := os.ReadFile(path) //nolint:gosec // the contracts directory is the user's own
 	if err != nil {
 		return err
 	}
+	return s.add(path, raw)
+}
+
+// add reads one document's messages into the set.
+func (s *Set) add(path string, raw []byte) error {
 	var doc map[string]any
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
 		return fmt.Errorf("%s: %w", path, err)

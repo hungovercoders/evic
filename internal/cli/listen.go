@@ -225,6 +225,9 @@ type listening struct {
 	skipped func(error)
 	// ctx, when set, ends the run when it ends, as well as Ctrl-C.
 	ctx context.Context
+	// publish, when set, runs beside the listening once events will be
+	// caught, until its context ends: the demo's made-up service.
+	publish func(ctx context.Context, url string)
 }
 
 // listen opens the adapter, serves HTTP and pumps events until the
@@ -263,6 +266,9 @@ func (a *App) listen(l listening) error {
 	defer a.closeAdapter(adapter)
 	srv.Ready()
 	l.started("http://"+ln.Addr().String(), adapter.Name())
+	if l.publish != nil {
+		go l.publish(ctx, "http://"+ln.Addr().String())
+	}
 	if a.Listening != nil {
 		a.Listening(ln.Addr().String())
 	}

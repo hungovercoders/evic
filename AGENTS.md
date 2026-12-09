@@ -18,7 +18,7 @@ EventBridge alike; `internal/filter` is the `where` syntax;
 `internal/contracts` reads AsyncAPI 3 documents and validates payloads;
 `internal/server` is the HTTP API; `internal/cli` holds the commands (one
 file per command, plus `events.http`, the file `evic init --apic` writes)
-and the error catalogue; `internal/ui` is the terminal UI behind `evic ui`; `internal/mcp` is the protocol behind `evic mcp`;
+and the error catalogue; `internal/ui` is the terminal UI behind `evic ui`; `internal/demo` the made-up service behind `evic demo`; `internal/mcp` is the protocol behind `evic mcp`;
 `skills/evic` is the Agent Skill `evic skill` installs; `setup-evic/` is the
 GitHub Action; `schemas/` are the
 generated JSON Schemas of the API's bodies; the generators are under

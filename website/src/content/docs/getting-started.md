@@ -17,6 +17,26 @@ go install github.com/hungovercoders/evic/cmd/evic@latest
 evic version
 ```
 
+## Try it with nothing to hand
+
+Before there is a service or a bus to point evic at, `evic demo` brings
+its own: a made-up payments service that publishes an event every
+second and a half, and a contract to check them against.
+
+```sh
+evic demo        # or evic demo --ui, to watch on a screen
+```
+
+In a second terminal, ask what it heard, and that nothing went wrong:
+
+```sh
+curl 'http://127.0.0.1:4010/v1/events?type=PaymentSettled'
+curl 'http://127.0.0.1:4010/v1/events?type=PaymentFailed&absent=3s'
+```
+
+Everything below works against it too. See [`evic demo`](cli.md#evic-demo)
+for what it publishes.
+
 ## Hear an event
 
 Start evic. With no bus to listen on, events are delivered to it over

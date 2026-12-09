@@ -42,6 +42,10 @@ A `where` condition is `<path>:<value>`, the path starting with `id`,
 with `400`, so a typo cannot make a check pass. The cheat sheet in
 `references/cheatsheet.md` has every parameter and the answer's fields.
 
+`evic demo` is `evic serve` with a made-up payments service publishing
+to it and a built-in contract: use it to try a question before there is
+a real service, not in a test.
+
 `evic ui` is `evic serve` with a full-screen display for a person. It
 needs a terminal, so do not start it yourself: use `evic serve`.
 

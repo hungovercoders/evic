@@ -1,0 +1,69 @@
+asyncapi: 3.0.0
+info:
+  title: The demo's payments events
+  version: 1.0.0
+  description: What the made-up payments service behind evic demo publishes.
+channels:
+  payments:
+    address: payments
+    messages:
+      PaymentRequested:
+        $ref: "#/components/messages/PaymentRequested"
+      PaymentSettled:
+        $ref: "#/components/messages/PaymentSettled"
+      PaymentRefunded:
+        $ref: "#/components/messages/PaymentRefunded"
+      PaymentFailed:
+        $ref: "#/components/messages/PaymentFailed"
+operations:
+  publishPayments:
+    action: send
+    channel:
+      $ref: "#/channels/payments"
+components:
+  messages:
+    PaymentRequested:
+      summary: A customer asked to pay.
+      payload:
+        $ref: "#/components/schemas/Payment"
+    PaymentSettled:
+      summary: A payment was settled.
+      payload:
+        $ref: "#/components/schemas/Payment"
+    PaymentRefunded:
+      summary: A settled payment was given back.
+      payload:
+        type: object
+        required: [paymentId, reason]
+        properties:
+          paymentId:
+            $ref: "#/components/schemas/PaymentId"
+          reason:
+            type: string
+    PaymentFailed:
+      summary: A payment could not be taken. The demo never publishes one.
+      payload:
+        type: object
+        required: [paymentId, reason]
+        properties:
+          paymentId:
+            $ref: "#/components/schemas/PaymentId"
+          reason:
+            type: string
+  schemas:
+    PaymentId:
+      type: string
+      pattern: "^p-[0-9a-f]+$"
+    Payment:
+      type: object
+      required: [paymentId, amount, currency]
+      properties:
+        paymentId:
+          $ref: "#/components/schemas/PaymentId"
+        amount:
+          type: number
+          exclusiveMinimum: 0
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
