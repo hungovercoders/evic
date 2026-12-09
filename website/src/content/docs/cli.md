@@ -4,7 +4,7 @@ description: "What each evic command does, its flags, what it prints and its exi
 ---
 
 What each evic command does, its flags and what it prints. Every command
-takes `--json` and works with no terminal. Exit codes: `0` ok, `1` evic
+bar `evic ui` takes `--json` and works with no terminal. Exit codes: `0` ok, `1` evic
 could not do what was asked, `2` usage; an error carries a stable code,
 listed in [errors.md](errors.md). `evic <command> --help` has the same
 ground, [the last section](#commands-and-flags) is generated from it, and
@@ -344,8 +344,8 @@ again, a quarter of a second later and then at doubling intervals up to
 five seconds, for as long as the flag says; if the bus is not back by
 then, it stops with E203 as before. It works on `serve`, `tail` and
 `ui`, with `--nats`, `--kafka` and `--rabbitmq`. Deliveries over HTTP
-have no connection to lose, and `--bus` polls and already tries a failed
-poll again, so with either the flag is refused.
+have no connection to lose, and `--bus` and `--sns` poll and already try
+a failed poll again, so with any of those the flag is refused.
 
 What was published while evic was away depends on the bus:
 
@@ -375,6 +375,7 @@ beside the events.
 
 ```sh
 evic tail [bus] [--pattern file] [--addr 127.0.0.1:4010] [--contracts dir]
+evic tail --sns topic-arn [--addr …] [--contracts dir]
 evic tail --nats url [--subject subject]... [--reconnect 30s] [--addr …] [--contracts dir]
 evic tail --kafka brokers --topic topic... [--reconnect 30s] [--addr …] [--contracts dir]
 evic tail --rabbitmq url --exchange exchange... [--routing-key key]... [--reconnect 30s] [--addr …] [--contracts dir]
@@ -383,7 +384,8 @@ evic tail payments | jq 'select(.valid == false)'
 
 Writes each event to stdout as one line of JSON, in the shape
 `/v1/events` returns them. With a bus it listens there exactly as
-`serve --bus` does, `--pattern` included; with `--nats` it subscribes
+`serve --bus` does, `--pattern` included; with `--sns` it subscribes a
+queue to the topic exactly as `serve --sns` does; with `--nats` it subscribes
 exactly as `serve --nats` does; with `--kafka` it reads the topics
 exactly as `serve --kafka` does; with `--rabbitmq` it binds a queue
 exactly as `serve --rabbitmq` does; with none of them it listens for
@@ -398,7 +400,7 @@ evic ui [the flags of evic serve, bar --quiet]
 ```
 
 `ui` is `serve` with a screen. It listens exactly as `serve` does, on
-`POST /v1/ingest`, a bus, NATS, Kafka or RabbitMQ, and answers the same
+`POST /v1/ingest`, a bus, an SNS topic, NATS, Kafka or RabbitMQ, and answers the same
 [HTTP API](http-api.md) at the same address, so tests run against it
 unchanged. What it adds is something to watch:
 

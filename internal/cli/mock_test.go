@@ -65,6 +65,7 @@ func TestMockPublishesWhenAsked(t *testing.T) {
 		{"no type", "POST", `{}`, `"code":"bad-type","param":"type"`},
 		{"a field it does not know", "POST", `{"type":"OrderShipped","count":2}`, `"code":"bad-body"`},
 		{"not JSON", "POST", `nonsense`, `"code":"bad-body"`},
+		{"null", "POST", `null`, `"code":"bad-body"`},
 		{"two objects", "POST", `{"type":"OrderShipped"}{}`, `"code":"bad-body"`},
 	} {
 		if status, body := send(t, c.method, url+"/v1/mock", c.body); status != 400 || !strings.Contains(body, c.code) {

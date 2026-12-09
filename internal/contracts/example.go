@@ -10,9 +10,19 @@ import (
 	"strings"
 )
 
-// depth is how far Example follows a schema into itself: a recursive
-// schema stops there, with only what is required.
-const depth = 6
+// depth is how many objects and arrays Example goes into, one inside
+// another: a recursive schema stops there, with only what is required.
+// hops is how many references in a row it follows, which only references
+// that go round in a circle exceed.
+const (
+	depth = 6
+	hops  = 32
+)
+
+// filler stands in for a property a schema requires and does not
+// describe. It gives way to a real value for the same property, which
+// another branch of an allOf may hold.
+type filler string
 
 // payloads picks the payload out of each of a message's examples.
 func payloads(node any) []any {
@@ -34,8 +44,9 @@ func payloads(node any) []any {
 //
 // A built payload follows the schema's types, required properties,
 // enums, constants, defaults, formats and bounds. It does not follow a
-// pattern or a condition (if, not, dependentRequired), so it is checked
-// by whoever publishes it: Validate says whether it holds.
+// pattern, uniqueItems, minProperties or a condition (if, not,
+// dependentRequired), so it is checked by whoever publishes it: Validate
+// says whether it holds.
 func (s *Set) Example(eventType string, n int) (data json.RawMessage, ok bool) {
 	if s == nil {
 		return nil, false
@@ -49,7 +60,7 @@ func (s *Set) Example(eventType string, n int) (data json.RawMessage, ok bool) {
 		payload = given[((n%len(given))+len(given))%len(given)]
 	} else {
 		defs, _ := schema["$defs"].(map[string]any)
-		payload = builder{defs: defs}.build(schema, depth)
+		payload = builder{defs: defs, within: map[string]bool{}}.build(schema, depth)
 	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
@@ -61,6 +72,9 @@ func (s *Set) Example(eventType string, n int) (data json.RawMessage, ok bool) {
 // builder makes a value a schema allows.
 type builder struct {
 	defs map[string]any
+	// within holds the references being built, so one that comes round
+	// to itself is seen.
+	within map[string]bool
 }
 
 func (b builder) build(node any, left int) any {
@@ -68,21 +82,90 @@ func (b builder) build(node any, left int) any {
 	if !ok {
 		return map[string]any{} // true, or nothing: anything will do
 	}
-	if ref, ok := schema["$ref"].(string); ok {
-		if left <= 0 {
-			return nil
-		}
-		return b.build(b.defs[strings.TrimPrefix(ref, "#/$defs/")], left-1)
+	schema, refs := b.resolve(schema)
+	if schema == nil {
+		return nil
 	}
 	if value, given := stated(schema); given {
 		return value
 	}
+	for _, ref := range refs {
+		if b.within[ref] {
+			left = min(left, 1) // a schema that holds itself: only what it requires
+			continue
+		}
+		b.within[ref] = true
+		defer delete(b.within, ref)
+	}
+	// Past the depth a reference to more structure ends. One to a string
+	// or a number is still worth following.
+	if len(refs) > 0 && left <= 0 && !scalar(kind(schema)) {
+		return nil
+	}
 	for _, key := range []string{"oneOf", "anyOf"} {
 		if list, _ := schema[key].([]any); len(list) > 0 {
-			return b.build(list[0], left)
+			return b.either(schema, list[0], left)
 		}
 	}
 	return b.typed(schema, left)
+}
+
+// resolve follows references to the schema they end at, and names
+// those it followed. It gives nil for one that leads nowhere or round
+// in a circle.
+func (b builder) resolve(schema map[string]any) (map[string]any, []string) {
+	var refs []string
+	for {
+		ref, ok := schema["$ref"].(string)
+		if !ok {
+			return schema, refs
+		}
+		next, found := b.defs[strings.TrimPrefix(ref, "#/$defs/")].(map[string]any)
+		if !found || len(refs) == hops {
+			return nil, refs
+		}
+		schema, refs = next, append(refs, ref)
+	}
+}
+
+func scalar(kind string) bool {
+	switch kind {
+	case "string", "integer", "number", "boolean", "null":
+		return true
+	}
+	return false
+}
+
+// either builds a schema that offers a choice, taking the first. What
+// the schema says beside the choice holds as well, so an object keeps
+// its own properties and gains the choice's.
+func (b builder) either(schema map[string]any, choice any, left int) any {
+	chosen := b.build(choice, left)
+	if kind(schema) == "" && schema["allOf"] == nil {
+		return chosen
+	}
+	own := b.typed(schema, left)
+	object, ok := own.(map[string]any)
+	if !ok {
+		return own
+	}
+	if more, ok := chosen.(map[string]any); ok {
+		lay(object, more)
+	}
+	return object
+}
+
+// lay puts one object's properties over another's. A filler never
+// replaces a value.
+func lay(onto, from map[string]any) {
+	for k, v := range from {
+		if _, placeholder := v.(filler); placeholder {
+			if _, has := onto[k]; has {
+				continue
+			}
+		}
+		onto[k] = v
+	}
 }
 
 // stated is the value a schema names outright: its constant, its
@@ -161,9 +244,7 @@ func (b builder) all(schemas []any, left int) any {
 			}
 			continue
 		}
-		for k, v := range object {
-			merged[k] = v
-		}
+		lay(merged, object)
 	}
 	return merged
 }
@@ -190,7 +271,7 @@ func (b builder) object(schema map[string]any, left int) any {
 	}
 	for name := range required {
 		if _, has := out[name]; !has {
-			out[name] = "string"
+			out[name] = filler("string")
 		}
 	}
 	return out
@@ -205,6 +286,9 @@ func (b builder) array(schema map[string]any, left int) any {
 		if least, _ := float(schema["minItems"]); least == 0 {
 			n = 0
 		}
+	}
+	if most, ok := float(schema["maxItems"]); ok && most >= 0 && int(most) < n {
+		n = int(most)
 	}
 	out := make([]any, 0, n)
 	for range n {
@@ -240,23 +324,16 @@ func text(schema map[string]any) string {
 // number is a number within the schema's bounds: its minimum when it
 // has one, otherwise 1, or its maximum when that is less.
 func number(schema map[string]any, whole bool) any {
-	value := 1.0
-	if least, ok := float(schema["minimum"]); ok {
-		value = least
-	}
-	if above, ok := float(schema["exclusiveMinimum"]); ok && value <= above {
-		value = above + 1
-		if !whole {
-			if most, has := float(schema["maximum"]); has && value > most {
-				value = (above + most) / 2
-			}
-		}
-	}
+	value := floor(schema, whole)
 	if most, ok := float(schema["maximum"]); ok && value > most {
 		value = most
 	}
 	if below, ok := float(schema["exclusiveMaximum"]); ok && value >= below {
 		value = below - 1
+		// A range narrower than one: take its middle.
+		if under, has := lowest(schema); has && value <= under && !whole {
+			value = (under + below) / 2
+		}
 	}
 	if step, ok := float(schema["multipleOf"]); ok && step > 0 {
 		value = math.Ceil(value/step) * step
@@ -265,6 +342,31 @@ func number(schema map[string]any, whole bool) any {
 		return int64(math.Ceil(value))
 	}
 	return value
+}
+
+// floor is the least number the schema's lower bounds allow, or 1 when
+// it has none.
+func floor(schema map[string]any, whole bool) float64 {
+	value := 1.0
+	if least, ok := float(schema["minimum"]); ok {
+		value = least
+	}
+	if above, ok := float(schema["exclusiveMinimum"]); ok && value <= above {
+		value = above + 1
+		if most, has := float(schema["maximum"]); has && value > most && !whole {
+			value = (above + most) / 2
+		}
+	}
+	return value
+}
+
+// lowest is the greater of a schema's two lower bounds.
+func lowest(schema map[string]any) (float64, bool) {
+	least, ok := float(schema["minimum"])
+	if above, open := float(schema["exclusiveMinimum"]); open && (!ok || above > least) {
+		return above, true
+	}
+	return least, ok
 }
 
 // float reads a number a YAML or JSON document held.

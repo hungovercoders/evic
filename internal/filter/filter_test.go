@@ -92,6 +92,8 @@ func TestParseErrors(t *testing.T) {
 		"data.:1":              "empty key",
 		"data.items[x]:1":      "expected [<index>]",
 		"data.items[0:1":       "expected [<index>]",
+		"data.items[0]x:1":     "expected ., [ or :",
+		`data["a"]x:1`:         "expected ., [ or :",
 		`data["open:1`:         "unfinished quoted key",
 		"type.name:x":          "plain value",
 		`data.x:"unfinished\"`: "not a JSON string",

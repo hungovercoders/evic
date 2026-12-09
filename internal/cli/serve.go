@@ -76,7 +76,10 @@ It runs until interrupted. Each event is logged to stderr as it arrives;
   evic serve --rabbitmq amqp://localhost --exchange payments --routing-key 'payment.#'
   curl 'http://127.0.0.1:4010/v1/events?type=PaymentSettled&where=data.paymentId:p-1'`,
 		Args: cobra.NoArgs,
-		RunE: func(*cobra.Command, []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := named(cmd, args); err != nil {
+				return err
+			}
 			if buffer < 1 {
 				return usagef(CodeFlag, "--buffer must be at least 1")
 			}

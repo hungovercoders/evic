@@ -8,9 +8,8 @@
 # Alongside each module's licence, any NOTICE file is reproduced too (Apache
 # License 2.0 section 4(d) requires it) and any PATENTS file (the additional
 # grant the golang.org/x modules ship next to their BSD licence). Each module
-# also gets the URL of its exact source on the Go module proxy: MPL-2.0
-# section 3.2(a) requires telling recipients of a binary where the source of
-# its MPL files is, and the link does no harm for the rest. The Go standard
+# also gets the URL of its exact source on the Go module proxy, so a reader
+# can find what a licence covers. The Go standard
 # library and runtime, compiled into every binary, come first.
 #
 # Usage: scripts/notices.sh [output-file]

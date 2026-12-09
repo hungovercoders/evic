@@ -24,7 +24,7 @@ major version a change here may only add.
 
 - **stdout is the answer, stderr is the commentary.** `serve` writes
   nothing to stdout at all; `tail` writes only events.
-- **`--json` works on every command**, and makes everything a program
+- **`--json` works on every command bar `evic ui`**, and makes everything a program
   might read JSON, errors included.
 - **A question's answer is in the HTTP response, not in an exit code.**
   "Was the event published?" is asked of `/v1/events`; `count` says. An
@@ -39,7 +39,7 @@ major version a change here may only add.
 | `evic mock --json` | nothing | The same as `serve --json`, and `{"mock": "invalid", "types": […]}` when a payload it built breaks its own contract, `{"mock": "undelivered", "reason": "…"}` when an event could not be delivered |
 | `evic tail` | One event per line, with or without `--json` | A line saying what it is tailing |
 | `evic init --apic --json` | `{"written": ["…/events.http"]}` | nothing |
-| `evic skill --json` | `{"files": {"SKILL.md": "…", "references/cheatsheet.md": "…"}}` | nothing |
+| `evic skill --json` | `{"name": "evic", "files": {"SKILL.md": "…", "references/cheatsheet.md": "…"}, "skills": ["evic"]}` | nothing |
 | `evic skill install --json` | `{"name": "evic", "written": ["…"]}` | nothing |
 | `evic version --json` | `{"version": "…"}` | nothing |
 | `evic mcp` | The protocol, which is JSON already | nothing |
@@ -64,7 +64,8 @@ failing to do what a well-formed command asked and exit `1`.
 [The errors page](errors.md) has every one.
 
 The HTTP API has its own errors, such as `bad-where`: they are answers
-to a request, come back with status `400` and are listed with
+to a request, come back with status `400` when the request is wrong
+(`404`, `405`, `413` and `503` for the rest) and are listed with
 [the API](http-api.md#errors).
 
 ## Starting evic from a script
@@ -125,7 +126,8 @@ matches the evic that printed it.
 The shapes are published as JSON Schemas in
 [`schemas/`](https://github.com/hungovercoders/evic/tree/main/schemas):
 the answer of `/v1/events`, one event, the search body, the health
-answer, the API's error and the `--json` error object. They are
+answer, the API's error, the `--json` error object, and the body and
+the two answers of `/v1/mock`. They are
 generated from the types evic serialises, and a test fails when they
 drift.
 

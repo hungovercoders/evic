@@ -33,7 +33,8 @@ MCP registry cannot list a private image, so the first stable release's
 
 - `evic_<version>_<os>_<arch>.tar.gz` (`.zip` on Windows) for Linux, macOS
   and Windows on amd64 and arm64, each holding the binary, `README.md`,
-  `LICENSE`, `THIRD_PARTY_NOTICES.md` and shell completions. **The archive
+  `LICENSE`, `THIRD_PARTY_NOTICES.md`, shell completions and the man
+  pages. **The archive
   names are a contract**: `install.sh` and `install.ps1` build them from
   the version, the OS and the architecture.
 - `checksums.txt`, naming every archive with its SHA-256, and its keyless

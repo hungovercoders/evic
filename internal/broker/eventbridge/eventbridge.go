@@ -56,10 +56,17 @@ type Adapter struct {
 	probeWait   int           // seconds each look at the queue may take
 	openTimeout time.Duration // how long to wait for a probe to arrive
 
+	// Deletes that failed in a row, and the one that ended the run;
+	// only Receive touches them.
+	undeleted int
+	fatal     error
+
 	mu sync.Mutex
-	// What exists, so Close knows what to remove. Each is set before the
-	// call that creates it: a call whose answer was lost may still have
-	// worked, and removing what is not there costs nothing.
+	// What exists, so Close knows what to remove. The rule and the
+	// target are set before the call that creates them: a call whose
+	// answer was lost may still have worked, and removing what is not
+	// there costs nothing. The queue is known only by the URL its
+	// creation answers with, so one whose answer was lost is left.
 	name     string
 	token    string // marks this run's probe events
 	rule     bool
@@ -242,21 +249,25 @@ func (a *Adapter) take(ctx context.Context, url string, msgs []aws.Queued) (prob
 		}
 		kept = append(kept, broker.Message{Body: []byte(m.Body), Attributes: map[string]string{}, Received: now})
 	}
-	if err := a.api.DeleteMessages(ctx, url, receipts); err != nil {
-		return probe, err
-	}
+	// What was taken is kept whether or not the delete succeeds: a
+	// message the queue hands over again is heard twice, which is better
+	// than not at all.
 	a.mu.Lock()
 	a.pending = append(a.pending, kept...)
 	a.mu.Unlock()
-	return probe, nil
+	return probe, a.api.DeleteMessages(ctx, url, receipts)
 }
 
 // Receive implements broker.Adapter: it long-polls the queue and deletes
-// what it took. One failed poll is retried; three in a row end the run.
+// what it took. One failed poll is retried; three in a row end the run,
+// and so do three failed deletes.
 func (a *Adapter) Receive(ctx context.Context) ([]broker.Message, error) {
 	for failures := 0; ; {
 		if out := a.drain(); len(out) > 0 {
 			return out, nil
+		}
+		if a.fatal != nil {
+			return nil, a.fatal
 		}
 		a.mu.Lock()
 		url := a.queueURL
@@ -267,7 +278,8 @@ func (a *Adapter) Receive(ctx context.Context) ([]broker.Message, error) {
 		msgs, err := a.api.ReceiveMessages(ctx, url, aws.MaxWait)
 		if err == nil {
 			failures = 0
-			_, err = a.take(ctx, url, msgs)
+			_, failed := a.take(ctx, url, msgs)
+			a.deleted(len(msgs), failed)
 		}
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
@@ -281,6 +293,21 @@ func (a *Adapter) Receive(ctx context.Context) ([]broker.Message, error) {
 				return nil, ctx.Err()
 			case <-time.After(time.Second):
 			}
+		}
+	}
+}
+
+// deleted counts deletes that failed in a row. Three end the run, at
+// the next Receive: a queue that cannot be emptied hands the same
+// messages over for ever.
+func (a *Adapter) deleted(messages int, err error) {
+	switch {
+	case messages == 0:
+	case err == nil:
+		a.undeleted = 0
+	default:
+		if a.undeleted++; a.undeleted >= 3 {
+			a.fatal = err
 		}
 	}
 }

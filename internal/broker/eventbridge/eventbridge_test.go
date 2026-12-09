@@ -450,3 +450,23 @@ func TestReceiveRetriesOnePollAndEndsOnThree(t *testing.T) {
 		t.Errorf("Receive polled %d times before giving up, want 3", got)
 	}
 }
+
+// An event taken is handed on even when it could not be deleted, and a
+// queue that cannot be emptied ends the run.
+func TestAFailedDeleteStillHandsTheEventsOn(t *testing.T) {
+	f := &fake{}
+	a := open(t, f, Options{})
+	f.mu.Lock()
+	f.fail = map[string]error{"DeleteMessages": errors.New("HTTP 500")}
+	f.mu.Unlock()
+	for i := range 3 {
+		f.publish(fmt.Sprintf(`{"n":%d}`, i))
+		msgs, err := a.Receive(context.Background())
+		if err != nil || len(msgs) != 1 || string(msgs[0].Body) != fmt.Sprintf(`{"n":%d}`, i) {
+			t.Fatalf("Receive %d returned %+v, %v", i, msgs, err)
+		}
+	}
+	if _, err := a.Receive(context.Background()); err == nil || err.Error() != "HTTP 500" {
+		t.Errorf("after three failed deletes Receive returned %v", err)
+	}
+}

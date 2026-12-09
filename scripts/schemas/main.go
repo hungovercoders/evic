@@ -164,8 +164,12 @@ func Schemas() (map[string]*jsonschema.Schema, error) {
 	}
 	// A client must ignore fields it does not know: answers only grow.
 	for name, s := range out {
-		if name == "search" {
+		switch name {
+		case "search":
 			s.Required = nil // every field of a query is optional
+			continue
+		case "mock":
+			s.Required = []string{"type"} // data is laid over the example only when given
 			continue
 		}
 		open(s)

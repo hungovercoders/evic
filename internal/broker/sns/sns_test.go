@@ -38,6 +38,7 @@ type fake struct {
 	endpoint          string
 	messages          []aws.Queued
 	deleted           int
+	lose              int // how many Subscribe answers are lost after SNS has acted
 }
 
 func (f *fake) do(call string) error {
@@ -71,6 +72,10 @@ func (f *fake) Subscribe(_ context.Context, to, queueARN string) (string, error)
 		return "", err
 	}
 	f.subscribed, f.endpoint = true, queueARN
+	if f.lose > 0 {
+		f.lose--
+		return "", errors.New("connection reset")
+	}
 	return to + ":0f1e", nil
 }
 
@@ -384,5 +389,42 @@ func TestClientSubscribesAndUnsubscribes(t *testing.T) {
 	}
 	if forms[1].Get("Action") != "Unsubscribe" || forms[1].Get("SubscriptionArn") != arn {
 		t.Errorf("Unsubscribe sent %v", forms[1])
+	}
+}
+
+// A Subscribe whose answer was lost may have worked: the subscription
+// is found and removed, not left on the topic pointing at a queue that
+// has gone.
+func TestALostSubscribeAnswerLeavesNoSubscription(t *testing.T) {
+	f := &fake{lose: 1}
+	a, err := newAdapter(f, Options{Topic: topic})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Open(context.Background()); err == nil || !strings.Contains(err.Error(), "connection reset") {
+		t.Errorf("Open returned %v", err)
+	}
+	if left := f.left(); left != "" {
+		t.Errorf("%s left behind after %v", left, f.calls)
+	}
+}
+
+// A message taken is handed on even when it could not be deleted, and
+// a queue that cannot be emptied ends the run.
+func TestAFailedDeleteStillHandsTheMessagesOn(t *testing.T) {
+	f := &fake{}
+	a := open(t, f, topic)
+	f.mu.Lock()
+	f.fail = map[string]error{"DeleteMessages": errors.New("HTTP 500")}
+	f.mu.Unlock()
+	for i := range 3 {
+		f.publish(fmt.Sprintf(`{"n":%d}`, i), nil)
+		msgs, err := a.Receive(context.Background())
+		if err != nil || len(msgs) != 1 || string(msgs[0].Body) != fmt.Sprintf(`{"n":%d}`, i) {
+			t.Fatalf("Receive %d returned %+v, %v", i, msgs, err)
+		}
+	}
+	if _, err := a.Receive(context.Background()); err == nil || err.Error() != "HTTP 500" {
+		t.Errorf("after three failed deletes Receive returned %v", err)
 	}
 }

@@ -78,6 +78,12 @@ type Adapter struct {
 	name  string        // the topic's name, which a message with no envelope is known by
 	pause time.Duration // how long to wait after a failed poll; tests shorten it
 
+	// Deletes that failed in a row, and the one that ended the run;
+	// only Receive touches them.
+	undeleted int
+	fatal     error
+	doubt     string // the queue a Subscribe that neither succeeded nor was refused named
+
 	mu sync.Mutex
 	// What exists, so Close knows what to remove.
 	queueURL     string
@@ -170,6 +176,13 @@ func (a *Adapter) open(ctx context.Context) error {
 	}
 	subscription, err := a.api.Subscribe(ctx, a.topic, queueARN)
 	if err != nil {
+		// A timeout or a dropped connection leaves it in doubt whether
+		// SNS subscribed the queue. Close finds out.
+		if !aws.Refused(err) {
+			a.mu.Lock()
+			a.doubt = queueARN
+			a.mu.Unlock()
+		}
 		return err
 	}
 	a.mu.Lock()
@@ -179,7 +192,8 @@ func (a *Adapter) open(ctx context.Context) error {
 }
 
 // Receive implements broker.Adapter: it long-polls the queue and deletes
-// what it took. One failed poll is retried; three in a row end the run.
+// what it took. One failed poll is retried; three in a row end the run,
+// and so do three failed deletes.
 func (a *Adapter) Receive(ctx context.Context) ([]broker.Message, error) {
 	a.mu.Lock()
 	url := a.queueURL
@@ -187,15 +201,19 @@ func (a *Adapter) Receive(ctx context.Context) ([]broker.Message, error) {
 	if url == "" {
 		return nil, errors.New("the adapter is not open")
 	}
+	if a.fatal != nil {
+		return nil, a.fatal
+	}
 	for failures := 0; ; {
 		out, err := a.poll(ctx, url)
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
+		if len(out) > 0 {
+			a.deleted(len(out), err)
+			return out, nil
+		}
 		if err == nil {
-			if len(out) > 0 {
-				return out, nil
-			}
 			failures = 0
 			continue
 		}
@@ -210,7 +228,24 @@ func (a *Adapter) Receive(ctx context.Context) ([]broker.Message, error) {
 	}
 }
 
-// poll takes what the queue holds and deletes it there.
+// deleted counts deletes that failed in a row. Three end the run, at
+// the next Receive: a queue that cannot be emptied hands the same
+// messages over for ever.
+func (a *Adapter) deleted(messages int, err error) {
+	switch {
+	case messages == 0:
+	case err == nil:
+		a.undeleted = 0
+	default:
+		if a.undeleted++; a.undeleted >= 3 {
+			a.fatal = err
+		}
+	}
+}
+
+// poll takes what the queue holds and deletes it there. What it took
+// is handed on whether or not the delete succeeds: a message the queue
+// hands over again is heard twice, which is better than not at all.
 func (a *Adapter) poll(ctx context.Context, url string) ([]broker.Message, error) {
 	msgs, err := a.api.ReceiveMessages(ctx, url, aws.MaxWait)
 	if err != nil || len(msgs) == 0 {
@@ -228,10 +263,7 @@ func (a *Adapter) poll(ctx context.Context, url string) ([]broker.Message, error
 		attributes[broker.AttrSubject] = a.name
 		out[i] = broker.Message{Body: []byte(m.Body), Attributes: attributes, Received: now}
 	}
-	if err := a.api.DeleteMessages(ctx, url, receipts); err != nil {
-		return nil, err
-	}
-	return out, nil
+	return out, a.api.DeleteMessages(ctx, url, receipts)
 }
 
 // Close implements broker.Adapter: the subscription goes, then the
@@ -242,6 +274,19 @@ func (a *Adapter) Close(ctx context.Context) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	var errs []error
+	if a.subscription == "" && a.doubt != "" {
+		// Subscribing again is how SNS says what the first call did: it
+		// answers with the subscription there is, or makes the one that
+		// is then removed.
+		if arn, err := a.api.Subscribe(ctx, a.topic, a.doubt); err == nil {
+			a.subscription = arn
+		} else if !aws.Refused(err) {
+			errs = append(errs, err)
+		}
+		if len(errs) == 0 {
+			a.doubt = ""
+		}
+	}
 	if a.subscription != "" {
 		if err := a.api.Unsubscribe(ctx, a.subscription); err != nil && !aws.Gone(err) {
 			errs = append(errs, err)

@@ -1,9 +1,9 @@
 ---
 title: Catch events, ask about them over HTTP
-description: evic catches events from Amazon EventBridge, Kafka, NATS, RabbitMQ or a webhook and answers questions about them over HTTP, so a test can say that a command caused an event with any HTTP client.
+description: evic catches events from Amazon EventBridge and SNS, Kafka, NATS, RabbitMQ or a webhook and answers questions about them over HTTP, so a test can say that a command caused an event with any HTTP client.
 hero:
   title: Catch events, ask about them over HTTP
-  tagline: evic listens on Amazon EventBridge, Kafka, NATS, RabbitMQ or a webhook, keeps what it heard and answers questions about it, so a test can say "this command caused that event" with any HTTP client.
+  tagline: evic listens on Amazon EventBridge and SNS, Kafka, NATS, RabbitMQ or a webhook, keeps what it heard and answers questions about it, so a test can say "this command caused that event" with any HTTP client.
   image:
     file: ../../assets/logo.svg
     alt: ''
@@ -77,12 +77,12 @@ your agent can already make.
 ## What evic does
 
 <CardGrid>
-	<LinkCard title="Hears an event" href={base + 'getting-started/#hear-an-event'} description="Deliver events over HTTP, or listen on an Amazon EventBridge bus, Kafka topics, NATS subjects or RabbitMQ exchanges, and ask for what arrived." />
+	<LinkCard title="Hears an event" href={base + 'getting-started/#hear-an-event'} description="Deliver events over HTTP, or listen on an Amazon EventBridge bus, an SNS topic, Kafka topics, NATS subjects or RabbitMQ exchanges, and ask for what arrived." />
 	<LinkCard title="Says nothing turned up" href={base + 'http-api/#absent-nothing-should-turn-up'} description="absent watches for a while and answers whether a match was heard, so a test can assert on silence." />
 	<LinkCard title="Picks events with where" href={base + 'where/'} description="One small syntax for conditions on an event's fields, the same in a URL and in a body." />
 	<LinkCard title="Checks contracts" href={base + 'validation/'} description="Give it AsyncAPI 3 documents and each event says whether its payload is valid." />
-	<LinkCard title="Speaks one shape" href={base + 'http-api/#one-shape-for-both-envelopes'} description="CloudEvents, EventBridge events and bare Kafka, NATS or RabbitMQ messages all come out the same, with the payload under data." />
-	<LinkCard title="Works for agents" href={base + 'getting-started/#for-agents'} description="An MCP server, an Agent Skill and --json on every command, with a stable code on every error." />
+	<LinkCard title="Speaks one shape" href={base + 'http-api/#one-shape-for-both-envelopes'} description="CloudEvents, EventBridge events and bare SNS, Kafka, NATS or RabbitMQ messages all come out the same, with the payload under data." />
+	<LinkCard title="Works for agents" href={base + 'getting-started/#for-agents'} description="An MCP server, an Agent Skill and --json on every command but ui, with a stable code on every error." />
 </CardGrid>
 
 ## Works with apic
@@ -114,8 +114,8 @@ has the steps.
 <CardGrid>
 	<LinkCard title="Getting started" href={base + 'getting-started/'} description="Install evic, deliver an event and ask about it, in five minutes." />
 	<LinkCard title="The HTTP API" href={base + 'http-api/'} description="The contract: routes, parameters, responses and errors under /v1." />
-	<LinkCard title="Commands" href={base + 'cli/'} description="serve, tail, init, mcp and skill, with every flag." />
+	<LinkCard title="Commands" href={base + 'cli/'} description="serve, ui, tail, demo, mock, init, mcp and skill, with every flag." />
 	<LinkCard title="Cookbook" href={base + 'cookbook/'} description="The same assertions from a shell, pytest, JavaScript and GitHub Actions." />
-	<LinkCard title="For agents and scripts" href={base + 'agents/'} description="Exit codes, --json on every command, the MCP server and the skill." />
+	<LinkCard title="For agents and scripts" href={base + 'agents/'} description="Exit codes, --json on every command but ui, the MCP server and the skill." />
 	<LinkCard title="Cheat sheet" href={base + 'cheatsheet/'} description="evic on one page, for people and for agents." />
 </CardGrid>

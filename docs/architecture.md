@@ -81,7 +81,7 @@ package: nothing outside `internal/broker/<name>` may import one.
 
 To add an adapter: a package under `internal/broker` implementing the
 interface, with a test that asserts `var _ broker.Adapter`; a flag on
-`serve` and `tail` that selects it (`cli/listen.go` constructs the
+`serve`, `tail` and `ui` that selects it (`cli/listen.go` constructs the
 adapter); its flags in [cli.md](../website/src/content/docs/cli.md); and a line in `CHANGELOG.md`. If the
 bus delivers an envelope evic does not read yet, that is a change to
 `internal/envelope` and a row in the envelope table of `http-api.md`.
@@ -122,7 +122,7 @@ error is printed.
 
 ## What is planned
 
-An SNS adapter would sit beside these, Kafka would grow zstd and a
+Kafka would grow zstd and a
 metadata refresh, RabbitMQ would grow streams, NATS would grow
 JetStream and `.creds` authentication if they are asked for, and the EventBridge
 client would grow the rest of AWS's credential chain if static keys
@@ -164,12 +164,14 @@ failure (exit 1). A new code needs its entry there and a case in
 `errors_test.go`, which runs a real command for every code. A code never
 changes meaning.
 
-Four things are generated, each with a test that fails when the
+Five things are generated, each with a test that fails when the
 committed copy is stale: `website/src/content/docs/errors.md` from the catalogue (`task
 docs:errors`), the last section of `website/src/content/docs/cli.md` from the command tree
 (`task docs:cli`), `schemas/` from the server's response types (`task
-schemas`) and the skill's `references/cheatsheet.md` from
-`website/src/content/docs/cheatsheet.md` (`task skill`). `task man` writes man pages from the
+schemas`), the skill's `references/cheatsheet.md` from
+`website/src/content/docs/cheatsheet.md` (`task skill`) and
+`website/src/content/docs/changelog.md` from `CHANGELOG.md` (`task
+docs:changelog`). `task man` writes man pages from the
 command tree, for the release archives.
 
 ## The agent surface

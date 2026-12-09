@@ -1,6 +1,6 @@
 ---
 title: Getting started
-description: Install evic, deliver an event, ask what was heard, then listen on an EventBridge bus, NATS, Kafka or RabbitMQ and assert on events from apic.
+description: Install evic, deliver an event, ask what was heard, then listen on an EventBridge bus, an SNS topic, NATS, Kafka or RabbitMQ and assert on events from apic.
 ---
 
 evic listens for events and answers questions about them over HTTP. This
@@ -10,7 +10,7 @@ event".
 ## Install
 
 There is no release yet, so for now evic is built from source, with Go
-1.26 or later:
+1.24 or later:
 
 ```sh
 go install github.com/hungovercoders/evic/cmd/evic@latest
@@ -138,12 +138,12 @@ The queue goes when evic does, and no other consumer loses a message to
 it. A message that is not a CloudEvent is named after its routing key:
 see [Listening on RabbitMQ](cli.md#listening-on-rabbitmq).
 
-`evic ui` takes the same flags as `evic serve` and does the same job
+`evic ui` takes the same flags as `evic serve`, bar `--quiet`, and does the same job
 with a screen: events are listed as they arrive, and the one under the
 cursor is opened beside them. See [`evic ui`](cli.md#evic-ui).
 
-`evic tail payments`, `evic tail --nats …`, `evic tail --kafka …` or
-`evic tail --rabbitmq …` prints events as JSON lines, for looking rather than testing.
+`evic tail payments`, `evic tail --sns …`, `evic tail --nats …`,
+`evic tail --kafka …` or `evic tail --rabbitmq …` prints events as JSON lines, for looking rather than testing.
 
 ## Assert on events from apic
 
@@ -171,8 +171,8 @@ is all of this in one directory.
 
 ## For agents
 
-Every command takes `--json`, exits `0`, `1` or `2` by outcome and never
-prompts, and every error carries a stable code ([errors](errors.md)).
+Every command bar `evic ui` takes `--json`, exits `0`, `1` or `2` by
+outcome and never prompts, and every error carries a stable code ([errors](errors.md)).
 `evic skill install` writes the evic Agent Skill into a project, and
 `evic mcp` serves what evic heard as Model Context Protocol tools.
 [For agents and scripts](agents.md) is the whole contract, and the
