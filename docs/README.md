@@ -19,4 +19,5 @@ everything else.
 | adding a dependency, or touching a licence or notices file | Read [licensing.md](licensing.md): the permissive-only rule and the notices generator |
 | cutting a release, or changing the installers | Read [releasing.md](releasing.md): signing, SBOMs and the archive names the installers depend on |
 | editing the site, a generated page or the address the binary links to | Read [docs-site.md](docs-site.md): the Astro layout, the link contract, the generators and how the site is published |
+| relaxing the site's Content-Security-Policy for one page, or answering a CSP finding from DAST | Read [security/CSP_EXCEPTIONS.md](security/CSP_EXCEPTIONS.md): the baseline policy and the entry a relaxation needs |
 | following an old link to `docs/http-api.md` | Read [http-api.md](http-api.md): a pointer to the page's home on the site, kept because written `events.http` files link to it |

@@ -24,6 +24,7 @@ export const sidebar = [
 			{ label: 'Errors', slug: 'errors' },
 			{ label: 'For agents and scripts', slug: 'agents' },
 			{ label: 'Changelog', slug: 'changelog' },
+			{ label: 'Privacy', slug: 'privacy' },
 			{
 				label: 'Architecture',
 				link: 'https://github.com/hungovercoders/evic/blob/main/docs/architecture.md',

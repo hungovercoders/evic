@@ -3,7 +3,7 @@
 `website/` is the user documentation: getting started, the cookbook,
 the HTTP API, the `where` syntax, validation, the commands, the errors,
 the contract for agents and scripts, the questions, the comparison, the
-changelog and the cheat sheet.
+changelog, the privacy statement and the cheat sheet.
 `docs/` is for working on evic. This page is the site's layout, the links
 that depend on it, and how it is built and published.
 
@@ -41,6 +41,22 @@ that depend on it, and how it is built and published.
   neither can drift from the pages.
 - `starlight-links-validator` fails the build on a broken internal link
   or anchor.
+- `src/routeData.ts` adds the share tags Starlight does not write
+  (`og:image`, the Twitter title, description and image) to every page;
+  `public/og-image.png` is the 1200×630 image they point at.
+- `src/components/Footer.astro` is Starlight's footer plus a one-line
+  privacy statement linking `privacy.md`. Keep both true to the site: a
+  third-party script, a form or an analytics snippet means updating
+  them, and the privacy check reads the page for the host's name and a
+  date.
+- GitHub Pages sends no response headers of the site's choosing, so
+  `plugins/meta-csp.mjs` writes the Content-Security-Policy into every
+  built page as a `<meta>` tag, with a hash of each inline script on
+  that page. [security/CSP_EXCEPTIONS.md](security/CSP_EXCEPTIONS.md)
+  has the baseline and what a relaxation needs.
+- `plugins/ec-focusable.mjs` builds every code block with
+  `tabindex="0"`, so a keyboard can scroll it before Expressive Code's
+  own script has run.
 
 ## The address
 
@@ -51,10 +67,14 @@ address. `SITE_URL` and `SITE_BASE` move a build elsewhere.
 `cli.DocsBase` in `internal/cli/errors.go` must say the same, because the
 binary links to the site: an error's `docs` field and hint, and the
 skill's cheat sheet. A test in `scripts/errdocs` fails when the two
-differ. To move the site to a domain of its own, change both defaults
-and the two hero links in `index.mdx` (front matter cannot read
-`site.mjs`, so they spell the base path out), then run `task docs:errors`
-and `task skill`.
+differ. To move the site to a domain of its own, change both defaults,
+the two hero links in `index.mdx` (front matter cannot read `site.mjs`,
+so they spell the base path out) and `published` in `src/routeData.ts`,
+then run `task docs:errors` and `task skill`.
+
+The browser checks serve their own build from the root of
+`localhost:8080`: the root `package.json`'s `build` script sets
+`SITE_BASE=/`, and `src/routeData.ts` moves the two hero links to match.
 
 The page paths and heading anchors are a public contract for the same
 reason: `errors/#e101` is in every released binary. Renaming a page or a
@@ -89,8 +109,10 @@ Each has a test that fails when the committed copy is stale, so `go test
 `docs.yml` builds the site on every pull request that touches
 `website/`, and on `main` publishes it to GitHub Pages. That needs Pages
 switched on for the repository with "GitHub Actions" as its source
-(Settings, Pages); until then the deploy job fails and the address
-above answers 404. It has not run yet.
+(Settings, Pages).
 
-Unlike apic's site there is no Vale or lychee run, no share image and
-no response headers of its own. Add them from apic's `website/` when they are wanted.
+The slopstopper browser checks run on the site: on a pull request
+against a build of their own, on a schedule and after a deploy against
+the published address ([ci.md](ci.md) has the suite). Unlike apic's
+site there is no Vale or lychee run. Add them from apic's `website/`
+when they are wanted.

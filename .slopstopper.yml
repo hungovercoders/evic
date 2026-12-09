@@ -15,39 +15,63 @@
 # api has JSON/gRPC endpoints and no browser surface, so it drops the nine
 # browser checks; library deploys nothing and drops every URL-driven check.
 # `install.sh --profile api` writes this; re-run install.sh after changing it.
-# evic is a Go CLI with nothing deployed: no site for the browser checks
-# to visit and no API endpoint to probe.
-profile: library
+# evic is a Go CLI, but website/ is its documentation site, a Starlight
+# site published to GitHub Pages by docs.yml, so the browser checks
+# apply: `ui`. The root package.json's `build` script builds website/ for
+# them, and mise.toml exports SERVE_ROOT=website/dist for the bundled
+# static server.
+profile: ui
 
 # Where the deployed app lives. production is what scheduled and post-deploy
 # runs audit (and the API checks on a push to main); preview is where your
 # PRs deploy. The browser checks build and serve the repo on PRs and pushes;
 # the API checks and DAST's API mode (api.openapi.spec) hit preview on a PR,
 # and skip there without it. Leave it blank if you have no preview.
+# The site lives under /evic/ on GitHub Pages; every check joins its
+# paths onto this address, so the page lists below stay relative to the
+# site's root. Pages has no preview deploys.
 urls:
-  production:
+  production: https://hungovercoders.github.io/evic
   preview:
 
 # Paths each browser check audits, comma-separated. `/` is the default.
 # For a larger site, `reliability.coverage.*` in the schema reference
 # derives these from your sitemap or the PR's diff instead.
 pages:
-  smoke:         /
-  e2e:           /
-  accessibility: /
-  seo:           /
-  broken_links:  /
+  smoke:         /,/getting-started/,/cli/,/http-api/,/cookbook/
+  e2e:           /,/getting-started/
+  accessibility: /,/getting-started/,/cli/,/http-api/,/cheatsheet/
+  seo:           /,/getting-started/,/comparison/
+  broken_links:  /,/getting-started/,/cheatsheet/,/cookbook/
 
-# The site-wide share image the smoke test asserts. '' skips the assertion.
+# The site-wide share image the smoke test asserts. '' skips the assertion,
+# which wants a Cross-Origin-Resource-Policy header on the image: GitHub
+# Pages sends no headers of the site's choosing. The image is there all
+# the same (website/public/og-image.png), and the SEO check asserts the
+# tags that point at it.
 smoke:
-  og_image_path: /og-image.png
+  og_image_path: ''
+
+# The privacy statement (website/src/content/docs/privacy.md) must name
+# the host. The check knows Cloudflare, Netlify and Vercel from their
+# config files; GitHub Pages has none, so it is named here.
+privacy:
+  hosts: [GitHub]
+
+# Astro's sitemap integration writes an index, not sitemap.xml.
+reliability:
+  sitemap:
+    sitemap_path: /sitemap-index.xml
 
 # Your security-headers file, for the CSP-drift check: public/_headers
 # (Cloudflare Pages / Netlify), worker/headers.json, or on a host that can't
 # send headers the built HTML root (e.g. dist) with `format: meta`, which
-# reads each page's <meta> CSP. null skips the check.
+# reads each page's <meta> CSP. null skips the check. GitHub Pages sends
+# no headers of the site's choosing, so website/plugins/meta-csp.mjs
+# writes the policy into every built page.
 headers:
-  source: null
+  source: website/dist
+  format: meta
 
 # If you serve an API, copy the `api:` block from the schema reference
 # above. Under `ui` the four API checks are installed once the repo shows an
@@ -60,6 +84,24 @@ headers:
 # The doc-updater is an agentic workflow that needs a COPILOT_GITHUB_TOKEN
 # secret; without one its weekly run fails on main and opens an issue, so
 # it stays out until someone sets that up.
+#
+# Two checks are out because of faults in slopstopper, not the site.
+#
+# The sitemap check: against a site under a sub-path it rebases each
+# sitemap entry onto the address under test without taking the sub-path
+# off first, so https://hungovercoders.github.io/evic/sitemap-0.xml is
+# fetched as …/evic/evic/sitemap-0.xml and every scheduled and post-deploy
+# run would fail. It passes against the local build, served from the root.
+#
+# The privacy check: with a <meta> headers source it wants the built site,
+# and its workflow never builds one, so it cannot complete in CI. It
+# passes locally once `npm run build` has run: `task ss:hygiene:privacy`.
 workflows:
-  disabled: [ss-hygiene-doc-updater.md, ss-hygiene-doc-updater.lock.yml]
+  disabled:
+    - ss-hygiene-doc-updater.md
+    - ss-hygiene-doc-updater.lock.yml
+    # slopstopper-workaround: hungovercoders/slopstopper#629 the sitemap check doubles a sub-path when it rebases sitemap entries
+    - ss-reliability-sitemap-check.yml
+    # slopstopper-workaround: hungovercoders/slopstopper#630 the privacy workflow has no build step, so a <meta> headers source fails in CI
+    - ss-hygiene-privacy-check.yml
   enabled: []
