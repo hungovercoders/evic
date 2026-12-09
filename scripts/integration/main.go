@@ -98,10 +98,8 @@ func run() error {
 	if err := interrupt(serve); err != nil {
 		return logs(err)
 	}
-	for _, topic := range []string{"orders", "orders.fifo"} {
-		if err := onTopic(evic, aws, topic); err != nil {
-			return err
-		}
+	if err := onTopics(evic, aws); err != nil {
+		return err
 	}
 	if err := mocked(apic, evic); err != nil {
 		return err

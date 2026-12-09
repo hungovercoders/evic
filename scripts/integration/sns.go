@@ -17,15 +17,9 @@ import (
 // snsVersion is the SNS API's.
 const snsVersion = "2010-03-31"
 
-// onTopic proves evic serve --sns against the emulator: it makes a
-// topic, has evic listen on it, publishes a CloudEvent in each mode and a
-// message with no envelope, asks evic for them, and then checks that
-// stopping evic removed its subscription and its queue. A topic whose
-// name ends .fifo is made a FIFO topic, which delivers only to a FIFO
-// queue.
-func onTopic(evic string, env []string, name string) error {
-	fifo := strings.HasSuffix(name, ".fifo")
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+// onTopics proves evic serve --sns on a standard topic and a FIFO one.
+func onTopics(evic string, env []string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
 	settings, err := aws.Resolve(func(name string) string {
 		for _, pair := range env {
@@ -42,6 +36,23 @@ func onTopic(evic string, env []string, name string) error {
 	if err != nil {
 		return err
 	}
+	for _, topic := range []string{"orders", "orders.fifo"} {
+		if err := onTopic(ctx, client, evic, env, topic); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// onTopic proves evic serve --sns against the emulator: it makes a
+// topic, has evic listen on it, publishes a CloudEvent in each mode and a
+// message with no envelope, asks evic for them, and then checks that
+// stopping evic removed its subscription and its queue. A topic whose
+// name ends .fifo is made a FIFO topic, which delivers only to a FIFO
+// queue.
+func onTopic(ctx context.Context, client *aws.Client, evic string, env []string, name string) error {
+	fifo := strings.HasSuffix(name, ".fifo")
+	settings := client.Settings
 	sns := func(op string, params map[string]string, out any) error {
 		return client.Query(ctx, settings.SNS, "sns", snsVersion, op, params, out)
 	}
@@ -73,29 +84,8 @@ func onTopic(evic string, env []string, name string) error {
 		return logs(err)
 	}
 
-	for _, message := range []map[string]string{
-		{"Message": `{"specversion":"1.0","id":"ce-1","type":"OrderPlaced","source":"orders-api","data":{"orderId":"o-1"}}`},
-		{
-			"Message":                                     `{"orderId":"o-2"}`,
-			"MessageAttributes.entry.1.Name":              "ce-specversion",
-			"MessageAttributes.entry.1.Value.DataType":    "String",
-			"MessageAttributes.entry.1.Value.StringValue": "1.0",
-			"MessageAttributes.entry.2.Name":              "ce-type",
-			"MessageAttributes.entry.2.Value.DataType":    "String",
-			"MessageAttributes.entry.2.Value.StringValue": "OrderShipped",
-			"MessageAttributes.entry.3.Name":              "ce-source",
-			"MessageAttributes.entry.3.Value.DataType":    "String",
-			"MessageAttributes.entry.3.Value.StringValue": "warehouse",
-		},
-		{"Message": `{"orderId":"o-3"}`},
-	} {
-		message["TopicArn"] = made.ARN
-		if fifo {
-			message["MessageGroupId"] = "orders"
-		}
-		if err := sns("Publish", message, nil); err != nil {
-			return logs(err)
-		}
+	if err := publish(sns, made.ARN, fifo); err != nil {
+		return logs(err)
 	}
 	if err := heard(ctx, url, map[string]string{
 		"OrderPlaced":  `"source":"orders-api"`,
@@ -155,4 +145,35 @@ func heard(ctx context.Context, url string, want map[string]string) error {
 		case <-time.After(250 * time.Millisecond):
 		}
 	}
+}
+
+// publish puts three messages on the topic: a structured CloudEvent, a
+// binary-mode one whose attributes are the message's own, and a message
+// with no envelope.
+func publish(sns func(op string, params map[string]string, out any) error, topic string, fifo bool) error {
+	for _, message := range []map[string]string{
+		{"Message": `{"specversion":"1.0","id":"ce-1","type":"OrderPlaced","source":"orders-api","data":{"orderId":"o-1"}}`},
+		{
+			"Message":                                     `{"orderId":"o-2"}`,
+			"MessageAttributes.entry.1.Name":              "ce-specversion",
+			"MessageAttributes.entry.1.Value.DataType":    "String",
+			"MessageAttributes.entry.1.Value.StringValue": "1.0",
+			"MessageAttributes.entry.2.Name":              "ce-type",
+			"MessageAttributes.entry.2.Value.DataType":    "String",
+			"MessageAttributes.entry.2.Value.StringValue": "OrderShipped",
+			"MessageAttributes.entry.3.Name":              "ce-source",
+			"MessageAttributes.entry.3.Value.DataType":    "String",
+			"MessageAttributes.entry.3.Value.StringValue": "warehouse",
+		},
+		{"Message": `{"orderId":"o-3"}`},
+	} {
+		message["TopicArn"] = topic
+		if fifo {
+			message["MessageGroupId"] = "orders"
+		}
+		if err := sns("Publish", message, nil); err != nil {
+			return err
+		}
+	}
+	return nil
 }
