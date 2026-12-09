@@ -54,8 +54,10 @@ has what a user sees and the permissions it needs.
 - **Close** unsubscribes and deletes the queue, counting "not there" as
   removed. A `Subscribe` whose answer was lost leaves a subscription
   evic cannot name; deleting the queue leaves it delivering nowhere.
-- It is tested against fakes only (`sns_test.go` here and in `cli`): it
-  has not been run against AWS or an emulator.
+- `scripts/integration` runs it against the AWS Emulator, on a standard
+  topic and a FIFO one: a CloudEvent in each mode and a bare message
+  are heard, and the subscription and queue are gone afterwards. It has
+  not been run against AWS itself.
 
 ## The NATS adapter
 
