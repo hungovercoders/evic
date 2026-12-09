@@ -79,3 +79,75 @@ jobs:
           major="${TAG%%.*}"
           git tag -f "$major" "$GITHUB_SHA"
           git push -f origin "refs/tags/$major"
+
+  # The MCP registry (registry.modelcontextprotocol.io) lists the server the
+  # image provides as io.github.hungovercoders/evic, so an MCP client that
+  # installs servers from a catalogue finds evic there. server.json at the
+  # root is the listing with its version left at 0.0.0; this job fills in
+  # the tag's version and the image it names, which the first job has
+  # pushed by now and which carries the io.modelcontextprotocol.server.name
+  # label the registry checks (see .goreleaser.yaml). A job of its own, so
+  # a registry outage fails the listing and not the release.
+  mcp-registry:
+    needs: goreleaser
+    # The registry lists stable releases only; a version it has seen can
+    # never be published again, so an rc would sit there as the newest.
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # mcp-publisher login github-oidc
+    env:
+      # Bumped deliberately, never "latest": the archive is verified against
+      # the registry's own release signature for this exact tag.
+      MCP_PUBLISHER_VERSION: v1.8.1
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A version the registry holds can never be published again, so a
+      # re-run of a release that was listed already has nothing to do here.
+      - name: Is this version listed already
+        id: listed
+        run: |
+          name="$(jq -r .name server.json)"
+          url="https://registry.modelcontextprotocol.io/v0/servers/$(jq -rn --arg n "$name" '$n|@uri')/versions/${TAG#v}"
+          code="$(curl -sS -o /dev/null -w '%{http_code}' "$url")"
+          case "$code" in
+            200) echo "$name ${TAG#v} is listed already"; echo "skip=true" >> "$GITHUB_OUTPUT" ;;
+            404) echo "skip=false" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::the registry answered $code for $url"; exit 1 ;;
+          esac
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        if: steps.listed.outputs.skip != 'true'
+      - name: Download and verify mcp-publisher
+        if: steps.listed.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+          arch="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
+          archive="mcp-publisher_${os}_${arch}.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+      - name: Set the version and the image in server.json
+        if: steps.listed.outputs.skip != 'true'
+        run: |
+          version="${TAG#v}"
+          jq --arg v "$version" \
+            '.version = $v | .packages[].identifier = "ghcr.io/hungovercoders/evic:" + $v' \
+            server.json > server.tmp && mv server.tmp server.json
+          cat server.json
+      - name: Authenticate to the MCP registry
+        if: steps.listed.outputs.skip != 'true'
+        run: ./mcp-publisher login github-oidc
+      - name: Publish the listing
+        if: steps.listed.outputs.skip != 'true'
+        run: ./mcp-publisher publish

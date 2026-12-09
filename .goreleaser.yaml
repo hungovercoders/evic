@@ -155,6 +155,10 @@ dockers_v2:
       org.opencontainers.image.version: "{{ .Version }}"
       org.opencontainers.image.revision: "{{ .FullCommit }}"
       org.opencontainers.image.created: "{{ .Date }}"
+      # The MCP registry lists this image for `evic mcp` (server.json, and
+      # the mcp-registry job in release.yml) and checks, before it will,
+      # that the image names the server it publishes.
+      io.modelcontextprotocol.server.name: io.github.hungovercoders/evic
 
 # The image is signed keylessly like checksums.txt.
 docker_signs:

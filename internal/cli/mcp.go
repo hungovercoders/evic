@@ -99,7 +99,7 @@ func (c *evicClient) tools() []mcp.Tool {
 		},
 		{
 			Name: "health", Title: "Is evic listening", ReadOnly: true,
-			Description: "Whether evic is listening for events yet, with which adapter (webhook or eventbridge), its version and how many events it holds. status is ok once events published from now on will be caught, and reconnecting while a lost connection to the bus is being made again.",
+			Description: "Whether evic is listening for events yet, with which adapter (webhook, eventbridge, nats, kafka or rabbitmq), its version and how many events it holds. status is ok once events published from now on will be caught, and reconnecting while a lost connection to the bus is being made again.",
 			InputSchema: map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{}},
 			Call: func(ctx context.Context, _ json.RawMessage) (mcp.Result, error) {
 				return c.ask(ctx, http.MethodGet, "/v1/health", nil), nil

@@ -294,8 +294,9 @@ excludes nothing, so a file can default its cursor variable to it.
 { "status": "ok", "version": "0.1.0", "adapter": "webhook", "buffered": 3 }
 ```
 
-`adapter` is `webhook`, or `eventbridge` when evic is listening on a bus
-(`evic serve --bus`).
+`adapter` is `webhook`, or `eventbridge`, `nats`, `kafka` or `rabbitmq`
+when evic is listening on a bus (`evic serve --bus`, `--nats`, `--kafka`
+or `--rabbitmq`).
 
 `200` with `"status": "ok"` once evic is listening for events; `503` with
 `"status": "starting"` before that. Wait for `200` before running tests:

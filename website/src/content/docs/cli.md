@@ -456,7 +456,7 @@ listening at `--url`, over the same [HTTP API](http-api.md) an
 
 | Tool | Takes | Returns |
 | --- | --- | --- |
-| `events` | `type`, `where` (an array of `<path>:<value>`), `since`, `absent`, all optional | What `POST /v1/events/search` returns: `count`, `cursor`, `events`, and `absent` when a window was asked for |
+| `events` | `type`, `where` (an array of `<path>:<value>`), `since`, `absent`, all optional | What `POST /v1/events/search` returns: `count`, `cursor`, `events`, `absent` when a window was asked for, and `gaps` when evic was away. A window over a [gap](http-api.md#gaps-when-evic-was-not-listening) is a tool error |
 | `health` | nothing | What `GET /v1/health` returns |
 
 Both only read. A request evic refuses (a bad `where`, say) comes back as
@@ -465,6 +465,18 @@ it; when evic cannot be reached the error carries the code
 [E205](errors.md#e205), and `evic mcp` keeps running, so start `evic
 serve` and call again. `--json` changes nothing: the protocol is JSON
 already. evic speaks the protocol itself rather than through an SDK.
+
+A client that installs servers from a catalogue finds evic in the
+[MCP registry](https://registry.modelcontextprotocol.io/) as
+`io.github.hungovercoders/evic`: the `ghcr.io/hungovercoders/evic`
+image running `evic mcp`. From inside a container `127.0.0.1` is the
+container, so the listing points `--url` at
+`http://host.docker.internal:4010`, the machine Docker runs on. Docker
+Desktop forwards that to the host's own loopback address. On Linux it
+is the Docker bridge, which an `evic serve` on `127.0.0.1` does not
+hear: start it with `--addr 0.0.0.0:4010`, where anyone who can reach
+the machine can read its events, or run `evic mcp` from the binary
+instead.
 
 ## `evic skill`
 

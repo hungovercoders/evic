@@ -101,6 +101,12 @@ which ask a running `evic serve`. A request evic refuses comes back as a
 tool error carrying evic's own error body, so the agent can correct it
 and call again. [The commands](cli.md#evic-mcp) has the tools' arguments.
 
+A client that installs servers from a catalogue finds evic in the
+[MCP registry](https://registry.modelcontextprotocol.io/) as
+`io.github.hungovercoders/evic`: the `ghcr.io/hungovercoders/evic`
+image running `evic mcp --url http://host.docker.internal:4010`, which
+asks the `evic serve` on the machine Docker runs on.
+
 ## The Agent Skill
 
 ```sh

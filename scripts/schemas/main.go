@@ -68,7 +68,7 @@ var descriptions = map[string]string{
 	"error.error.message":  "For a person: may be reworded between releases.",
 	"health.status":        "ok once events published from now on will be caught; starting before that; reconnecting while a lost connection to the bus is being made again (with --reconnect).",
 	"health.version":       "evic's version.",
-	"health.adapter":       "What evic is listening with: webhook or eventbridge.",
+	"health.adapter":       "What evic is listening with: webhook, eventbridge, nats, kafka or rabbitmq.",
 	"health.buffered":      "How many events evic holds.",
 	"search.type":          "Only events of exactly this type.",
 	"search.where":         "Conditions as <path>:<value>; every one must hold.",

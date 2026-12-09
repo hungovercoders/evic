@@ -135,3 +135,64 @@ func TestSkill(t *testing.T) {
 		t.Error("--force did not replace the skill")
 	}
 }
+
+// server.json is evic's listing in the MCP registry, which release.yml
+// publishes. The registry refuses a listing whose image does not carry
+// its name, and an MCP client starts the server from what it says: both
+// have to agree with the image goreleaser builds and the command evic has.
+func TestMCPRegistryListing(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "server.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var listing struct {
+		Name, Description, Version string
+		Packages                   []struct {
+			RegistryType, Identifier string
+			Transport                struct{ Type string }
+			PackageArguments         []struct{ Type, Name, Value string }
+		}
+	}
+	if err := json.Unmarshal(raw, &listing); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(listing.Description); n == 0 || n > 100 {
+		t.Errorf("the description is %d characters: the registry takes 1 to 100", n)
+	}
+	goreleaser, err := os.ReadFile(filepath.Join("..", "..", ".goreleaser.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if label := "io.modelcontextprotocol.server.name: " + listing.Name + "\n"; !strings.Contains(string(goreleaser), label) {
+		t.Errorf(".goreleaser.yaml does not label the image %q: the registry will refuse the listing", strings.TrimSpace(label))
+	}
+	if len(listing.Packages) != 1 {
+		t.Fatalf("%d packages, want the image", len(listing.Packages))
+	}
+	pkg := listing.Packages[0]
+	image, _, _ := strings.Cut(pkg.Identifier, ":")
+	if pkg.RegistryType != "oci" || pkg.Transport.Type != "stdio" || !strings.Contains(string(goreleaser), "images: ["+image+"]") {
+		t.Errorf("the package %s (%s, %s) is not the image goreleaser pushes", pkg.Identifier, pkg.RegistryType, pkg.Transport.Type)
+	}
+	// release.yml sets both from the tag; in the repository they are 0.0.0.
+	if listing.Version != "0.0.0" || pkg.Identifier != image+":0.0.0" {
+		t.Errorf("version %q and image %q: both are left at 0.0.0 for release.yml to set", listing.Version, pkg.Identifier)
+	}
+	// What the listing has a client run is a command evic takes.
+	args := []string{}
+	for _, a := range pkg.PackageArguments {
+		if a.Type == "positional" {
+			args = append(args, a.Value)
+			continue
+		}
+		args = append(args, a.Name, "http://127.0.0.1:1")
+	}
+	if strings.Join(args, " ") != "mcp --url http://127.0.0.1:1" {
+		t.Fatalf("the listing runs evic %s", strings.Join(args, " "))
+	}
+	a := New()
+	a.Stdin, a.Stdout, a.Stderr = strings.NewReader(""), &safeBuffer{}, &safeBuffer{}
+	if code := a.Run(args); code != exitOK {
+		t.Errorf("evic %s exited %d", strings.Join(args, " "), code)
+	}
+}
