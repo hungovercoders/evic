@@ -106,6 +106,7 @@ homebrew_casks:
     skip_upload: auto
     binaries: [evic]
     manpages:
+      - man/evic-demo.1
       - man/evic-init.1
       - man/evic-mcp.1
       - man/evic-serve.1

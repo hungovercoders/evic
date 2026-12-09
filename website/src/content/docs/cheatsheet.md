@@ -18,6 +18,8 @@ evic serve --rabbitmq amqp://localhost --exchange payments   # bind a queue to R
 evic serve --contracts ./asyncapi            # check each payload against its AsyncAPI 3 message
 evic serve --addr 127.0.0.1:0 --json         # a free port; the first stderr line is {"listening": …}
 evic ui                                      # serve, with a screen: watch events arrive (needs a terminal)
+evic demo                                    # try it with no setup: a made-up service publishes events to it
+evic demo --ui                               # the same, on the screen
 evic tail                                    # print events as JSON lines instead of keeping them
 evic tail payments | jq 'select(.valid == false)'
 evic tail --nats nats://localhost:4222       # every subject on a NATS server
