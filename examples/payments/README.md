@@ -9,6 +9,7 @@
 | `payments.http` | The API's requests, with step phrases |
 | `events.http` | What `evic init --apic` wrote: requests against evic, with step phrases |
 | `features/settlement.feature` | Scenarios that use both |
+| `mock.http`, `features/mock.feature` | The same idea with no API and no bus: `evic mock` publishes events made from the contract |
 | `compose.yaml`, `emulator/` | The [AWS Emulator](https://docs.aws.amazon.com/emulator/latest/userguide/), standing in for an AWS account |
 
 ```sh
@@ -17,11 +18,28 @@ task test:integration
 
 starts the emulator, builds evic and the API, starts the API publishing
 to the bus `payments` and evic listening on it, and runs `apic test`
-against them. It needs `apic` on PATH (or `APIC` set to its path), and
-either Docker or `aws-emulator` on PATH.
+against them, then runs the mock's scenarios against `evic mock`. It
+needs `apic` on PATH (or `APIC` set to its path), and either Docker or
+`aws-emulator` on PATH.
 
 Nothing in `events.http` or the feature knows there is a bus: the API
 puts events on it, evic takes them off it, and the tests ask evic.
+
+## Without the API
+
+`evic mock` stands in for the API, so the scenarios tagged `@mock` need
+neither it nor the emulator:
+
+```sh
+evic mock --contracts examples/payments/asyncapi --every 0    # terminal 1: publishes only when asked
+apic test -C examples/payments --tags @mock                   # terminal 2
+```
+
+`mock.http` asks the mock for an event (`POST /v1/mock`), and the steps
+from `events.http` find it as they would the API's. The payloads come
+from the `examples` in `asyncapi/payments.yaml`; without them the mock
+builds one from the schema, which cannot follow `paymentId`'s pattern,
+and says so when it starts.
 
 ## By hand
 
@@ -44,7 +62,7 @@ unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_PROFILE AWS_
 
 go run ./examples/payments/api                                              # terminal 2: creates the bus, serves on 4020
 evic serve --bus payments --contracts examples/payments/asyncapi            # terminal 3: on 4010, once its rule is live
-apic test -C examples/payments                                              # terminal 4
+apic test -C examples/payments --tags "~@mock"                              # terminal 4
 apic run create-payment settle-payment -C examples/payments --var amount=10 --var currency=GBP
 curl 'http://127.0.0.1:4010/v1/events?type=PaymentSettled'
 evic tail payments --addr 127.0.0.1:4011                                    # or watch the bus go by

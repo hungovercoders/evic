@@ -1,0 +1,24 @@
+# Requests for `evic mock`, which stands in for the payments API: it
+# publishes events made from asyncapi/payments.yaml, so the scenarios in
+# features/mock.feature run before the API is written.
+@evicUrl = http://127.0.0.1:4010
+
+### What the mock can publish, and whether each payload fits its contract
+# @name mock-types
+# @step I list what the mock can publish
+# @assert status == 200
+GET {{evicUrl}}/v1/mock
+
+### Have the mock publish one event now, with this field set
+# @name mock-publish
+# @step the service publishes a {type} event with {field} {value}
+# @assert status == 200
+POST {{evicUrl}}/v1/mock
+Content-Type: application/json
+
+{
+  "type": "{{type}}",
+  "data": {
+    "{{field}}": "{{value}}"
+  }
+}

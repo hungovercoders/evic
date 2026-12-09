@@ -22,10 +22,18 @@ components:
       summary: A payment was settled.
       payload:
         $ref: "#/components/schemas/Payment"
+      examples:
+        - name: A card payment in pounds
+          payload: { paymentId: p-1a2b, amount: 25.5, currency: GBP }
+        - name: A larger one in euros
+          payload: { paymentId: p-3c4d, amount: 120, currency: EUR }
     PaymentCancelled:
       summary: A payment was cancelled before it settled.
       payload:
         $ref: "#/components/schemas/Payment"
+      examples:
+        - name: A payment cancelled before it settled
+          payload: { paymentId: p-5e6f, amount: 10, currency: EUR }
   schemas:
     Payment:
       type: object
