@@ -20,6 +20,7 @@ pins every example on this page byte for byte.
 | `POST /v1/events/search` | The same query as a JSON body |
 | `GET /v1/health` | Whether evic is listening yet |
 | `POST /v1/ingest` | Deliver an event (the webhook adapter) |
+| `GET /v1/mock`, `POST /v1/mock` | What `evic mock` can publish, and publish one now. Only under [`evic mock`](#mock) |
 
 Every response is `application/json`.
 
@@ -74,6 +75,7 @@ Whatever carried the event, its payload is under `data` and its name under
 | CloudEvent, binary (`ce-specversion` header; `ce_specversion` on Kafka, `cloudEvents:specversion` on RabbitMQ) | `ce-type` | the body |
 | EventBridge (`detail-type` and `detail`) | `detail-type` | `detail` |
 | A CloudEvent inside an EventBridge `detail` | the CloudEvent's `type` | the CloudEvent's `data` |
+| An SNS message that is none of these | its topic's name | the body |
 | A NATS message that is none of these | its subject | the body |
 | A Kafka message that is none of these | its topic | the value |
 | A RabbitMQ message that is none of these | its routing key, or its exchange when it has none | the body |
@@ -81,8 +83,8 @@ Whatever carried the event, its payload is under `data` and its name under
 A CloudEvent carried in `detail` is unwrapped, and takes whatever it lacks
 (`id`, `source`, `time`) from the EventBridge envelope around it.
 
-A NATS, Kafka or RabbitMQ message with no envelope has only its subject,
-topic or routing key to go by, so
+An SNS, NATS, Kafka or RabbitMQ message with no envelope has only its
+topic, subject or routing key to go by, so
 `source` is empty, `id` is one evic gives it and `time` is when it
 arrived; a body that is not JSON is a JSON string under `data`.
 
@@ -264,10 +266,12 @@ when there is none.
 | 400 | `bad-type` | `type` | `type` was given more than once (likewise `bad-since`, `bad-absent`) |
 | 400 | `unknown-param` | the name | A query parameter evic does not have |
 | 400 | `bad-query` | | The query string could not be decoded (`%zz`) |
-| 400 | `bad-body` | | `POST /v1/events/search` without one JSON object of known fields |
+| 400 | `bad-body` | | `POST /v1/events/search` or `POST /v1/mock` without one JSON object of known fields |
 | 400 | `bad-event` | | `POST /v1/ingest` with something evic cannot read as an event (`413` when the body is over 1 MiB) |
 | 404 | `not-found` | | No such route; `/events` without `/v1` is one |
 | 405 | `method-not-allowed` | | The route exists and takes another method (named in `Allow`) |
+| 400 | `bad-type` | `type` | `POST /v1/mock` with no `type`, or one no contract has a message for |
+| 503 | `starting` | | `POST /v1/mock` before evic is listening |
 | 503 | `gap` | | An `absent` window found no match, and evic was not listening for part of what it covers. Only with `--reconnect` |
 
 ## Cursors
@@ -294,9 +298,9 @@ excludes nothing, so a file can default its cursor variable to it.
 { "status": "ok", "version": "0.1.0", "adapter": "webhook", "buffered": 3 }
 ```
 
-`adapter` is `webhook`, or `eventbridge`, `nats`, `kafka` or `rabbitmq`
-when evic is listening on a bus (`evic serve --bus`, `--nats`, `--kafka`
-or `--rabbitmq`).
+`adapter` is `webhook`, or `eventbridge`, `sns`, `nats`, `kafka` or
+`rabbitmq` when evic is listening on a bus (`evic serve --bus`, `--sns`,
+`--nats`, `--kafka` or `--rabbitmq`).
 
 `200` with `"status": "ok"` once evic is listening for events; `503` with
 `"status": "starting"` before that. Wait for `200` before running tests:
@@ -325,3 +329,65 @@ The body is one event or a JSON array of them, in any of the envelopes
 with `{"accepted": 1}`; a body evic cannot read as an event is refused
 whole with `400` and `bad-event`, so the sender finds out. An accepted
 event is queryable a moment later, not at once: poll for it.
+
+## Mock
+
+[`evic mock`](cli.md#evic-mock) publishes events made from AsyncAPI
+contracts, and adds one route to ask it for them. Under any other
+command `/v1/mock` is `not-found`.
+
+`GET /v1/mock` lists what it can publish: each message of the contracts,
+the payload it publishes first, and whether that payload holds to its
+own contract.
+
+```json
+{
+  "types": [
+    {
+      "type": "PaymentSettled",
+      "data": { "paymentId": "p-1", "amount": 10.5, "currency": "GBP" },
+      "valid": true,
+      "errors": []
+    }
+  ]
+}
+```
+
+`valid` is `false`, with `errors`, when the payload was built from a
+schema it could not satisfy (a `pattern`, say): give that message an
+example.
+
+`POST /v1/mock` publishes one event now and answers with it:
+
+```http
+POST {{evicUrl}}/v1/mock
+Content-Type: application/json
+
+{ "type": "PaymentSettled", "data": { "paymentId": "p-9" } }
+```
+
+```json
+{
+  "event": {
+    "id": "mock-1",
+    "type": "PaymentSettled",
+    "source": "evic-mock",
+    "time": "2026-12-07T10:00:00Z",
+    "data": { "paymentId": "p-9", "amount": 10.5, "currency": "GBP" },
+    "valid": true,
+    "errors": []
+  }
+}
+```
+
+| Field | Is |
+| --- | --- |
+| `type` (request) | The message to make an event from. Required |
+| `data` (request) | An object laid over the example payload: an object inside it is merged key by key, anything else replaces what was there. Optional |
+| `event` | The event as `/v1/events` will show it. It is delivered through `/v1/ingest`, so it is in `/v1/events` a moment later, not necessarily at once: poll as for any event |
+| `event.valid` | The payload against its contract, after `data` was laid over it. A change that breaks the contract is published and marked `false`: that is how to mock a bad event |
+| `to` | With `--to` only: `{"url": "…", "status": 202}` when the consumer answered, `{"url": "…", "error": "…"}` when it could not be reached |
+
+A message with several examples gives them in turn, one for each event
+of that type.
+

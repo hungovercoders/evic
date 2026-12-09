@@ -1,0 +1,97 @@
+{
+  "type": "object",
+  "properties": {
+    "event": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "mock-\u003cn\u003e, counted from 1."
+        },
+        "type": {
+          "type": "string",
+          "description": "The message it was made from."
+        },
+        "source": {
+          "type": "string",
+          "description": "Who the mock says it is: --source."
+        },
+        "time": {
+          "type": "string",
+          "description": "When it was published. RFC 3339, UTC."
+        },
+        "data": {
+          "description": "Its payload."
+        },
+        "valid": {
+          "type": [
+            "null",
+            "boolean"
+          ],
+          "description": "The payload against its own contract."
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "Where in the event the problem is."
+              },
+              "message": {
+                "type": "string",
+                "description": "What is wrong there."
+              }
+            },
+            "required": [
+              "path",
+              "message"
+            ]
+          },
+          "description": "Why valid is false; empty otherwise."
+        }
+      },
+      "description": "The event that was published, as /v1/events will show it.",
+      "required": [
+        "id",
+        "type",
+        "source",
+        "time",
+        "data",
+        "valid",
+        "errors"
+      ]
+    },
+    "to": {
+      "type": [
+        "null",
+        "object"
+      ],
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "The consumer's address."
+        },
+        "status": {
+          "type": "integer",
+          "description": "The status it answered with; left out when it could not be reached."
+        },
+        "error": {
+          "type": "string",
+          "description": "Why it could not be reached; left out when it answered."
+        }
+      },
+      "description": "How the consumer took the event; present only with --to.",
+      "required": [
+        "url"
+      ]
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/hungovercoders/evic/main/schemas/mock-published.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The answer to POST /v1/mock (evic mock)",
+  "required": [
+    "event"
+  ]
+}

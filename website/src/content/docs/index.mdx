@@ -49,6 +49,7 @@ the events are, and it keeps what it hears:
 
 ```sh
 evic serve --bus payments      # an Amazon EventBridge bus
+evic serve --sns arn:aws:sns:eu-west-2:123456789012:orders
 evic serve --kafka localhost:9092 --topic payments
 evic serve --nats nats://127.0.0.1:4222 --subject 'payments.>'
 evic serve --rabbitmq amqp://localhost --exchange payments

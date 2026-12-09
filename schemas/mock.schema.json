@@ -1,0 +1,21 @@
+{
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "description": "The event to publish: the name of a message in the contracts."
+    },
+    "data": {
+      "type": "object",
+      "description": "An object laid over the example payload, key by key; left out, the example is published as it is.",
+      "additionalProperties": true
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/hungovercoders/evic/main/schemas/mock.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The body of POST /v1/mock (evic mock)",
+  "required": [
+    "type",
+    "data"
+  ]
+}

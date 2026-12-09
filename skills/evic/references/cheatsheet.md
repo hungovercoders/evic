@@ -11,6 +11,7 @@ phrases a feature can use. Each line links to the page that says more.
 evic serve                                   # listen for POST /v1/ingest on 127.0.0.1:4010
 evic serve --bus payments                    # listen on an EventBridge bus instead
 evic serve --bus payments --pattern p.json   # only events matching an EventBridge event pattern
+evic serve --sns arn:aws:sns:eu-west-2:123456789012:orders   # listen on an SNS topic instead
 evic serve --nats nats://localhost:4222 --subject 'payments.>'   # listen on NATS subjects instead
 evic serve --kafka localhost:9092 --topic payments   # read Kafka topics instead
 evic serve --rabbitmq amqp://localhost --exchange payments   # bind a queue to RabbitMQ exchanges instead
@@ -20,6 +21,8 @@ evic serve --nats nats://localhost:4222 --reconnect 30s   # ride out a lost conn
 evic ui                                      # serve, with a screen: watch events arrive (needs a terminal)
 evic demo                                    # try it with no setup: a made-up service publishes events to it
 evic demo --ui                               # the same, on the screen
+evic mock --contracts ./asyncapi             # stand in for a service: publish events made from its contracts
+curl -d '{"type":"PaymentSettled","data":{"paymentId":"p-1"}}' http://127.0.0.1:4010/v1/mock   # ask the mock for one
 evic tail                                    # print events as JSON lines instead of keeping them
 evic tail payments | jq 'select(.valid == false)'
 evic tail --nats nats://localhost:4222       # every subject on a NATS server
@@ -94,6 +97,12 @@ When I list the events
 `AWS_ENDPOINT_URL` points it at an emulator. It creates a rule and a
 queue named `evic-<random>` and removes them when it stops. The
 permissions it needs are in [the commands](https://hungovercoders.github.io/evic/cli/#listening-on-a-bus).
+
+`--sns` takes a topic's ARN and the same AWS settings. It subscribes a
+queue named `evic-<random>` to the topic and removes both when it stops.
+A message that is not a CloudEvent or an EventBridge event takes the
+topic's name as its `type`. More in
+[the commands](https://hungovercoders.github.io/evic/cli/#listening-on-an-sns-topic).
 
 `--nats` subscribes and creates nothing. Credentials go in the address
 (`nats://user:password@host`) or in `NATS_USER` and `NATS_PASSWORD`, or

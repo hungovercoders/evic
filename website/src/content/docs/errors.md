@@ -36,6 +36,7 @@ and are listed with [the API](http-api.md#errors).
 | [E108](#e108) | 2 | Kafka cluster or topic cannot be used |
 | [E109](#e109) | 2 | not a terminal |
 | [E110](#e110) | 2 | RabbitMQ broker or exchange cannot be used |
+| [E111](#e111) | 2 | SNS topic cannot be used |
 | [E200](#e200) | 1 | failed |
 | [E201](#e201) | 1 | AWS settings are incomplete |
 | [E202](#e202) | 1 | could not start listening |
@@ -131,6 +132,14 @@ The command line could not be read: an unknown command or flag, a flag given a v
 
 *What to do:* Give --rabbitmq an address such as amqp://localhost, and --exchange an exchange to bind to with it.
 
+## E111
+
+**SNS topic cannot be used.** Exit 2.
+
+`--sns` is not a topic's ARN (a name alone does not say whose account the topic is in), or it was given together with a bus, `--nats`, `--kafka` or `--rabbitmq`, or with a flag that chooses on one of them. Nothing has been created when this is reported; a topic that does not exist or may not be subscribed to is [E202](#e202). See [listening on an SNS topic](cli.md#listening-on-an-sns-topic).
+
+*What to do:* Give --sns a topic's ARN, such as arn:aws:sns:eu-west-2:123456789012:orders, and no other bus with it.
+
 ## E200
 
 **Failed.** Exit 1.
@@ -143,7 +152,7 @@ evic could not do what was asked, without a more specific code. It should be rar
 
 **AWS settings are incomplete.** Exit 1.
 
-`--bus` needs to know where AWS is and who evic is to it, and something is missing or unusable: no credentials, no region, or a CA bundle that cannot be read. evic reads the standard `AWS_*` variables and the shared credentials and config files, static keys only: SSO, assumed roles and instance roles are not read, and `eval "$(aws configure export-credentials --format env)"` bridges them. Nothing has been created when this is reported. See [listening on a bus](cli.md#listening-on-a-bus).
+`--bus` and `--sns` need to know where AWS is and who evic is to it, and something is missing or unusable: no credentials, no region, a CA bundle that cannot be read, or a topic in a region other than the one evic is set to. evic reads the standard `AWS_*` variables and the shared credentials and config files, static keys only: SSO, assumed roles and instance roles are not read, and `eval "$(aws configure export-credentials --format env)"` bridges them. Nothing has been created when this is reported. See [listening on a bus](cli.md#listening-on-a-bus).
 
 *What to do:* Set AWS_REGION, and AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY or static keys in the shared credentials file.
 
@@ -151,7 +160,7 @@ evic could not do what was asked, without a more specific code. It should be rar
 
 **Could not start listening.** Exit 1.
 
-The adapter could not be opened. With `--nats` that is the server not answering at that address, refusing evic's credentials or its subscription, or not offering the TLS that `tls://` asks for; the message carries the server's own words. With `--kafka` that is no broker answering, a broker refusing the username and password, a topic that does not exist or may not be read, or a partition without a leader. With `--rabbitmq` that is the broker not answering, refusing the username and password or the virtual host, or having no such exchange; the message carries the broker's own words. With `--bus` that is AWS refusing a call (the bus does not exist in this account and region, the credentials are wrong or lack a permission, the event pattern is not one EventBridge accepts), the endpoint not answering, or the rule not delivering a probe event to its queue within a minute. The message carries AWS's own error code. evic removes the rule and the queue before it reports this; if that failed too, the message says so and names what to look for.
+The adapter could not be opened. With `--nats` that is the server not answering at that address, refusing evic's credentials or its subscription, or not offering the TLS that `tls://` asks for; the message carries the server's own words. With `--kafka` that is no broker answering, a broker refusing the username and password, a topic that does not exist or may not be read, or a partition without a leader. With `--rabbitmq` that is the broker not answering, refusing the username and password or the virtual host, or having no such exchange; the message carries the broker's own words. With `--bus` that is AWS refusing a call (the bus does not exist in this account and region, the credentials are wrong or lack a permission, the event pattern is not one EventBridge accepts), the endpoint not answering, or the rule not delivering a probe event to its queue within a minute. With `--sns` that is AWS refusing a call: the topic does not exist, or the credentials may not subscribe to it or create a queue. The message carries AWS's own error code. evic removes what it created before it reports this; if that failed too, the message says so and names what to look for.
 
 *What to do:* Check the bus's name and region, or the server's address and the topic or exchange, and the credentials and permissions the message names; evic has removed what it created.
 
@@ -159,7 +168,7 @@ The adapter could not be opened. With `--nats` that is the server not answering 
 
 **Stopped listening.** Exit 1.
 
-evic was listening and had to stop. With `--nats` the connection to the server ended: evic does not reconnect unless asked, because events published while it was away would be missing without a word. With `--kafka` a broker's connection ended, a partition's leader moved, or a message is compressed with zstd, which evic does not read. With `--rabbitmq` the connection ended, the broker closed it, or evic's queue was deleted, which goes with the connection. With `--reconnect` evic listens again and records what it missed, and this is reported only when the bus did not come back in the time the flag gives: see [reconnecting](cli.md#reconnecting). With `--bus`, three polls of the queue in a row failed, the queue was deleted underneath it, or a message could not be deleted. evic removes its rule and queue on the way out. Events published while it was not listening were not caught.
+evic was listening and had to stop. With `--nats` the connection to the server ended: evic does not reconnect unless asked, because events published while it was away would be missing without a word. With `--kafka` a broker's connection ended, a partition's leader moved, or a message is compressed with zstd, which evic does not read. With `--rabbitmq` the connection ended, the broker closed it, or evic's queue was deleted, which goes with the connection. With `--reconnect` evic listens again and records what it missed, and this is reported only when the bus did not come back in the time the flag gives: see [reconnecting](cli.md#reconnecting). With `--bus` or `--sns`, three polls of the queue in a row failed, the queue was deleted underneath it, or a message could not be deleted. evic removes what it created on the way out. Events published while it was not listening were not caught.
 
 *What to do:* Start evic again, with --reconnect if the bus is expected to come and go; if it keeps happening, the message says which call failed.
 

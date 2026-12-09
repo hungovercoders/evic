@@ -291,6 +291,14 @@ func only(method string, next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// Fail writes an error body, for a route served beside the API's own.
+func Fail(w http.ResponseWriter, status int, code, param, message string) {
+	fail(w, status, code, param, message)
+}
+
+// Write writes a JSON body as the API does.
+func Write(w http.ResponseWriter, status int, body any) { write(w, status, body) }
+
 func fail(w http.ResponseWriter, status int, code, param, message string) {
 	write(w, status, errorBody{Error: errorDetail{Code: code, Param: param, Message: message}})
 }

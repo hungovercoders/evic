@@ -18,7 +18,7 @@ major version a change here may only add.
 
   | Exit | Means |
   | --- | --- |
-  | `0` | evic did what was asked. For `serve`, `tail` and `demo` that includes being stopped with Ctrl-C or `SIGTERM` |
+  | `0` | evic did what was asked. For `serve`, `tail`, `demo` and `mock` that includes being stopped with Ctrl-C or `SIGTERM` |
   | `1` | The command was well formed and evic could not do it: a bus that refused, a connection that ended, a file that cannot be written |
   | `2` | The command line was wrong: an unknown flag, an address that is not one, flags that do not go together |
 
@@ -36,6 +36,7 @@ major version a change here may only add.
 | --- | --- | --- |
 | `evic serve --json` | nothing | First `{"listening": "http://…", "adapter": "…", "contracts": […]}`, written only once events will be caught; then one event per line, in the shape `/v1/events` returns them. `--quiet` drops the events. With `--reconnect`, `{"reconnecting": true, "adapter": "…", "reason": "…"}` when the connection to the bus ends and `{"reconnected": true, "adapter": "…", "away": "1.2s", "missed": true}` when evic is listening again; `missed` is `false` on Kafka, which reads on from where it stopped |
 | `evic demo --json` | nothing | The same as `serve --json` |
+| `evic mock --json` | nothing | The same as `serve --json`, and `{"mock": "invalid", "types": […]}` when a payload it built breaks its own contract, `{"mock": "undelivered", "reason": "…"}` when an event could not be delivered |
 | `evic tail` | One event per line, with or without `--json` | A line saying what it is tailing |
 | `evic init --apic --json` | `{"written": ["…/events.http"]}` | nothing |
 | `evic skill --json` | `{"files": {"SKILL.md": "…", "references/cheatsheet.md": "…"}}` | nothing |
@@ -43,7 +44,7 @@ major version a change here may only add.
 | `evic version --json` | `{"version": "…"}` | nothing |
 | `evic mcp` | The protocol, which is JSON already | nothing |
 
-`adapter` is `webhook`, `eventbridge`, `nats`, `kafka` or `rabbitmq`.
+`adapter` is `webhook`, `eventbridge`, `sns`, `nats`, `kafka` or `rabbitmq`.
 `contracts` is the event types that will be validated, and `null`
 without `--contracts`.
 

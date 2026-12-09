@@ -13,6 +13,7 @@ contracts a change is checked against.
 | `internal/mcp` | A Model Context Protocol server over stdio: `initialize`, `tools/list`, `tools/call`. No SDK | nothing of evic's |
 | `skills` | The Agent Skill `evic skill` prints and installs, embedded | nothing of evic's |
 | `internal/demo` | `evic demo`: a made-up payments service's contract, and the publisher that posts its story to the running evic's own `/v1/ingest` | `contracts` |
+| `internal/mock` | `evic mock`: an event for each message of the contracts (`contracts.Example`), posted to the running evic's own `/v1/ingest` and to a consumer, and the `/v1/mock` route that asks for one | `contracts`, `server` |
 | `internal/ui` | `evic ui`: a model driven by `Update` and drawn by `View`, the program that runs it on a terminal, and the headless driver tests and the screenshot use | `store`, `filter` |
 | `internal/server` | The HTTP API: routes, parameters, response and error bodies | `store`, `filter`, `contracts` |
 | `internal/store` | The events held, cursors, queries and absent windows | `envelope`, `filter`, `contracts` |
@@ -21,7 +22,9 @@ contracts a change is checked against.
 | `internal/envelope` | Reading a message as an event: CloudEvents, EventBridge, a bare message on a subject | `broker` |
 | `internal/broker` | `Adapter` and `Message`: the seam a bus sits behind | nothing of evic's |
 | `internal/broker/webhook` | The adapter with no bus: events delivered to `POST /v1/ingest` | `broker`, `envelope` |
-| `internal/broker/eventbridge` | The EventBridge adapter: a temporary rule and SQS queue, and the signed HTTPS client that makes them | `broker` |
+| `internal/broker/aws` | What the AWS adapters share: settings, Signature Version 4, the JSON and query protocols over signed HTTPS, and the SQS calls | nothing of evic's |
+| `internal/broker/eventbridge` | The EventBridge adapter: a temporary rule with an SQS queue as its target | `broker`, `broker/aws` |
+| `internal/broker/sns` | The SNS adapter: a temporary SQS queue subscribed to a topic | `broker`, `broker/aws` |
 | `internal/broker/kafka` | The Kafka adapter: a reader of topics over its own client for the Kafka protocol, with its own snappy and lz4 decoders; `kafkatest` beneath it is the fake cluster the tests use | `broker` |
 | `internal/broker/rabbitmq` | The RabbitMQ adapter: a queue of its own bound to exchanges, over its own client for AMQP 0-9-1; `rabbitmqtest` beneath it is the fake broker the tests use | `broker` |
 | `internal/broker/nats` | The NATS adapter: a subscriber over its own client for the NATS protocol; `natstest` beneath it is the fake server the tests use | `broker` |
@@ -85,7 +88,7 @@ bus delivers an envelope evic does not read yet, that is a change to
 
 ## The adapters, and reconnecting
 
-What each adapter does on the wire (EventBridge, NATS, Kafka and
+What each adapter does on the wire (EventBridge, SNS, NATS, Kafka and
 RabbitMQ), and how `--reconnect` replaces one that has stopped, are in
 [adapters.md](adapters.md).
 

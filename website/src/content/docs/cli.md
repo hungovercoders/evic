@@ -14,6 +14,7 @@ ground, [the last section](#commands-and-flags) is generated from it, and
 
 ```sh
 evic serve [--bus name [--pattern file]] [--addr 127.0.0.1:4010] [--contracts dir] [--buffer 1000] [--quiet]
+evic serve --sns topic-arn [--addr …] [--contracts dir] [--buffer 1000] [--quiet]
 evic serve --nats url [--subject subject]... [--reconnect 30s] [--addr …] [--contracts dir] [--buffer 1000] [--quiet]
 evic serve --kafka brokers --topic topic... [--reconnect 30s] [--addr …] [--contracts dir] [--buffer 1000] [--quiet]
 evic serve --rabbitmq url --exchange exchange... [--routing-key key]... [--reconnect 30s] [--addr …] [--contracts dir] [--buffer 1000] [--quiet]
@@ -26,6 +27,7 @@ interrupted, then cleans up and exits `0`.
 | --- | --- | --- |
 | `--bus` | none | Listen on this Amazon EventBridge bus, by name or ARN, instead of `POST /v1/ingest`. See [Listening on a bus](#listening-on-a-bus) |
 | `--pattern` | every event | A file holding an [EventBridge event pattern](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-patterns.html); only matching events are caught. Needs `--bus` |
+| `--sns` | none | Listen on this Amazon SNS topic, by its ARN, instead of `POST /v1/ingest`. See [Listening on an SNS topic](#listening-on-an-sns-topic) |
 | `--nats` | none | Listen on this NATS server (`nats://host:port` or `tls://host:port`) instead of `POST /v1/ingest`. See [Listening on NATS](#listening-on-nats) |
 | `--subject` | every subject | A NATS subject to listen on, wildcards allowed; repeat it for more. Needs `--nats` |
 | `--kafka` | none | Read from this Kafka cluster (`host:port` or `tls://host:port`, comma-separated) instead of `POST /v1/ingest`. See [Listening on Kafka](#listening-on-kafka) |
@@ -45,10 +47,10 @@ with the reason when a contract covers it. On a terminal those lines
 are coloured (set `NO_COLOR` to stop it). With `--json` each of those is
 a JSON object instead, the first being
 `{"listening": "http://127.0.0.1:4010", "adapter": "webhook", "contracts": [...]}`;
-`adapter` is `eventbridge` with `--bus`, `nats` with `--nats`, `kafka`
+`adapter` is `eventbridge` with `--bus`, `sns` with `--sns`, `nats` with `--nats`, `kafka`
 with `--kafka` and `rabbitmq` with `--rabbitmq`. That line is written only once events will be caught.
 
-Without `--bus`, `--nats`, `--kafka` or `--rabbitmq`, events reach it at
+Without `--bus`, `--sns`, `--nats`, `--kafka` or `--rabbitmq`, events reach it at
 `POST /v1/ingest`: see [Ingest](http-api.md#ingest). With any of them
 there is no `/v1/ingest`.
 
@@ -112,6 +114,63 @@ The permissions it needs, and nothing wider:
 `payments` is the bus; on the default bus a rule's ARN is
 `rule/evic-*`. `events:PutEvents` is for the probe. The queue's policy
 lets `events.amazonaws.com` send to it only on behalf of evic's own rule.
+
+## Listening on an SNS topic
+
+A topic cannot be read either. So `--sns` creates an SQS queue named
+`evic-<8 hex digits>`, subscribes it to the topic, long-polls the queue,
+and removes the subscription and the queue when evic stops, as on a bus.
+Killed outright it cannot, so look for `evic-` among the SQS queues and
+the topic's subscriptions.
+
+```sh
+evic serve --sns arn:aws:sns:eu-west-2:123456789012:orders
+```
+
+The topic is named by its ARN, which says whose account and which region
+it is in; `AWS_REGION` must be that region. AWS is found as it is for
+[a bus](#listening-on-a-bus), with `AWS_ENDPOINT_URL_SNS` for an
+emulator's SNS.
+
+The subscription asks for [raw delivery](https://docs.aws.amazon.com/sns/latest/dg/sns-large-payload-raw-message-delivery.html),
+so evic reads what was published and not SNS's notification around it:
+
+- A CloudEvent or an EventBridge event (a rule with the topic as its
+  target) is read as one.
+- A message whose attributes are `ce-specversion`, `ce-type` and the
+  rest is a CloudEvent in binary mode.
+- Anything else is read whole as the payload, with the topic's name as
+  its `type`.
+
+What it does not do:
+
+- **No probe.** evic is ready once SNS has accepted the subscription. It
+  does not publish to the topic to prove it, because every other
+  subscriber would receive that message.
+- **No filter policy.** Every message on the topic is caught; narrow
+  with `type` and `where` when asking.
+- **Ten attributes.** SNS does not deliver a message with more than ten
+  attributes to a raw subscription, so evic never sees one.
+- A FIFO topic (`….fifo`) gets a FIFO queue.
+
+The permissions it needs, and nothing wider:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Effect": "Allow", "Action": ["sns:Subscribe", "sns:Unsubscribe"], "Resource": "arn:aws:sns:*:*:orders" },
+    {
+      "Effect": "Allow",
+      "Action": ["sqs:CreateQueue", "sqs:GetQueueAttributes", "sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:DeleteQueue"],
+      "Resource": "arn:aws:sqs:*:*:evic-*"
+    }
+  ]
+}
+```
+
+The queue's policy lets `sns.amazonaws.com` send to it only on behalf of
+that topic.
 
 ## Listening on NATS
 
@@ -415,6 +474,78 @@ stderr is `serve`'s log, with those suggestions after its first line;
 until interrupted and exits `0`. `--ui` without a terminal is
 [E109](errors.md#e109).
 
+## `evic mock`
+
+```sh
+evic mock --contracts dir [--every 1.5s] [--to url] [--source evic-mock] [--addr 127.0.0.1:4010] [--buffer 1000] [--quiet]
+```
+
+`mock` stands in for a service that is not there: not written yet, not
+runnable on this machine, or not worth starting for the test in hand.
+It is `serve` with a publisher made from `--contracts`. For each message
+in those AsyncAPI 3 documents it makes an event and delivers it to its
+own `POST /v1/ingest`, so `/v1/events`, `absent` and the contracts'
+verdicts all work as they do for the real service.
+
+| Flag | Default | Means |
+| --- | --- | --- |
+| `--contracts` | none; required | The AsyncAPI 3 documents to make events from, and to [validate](validation.md) them against |
+| `--every` | `1.5s` | How long to wait between events, going round the messages in name order; at least `100ms`. `0` publishes only when asked |
+| `--to` | none | Also post each event to this address, as a structured CloudEvent: the consumer under test |
+| `--source` | `evic-mock` | Who the events say they are from |
+| `--addr` | `127.0.0.1:4010` | Where to listen. Port `0` picks a free one |
+| `--buffer` | `1000` | How many events to keep; the oldest are dropped first |
+| `--quiet` | off | Do not log each event |
+
+Where a payload comes from:
+
+1. **The message's own examples**, when it has any: the `payload` of
+   each entry under `examples`, taken in turn. Whoever wrote the
+   contract knows what a real event looks like, so this is the better
+   mock.
+2. **Its schema**, otherwise: every property, with a value of its type.
+   A `const`, `default`, `enum` or schema-level `examples` gives the
+   value; a `format` gives one in that format; `minimum`, `maximum`,
+   `minLength`, `maxLength` and `minItems` are kept to; the first of a
+   `oneOf` or `anyOf` is taken; an `allOf` is merged.
+
+A built payload does not follow a `pattern` or a condition (`if`, `not`,
+`dependentRequired`). `mock` checks each payload against its own
+contract when it starts and names those that do not hold; they are
+published all the same, and marked `INVALID` like any event that breaks
+its contract. Give those messages an example.
+
+Events are numbered from `mock-1`.
+
+### Asking for an event
+
+A test usually wants one particular event, not the next one round.
+`POST /v1/mock` publishes it now, with `data` laid over the payload:
+
+```sh
+curl http://127.0.0.1:4010/v1/mock                                    # what it can publish
+curl -d '{"type":"PaymentSettled","data":{"paymentId":"p-1"}}' http://127.0.0.1:4010/v1/mock
+curl 'http://127.0.0.1:4010/v1/events?type=PaymentSettled&where=data.paymentId:p-1'
+```
+
+With `--every 0` nothing is published that was not asked for, which is
+what a test wants: an `absent` window then holds unless the test itself
+caused an event. The route is in [the HTTP API](http-api.md#mock).
+
+### Testing a consumer
+
+`--to` turns it round. The service that *handles* the events is the one
+under test, and evic is its publisher:
+
+```sh
+evic mock --contracts ./asyncapi --every 0 --to http://localhost:8080/events
+curl -d '{"type":"PaymentSettled"}' http://127.0.0.1:4010/v1/mock
+```
+
+The answer says how the consumer took the event (`to.status`). A
+consumer that cannot be reached, or answers with an error, is reported
+on stderr and does not stop the mock.
+
 ## `evic init --apic`
 
 ```sh
@@ -544,6 +675,24 @@ evic mcp [flags]
 | --- | --- | --- |
 | `--url` | `http://127.0.0.1:4010` | where evic serve is listening |
 
+### `evic mock`
+
+Stand in for a service that is not there: publish events made from its AsyncAPI contracts.
+
+```sh
+evic mock [flags]
+```
+
+| Flag | Default | Means |
+| --- | --- | --- |
+| `--addr` | `127.0.0.1:4010` | address to listen on (port 0 picks a free one) |
+| `--buffer` | `1000` | how many events to keep; the oldest are dropped first |
+| `--contracts` |  | directory of AsyncAPI 3 documents to make the events from, and to validate payloads against |
+| `--every` | `1.5s` | how long to wait between events; 0 publishes only when POST /v1/mock asks |
+| `--quiet` |  | do not log each event to stderr |
+| `--source` | `evic-mock` | who the events say they are from |
+| `--to` |  | also post each event, as a structured CloudEvent, to this address: the consumer under test |
+
 ### `evic serve`
 
 Listen for events and answer questions about them over HTTP.
@@ -566,6 +715,7 @@ evic serve [flags]
 | `--rabbitmq` |  | listen on this RabbitMQ broker (amqp://host:port/vhost or amqps://host:port/vhost) instead of POST /v1/ingest |
 | `--reconnect` | `0s` | keep trying this long to listen again when the connection to NATS, Kafka or RabbitMQ ends, such as 30s; the default is to stop with E203 |
 | `--routing-key` | `[]` | binding key for each exchange, * and # allowed; repeat for more (with --rabbitmq; default #, every message on a topic exchange) |
+| `--sns` |  | listen on this Amazon SNS topic (its ARN) instead of POST /v1/ingest |
 | `--subject` | `[]` | NATS subject to listen on, wildcards allowed; repeat for more (with --nats; default every subject) |
 | `--topic` | `[]` | Kafka topic to read, from where it ends now; repeat for more (with --kafka) |
 
@@ -609,6 +759,7 @@ evic tail [bus] [flags]
 | `--rabbitmq` |  | listen on this RabbitMQ broker (amqp://host:port/vhost or amqps://host:port/vhost) instead of a bus or POST /v1/ingest |
 | `--reconnect` | `0s` | keep trying this long to listen again when the connection to NATS, Kafka or RabbitMQ ends, such as 30s; the default is to stop with E203 |
 | `--routing-key` | `[]` | binding key for each exchange, * and # allowed; repeat for more (with --rabbitmq; default #, every message on a topic exchange) |
+| `--sns` |  | listen on this Amazon SNS topic (its ARN) instead of a bus or POST /v1/ingest |
 | `--subject` | `[]` | NATS subject to listen on, wildcards allowed; repeat for more (with --nats; default every subject) |
 | `--topic` | `[]` | Kafka topic to read, from where it ends now; repeat for more (with --kafka) |
 
@@ -633,6 +784,7 @@ evic ui [flags]
 | `--rabbitmq` |  | listen on this RabbitMQ broker (amqp://host:port/vhost or amqps://host:port/vhost) instead of POST /v1/ingest |
 | `--reconnect` | `0s` | keep trying this long to listen again when the connection to NATS, Kafka or RabbitMQ ends, such as 30s; the default is to stop with E203 |
 | `--routing-key` | `[]` | binding key for each exchange, * and # allowed; repeat for more (with --rabbitmq; default #, every message on a topic exchange) |
+| `--sns` |  | listen on this Amazon SNS topic (its ARN) instead of POST /v1/ingest |
 | `--subject` | `[]` | NATS subject to listen on, wildcards allowed; repeat for more (with --nats; default every subject) |
 | `--topic` | `[]` | Kafka topic to read, from where it ends now; repeat for more (with --kafka) |
 

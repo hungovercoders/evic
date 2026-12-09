@@ -1,7 +1,7 @@
 <p align="center"><img src="website/src/assets/logo.svg" width="72" alt=""></p>
 <h1 align="center">evic</h1>
 
-<p align="center"><strong>Catch events, ask about them over HTTP.</strong> evic listens on Amazon EventBridge, Kafka, NATS, RabbitMQ or a webhook and keeps what it heard, so a test can say "this command caused that event" with any HTTP client.</p>
+<p align="center"><strong>Catch events, ask about them over HTTP.</strong> evic listens on Amazon EventBridge and SNS, Kafka, NATS, RabbitMQ or a webhook and keeps what it heard, so a test can say "this command caused that event" with any HTTP client.</p>
 
 <div align="center">
 
@@ -28,14 +28,14 @@ go install github.com/hungovercoders/evic/cmd/evic@latest         # Go 1.26+
 ## What it does
 
 - **`evic serve --bus payments`** listens on an Amazon EventBridge bus,
-  `--kafka` on Kafka topics, `--nats` on NATS subjects, `--rabbitmq` on
+  `--sns` on an SNS topic, `--kafka` on Kafka topics, `--nats` on NATS subjects, `--rabbitmq` on
   RabbitMQ exchanges; with none, events are posted to `/v1/ingest`.
 - **`/v1/events`** answers by `type`, `where=<path>:<value>` and since
   a cursor; `absent=3s` asks that nothing matching turns up.
 - **One shape.** CloudEvents and EventBridge events both put the
   payload under `data`.
 - **Contracts.** `--contracts <dir>` checks payloads against AsyncAPI 3.
-- **`evic ui`** adds a screen, **`evic tail`** prints JSON lines, **`evic demo`** needs no setup.
+- **`evic ui`** adds a screen, **`evic tail`** prints JSON lines, **`evic demo`** needs no setup, **`evic mock`** publishes from your contracts.
 - **For agents**: `evic mcp`, `evic skill install`, a code on every error.
 
 ## With apic
@@ -51,10 +51,8 @@ Then a PaymentSettled event is published for paymentId "{{paymentId}}"
 ## Documentation
 
 [hungovercoders.github.io/evic](https://hungovercoders.github.io/evic/)
-has getting started, the commands, and the HTTP API and `where` syntax,
-which are the contract and only grow within `/v1`.
-[examples/payments](examples/payments) is the whole idea in one
-directory.
+has the commands, the HTTP API and the `where` syntax.
+[examples/payments](examples/payments) is a whole project.
 
 ## Contributing
 

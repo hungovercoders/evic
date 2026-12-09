@@ -30,13 +30,22 @@ type Problem struct {
 type Set struct {
 	schemas map[string]*jsonschema.Resolved
 	origin  map[string]string // event type -> where its message is defined
+	// What Example builds a payload from: each message's schema as it
+	// was compiled, and the payloads of the examples it gives.
+	raw      map[string]map[string]any
+	examples map[string][]any
+}
+
+func newSet() *Set {
+	return &Set{schemas: map[string]*jsonschema.Resolved{}, origin: map[string]string{},
+		raw: map[string]map[string]any{}, examples: map[string][]any{}}
 }
 
 // Load reads every AsyncAPI 3 document (.yaml, .yml or .json) under dir.
 // Files that are not AsyncAPI documents are skipped; a directory holding
 // no message with a payload is an error, since nothing would be checked.
 func Load(dir string) (*Set, error) {
-	set := &Set{schemas: map[string]*jsonschema.Resolved{}, origin: map[string]string{}}
+	set := newSet()
 	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
@@ -95,7 +104,7 @@ func (s *Set) Validate(eventType string, data json.RawMessage) (*bool, []Problem
 // Parse reads one AsyncAPI 3 document that is already in memory; name
 // stands where its path would in what the set says about it.
 func Parse(name string, raw []byte) (*Set, error) {
-	set := &Set{schemas: map[string]*jsonschema.Resolved{}, origin: map[string]string{}}
+	set := newSet()
 	if err := set.add(name, raw); err != nil {
 		return nil, err
 	}
@@ -152,11 +161,12 @@ func (s *Set) add(path string, raw []byte) error {
 			}
 			return fmt.Errorf("message %q is defined twice: %s and %s", name, prev, origin)
 		}
-		schema, err := compile(doc, payload)
+		schema, raw, err := compile(doc, payload)
 		if err != nil {
 			return fmt.Errorf("%s: message %q: %w", path, name, err)
 		}
 		s.schemas[name], s.origin[name] = schema, origin
+		s.raw[name], s.examples[name] = raw, payloads(msg["examples"])
 	}
 	return nil
 }
@@ -241,11 +251,11 @@ func lookup(doc map[string]any, ref string) (any, error) {
 
 // compile turns a message payload into a self-contained JSON Schema: each
 // schema it references elsewhere in the document is copied under $defs.
-func compile(doc map[string]any, payload any) (*jsonschema.Resolved, error) {
+func compile(doc map[string]any, payload any) (*jsonschema.Resolved, map[string]any, error) {
 	if multi, ok := payload.(map[string]any); ok {
 		if format, has := multi["schemaFormat"].(string); has {
 			if !strings.Contains(format, "asyncapi") && !strings.Contains(format, "schema+json") && !strings.Contains(format, "schema+yaml") {
-				return nil, fmt.Errorf("schemaFormat %q is not supported: evic validates JSON Schema payloads", format)
+				return nil, nil, fmt.Errorf("schemaFormat %q is not supported: evic validates JSON Schema payloads", format)
 			}
 			payload = multi["schema"]
 		}
@@ -253,7 +263,7 @@ func compile(doc map[string]any, payload any) (*jsonschema.Resolved, error) {
 	b := bundler{doc: doc, names: map[string]string{}, defs: map[string]any{}}
 	root, err := b.rewrite(payload)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	top := map[string]any{"allOf": []any{root}}
 	if len(b.defs) > 0 {
@@ -261,13 +271,14 @@ func compile(doc map[string]any, payload any) (*jsonschema.Resolved, error) {
 	}
 	text, err := json.Marshal(top)
 	if err != nil {
-		return nil, fmt.Errorf("the payload schema is not JSON-compatible: %w", err)
+		return nil, nil, fmt.Errorf("the payload schema is not JSON-compatible: %w", err)
 	}
 	var schema jsonschema.Schema
 	if err := json.Unmarshal(text, &schema); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return schema.Resolve(nil)
+	resolved, err := schema.Resolve(nil)
+	return resolved, top, err
 }
 
 type bundler struct {

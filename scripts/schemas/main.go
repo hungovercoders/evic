@@ -20,6 +20,7 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 
+	"github.com/hungovercoders/evic/internal/mock"
 	"github.com/hungovercoders/evic/internal/server"
 	"github.com/hungovercoders/evic/scripts/internal/gen"
 )
@@ -35,50 +36,76 @@ const (
 // titles names each schema, and descriptions documents every property by
 // its dotted path within it.
 var titles = map[string]string{
-	"events":    "The answer to GET /v1/events and POST /v1/events/search",
-	"event":     "One event: an element of events, a line of evic tail, a line of evic serve --json's log",
-	"error":     "The answer to a request the HTTP API refused",
-	"health":    "The answer to GET /v1/health",
-	"search":    "The body of POST /v1/events/search",
-	"cli-error": "The object a command writes to stderr with --json when it fails",
+	"events":         "The answer to GET /v1/events and POST /v1/events/search",
+	"event":          "One event: an element of events, a line of evic tail, a line of evic serve --json's log",
+	"error":          "The answer to a request the HTTP API refused",
+	"health":         "The answer to GET /v1/health",
+	"search":         "The body of POST /v1/events/search",
+	"cli-error":      "The object a command writes to stderr with --json when it fails",
+	"mock":           "The body of POST /v1/mock (evic mock)",
+	"mock-published": "The answer to POST /v1/mock (evic mock)",
+	"mock-types":     "The answer to GET /v1/mock (evic mock)",
 }
 
 var descriptions = map[string]string{
-	"events.count":         "How many events matched: the length of events.",
-	"events.cursor":        "Pass it as since to see only what is heard after this answer. Opaque.",
-	"events.events":        "The matches, oldest first; empty when nothing matched.",
-	"events.absent":        "Present only when the request asked for an absent window.",
-	"events.absent.window": "The window as evic read it, for example 3s.",
-	"events.absent.held":   "True exactly when count is 0: nothing matched within the window.",
-	"events.gaps":          "With --reconnect: the stretches evic was not listening in that the request reaches back over, oldest first. Left out when there are none.",
-	"events.gaps.from":     "When evic noticed its connection to the bus had ended. RFC 3339, UTC.",
-	"events.gaps.to":       "When it was listening again. Left out while it is still reconnecting.",
-	"event.id":             "The event's own id, or evic-<n> when its envelope had none.",
-	"event.type":           "What happened: a CloudEvent's type, an EventBridge event's detail-type.",
-	"event.source":         "Who said so.",
-	"event.time":           "RFC 3339, UTC: the event's own time, or when evic received it.",
-	"event.data":           "The payload, whatever envelope carried it; null when there is none.",
-	"event.valid":          "The payload against its AsyncAPI contract; null when no contract covers its type.",
-	"event.errors":         "Why valid is false; empty otherwise.",
-	"event.errors.path":    "Where in the event the problem is, for example data.amount.",
-	"event.errors.message": "What is wrong there.",
-	"error.error":          "Why the request was refused.",
-	"error.error.code":     "For a program: stable, for example bad-where.",
-	"error.error.param":    "The parameter at fault; left out when there is none.",
-	"error.error.message":  "For a person: may be reworded between releases.",
-	"health.status":        "ok once events published from now on will be caught; starting before that; reconnecting while a lost connection to the bus is being made again (with --reconnect).",
-	"health.version":       "evic's version.",
-	"health.adapter":       "What evic is listening with: webhook, eventbridge, nats, kafka or rabbitmq.",
-	"health.buffered":      "How many events evic holds.",
-	"search.type":          "Only events of exactly this type.",
-	"search.where":         "Conditions as <path>:<value>; every one must hold.",
-	"search.since":         "A cursor from an earlier answer: only events heard after it.",
-	"search.absent":        "A window such as 3s, above zero and at most 5m.",
-	"cli-error.error":      "What went wrong, for a person.",
-	"cli-error.exit":       "The exit code: 1 evic could not do what was asked, 2 usage.",
-	"cli-error.code":       "The error's stable code, for example E101.",
-	"cli-error.hint":       "One line on what to do about it.",
-	"cli-error.docs":       "Where the code is documented.",
+	"events.count":                        "How many events matched: the length of events.",
+	"events.cursor":                       "Pass it as since to see only what is heard after this answer. Opaque.",
+	"events.events":                       "The matches, oldest first; empty when nothing matched.",
+	"events.absent":                       "Present only when the request asked for an absent window.",
+	"events.absent.window":                "The window as evic read it, for example 3s.",
+	"events.absent.held":                  "True exactly when count is 0: nothing matched within the window.",
+	"events.gaps":                         "With --reconnect: the stretches evic was not listening in that the request reaches back over, oldest first. Left out when there are none.",
+	"events.gaps.from":                    "When evic noticed its connection to the bus had ended. RFC 3339, UTC.",
+	"events.gaps.to":                      "When it was listening again. Left out while it is still reconnecting.",
+	"event.id":                            "The event's own id, or evic-<n> when its envelope had none.",
+	"event.type":                          "What happened: a CloudEvent's type, an EventBridge event's detail-type.",
+	"event.source":                        "Who said so.",
+	"event.time":                          "RFC 3339, UTC: the event's own time, or when evic received it.",
+	"event.data":                          "The payload, whatever envelope carried it; null when there is none.",
+	"event.valid":                         "The payload against its AsyncAPI contract; null when no contract covers its type.",
+	"event.errors":                        "Why valid is false; empty otherwise.",
+	"event.errors.path":                   "Where in the event the problem is, for example data.amount.",
+	"event.errors.message":                "What is wrong there.",
+	"error.error":                         "Why the request was refused.",
+	"error.error.code":                    "For a program: stable, for example bad-where.",
+	"error.error.param":                   "The parameter at fault; left out when there is none.",
+	"error.error.message":                 "For a person: may be reworded between releases.",
+	"health.status":                       "ok once events published from now on will be caught; starting before that; reconnecting while a lost connection to the bus is being made again (with --reconnect).",
+	"health.version":                      "evic's version.",
+	"health.adapter":                      "What evic is listening with: webhook, eventbridge, sns, nats, kafka or rabbitmq.",
+	"health.buffered":                     "How many events evic holds.",
+	"search.type":                         "Only events of exactly this type.",
+	"search.where":                        "Conditions as <path>:<value>; every one must hold.",
+	"search.since":                        "A cursor from an earlier answer: only events heard after it.",
+	"search.absent":                       "A window such as 3s, above zero and at most 5m.",
+	"mock.type":                           "The event to publish: the name of a message in the contracts.",
+	"mock.data":                           "An object laid over the example payload, key by key; left out, the example is published as it is.",
+	"mock-published.event":                "The event that was published, as /v1/events will show it.",
+	"mock-published.event.id":             "mock-<n>, counted from 1.",
+	"mock-published.event.type":           "The message it was made from.",
+	"mock-published.event.source":         "Who the mock says it is: --source.",
+	"mock-published.event.time":           "When it was published. RFC 3339, UTC.",
+	"mock-published.event.data":           "Its payload.",
+	"mock-published.event.valid":          "The payload against its own contract.",
+	"mock-published.event.errors":         "Why valid is false; empty otherwise.",
+	"mock-published.event.errors.path":    "Where in the event the problem is.",
+	"mock-published.event.errors.message": "What is wrong there.",
+	"mock-published.to":                   "How the consumer took the event; present only with --to.",
+	"mock-published.to.url":               "The consumer's address.",
+	"mock-published.to.status":            "The status it answered with; left out when it could not be reached.",
+	"mock-published.to.error":             "Why it could not be reached; left out when it answered.",
+	"mock-types.types":                    "What the mock can publish, by type, sorted.",
+	"mock-types.types.type":               "The name of a message in the contracts.",
+	"mock-types.types.data":               "The payload it publishes first: the message's example, or one built from its schema.",
+	"mock-types.types.valid":              "That payload against its own contract; false means the message needs an example.",
+	"mock-types.types.errors":             "Why valid is false; empty otherwise.",
+	"mock-types.types.errors.path":        "Where in the payload the problem is.",
+	"mock-types.types.errors.message":     "What is wrong there.",
+	"cli-error.error":                     "What went wrong, for a person.",
+	"cli-error.exit":                      "The exit code: 1 evic could not do what was asked, 2 usage.",
+	"cli-error.code":                      "The error's stable code, for example E101.",
+	"cli-error.hint":                      "One line on what to do about it.",
+	"cli-error.docs":                      "Where the code is documented.",
 }
 
 // cliError mirrors what App.Run writes; TestCLIErrorMatchesItsSchema
@@ -106,6 +133,9 @@ func main() {
 // Schemas builds every schema, by name.
 func Schemas() (map[string]*jsonschema.Schema, error) {
 	shapes := server.Shapes()
+	for name, shape := range mock.Shapes() {
+		shapes[name] = shape
+	}
 	shapes["cli-error"] = cliError{}
 	opts := &jsonschema.ForOptions{TypeSchemas: map[reflect.Type]*jsonschema.Schema{
 		// The payload is whatever the publisher sent.

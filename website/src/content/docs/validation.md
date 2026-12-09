@@ -16,8 +16,8 @@ type**: the message's `name`, or failing that its key under
 A NATS message with no envelope has its subject for a type, so the
 message that covers it is the one named after the subject:
 `payments.settled`, say, as its `name`. A Kafka message with no
-envelope has its topic for a type in the same way, and a RabbitMQ
-message its routing key.
+envelope has its topic for a type in the same way, an SNS message its
+topic's name, and a RabbitMQ message its routing key.
 
 | `valid` | Means | `errors` |
 | --- | --- | --- |
