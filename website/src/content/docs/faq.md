@@ -85,10 +85,18 @@ every event it holds.
 
 ## Does it reconnect when the broker goes away?
 
-No. On NATS, Kafka and RabbitMQ a lost connection stops evic with
-[E203](errors.md#e203). Events published while it was away would be
-missing, and a test that then passed "no failure event was published"
-would be wrong without a word; stopping loudly is the safer failure.
+Not unless you ask. On NATS, Kafka and RabbitMQ a lost connection stops
+evic with [E203](errors.md#e203). Events published while it was away
+would be missing, and a test that then passed "no failure event was
+published" would be wrong without a word; stopping loudly is the safer
+failure.
+
+`--reconnect 30s` keeps it running for a bus that comes back in that
+time. On Kafka it reads on from where it stopped and misses nothing. On
+NATS and RabbitMQ what was published meanwhile is gone, so evic records
+the gap, reports it in the answers that reach back over it, and refuses
+to say "nothing was published" across it. See
+[Reconnecting](cli.md#reconnecting).
 
 ## Which buses, and which is next?
 

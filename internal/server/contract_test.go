@@ -254,3 +254,72 @@ func TestContractIngest(t *testing.T) {
 		}
 	}
 }
+
+// With --reconnect a lost connection no longer ends the run, so the API
+// says where evic was away: gaps on an answer whose question covers one,
+// 503 gap for an absent window that could not be vouched for, and 503
+// reconnecting from /v1/health meanwhile.
+func TestContractGaps(t *testing.T) {
+	ts, st := fixture(t)
+	_, before := call(t, "GET", ts.URL+"/v1/events?type=nothing", "")
+	if before != `{"count":0,"cursor":"<cursor>","events":[]}` {
+		t.Fatalf("with no gap an answer has no gaps field: %s", before)
+	}
+	lost := time.Date(2026, 12, 7, 10, 0, 5, 0, time.UTC)
+	st.Lost(lost)
+
+	status, got := call(t, "GET", ts.URL+"/v1/events?type=RefundIssued", "")
+	if want := `{"count":1,"cursor":"<cursor>","events":[` + refund + `],"gaps":[{"from":"2026-12-07T10:00:05Z"}]}`; status != 200 || got != want {
+		t.Errorf("while away:\n got %d %s\nwant 200 %s", status, got, want)
+	}
+	status, got = call(t, "GET", ts.URL+"/v1/events?type=nothing&absent=5s", "")
+	if want := `{"error":{"code":"gap","message":"evic was not listening from 2026-12-07T10:00:05Z and is still reconnecting: it cannot say that nothing was published"}}`; status != 503 || got != want {
+		t.Errorf("an absent window while away:\n got %d %s\nwant 503 %s", status, got, want)
+	}
+
+	st.Recovered(lost.Add(3 * time.Second))
+	gaps := `"gaps":[{"from":"2026-12-07T10:00:05Z","to":"2026-12-07T10:00:08Z"}]`
+	status, got = call(t, "GET", ts.URL+"/v1/events?type=nothing", "")
+	if want := `{"count":0,"cursor":"<cursor>","events":[],` + gaps + `}`; status != 200 || got != want {
+		t.Errorf("after the gap, asked from the start:\n got %d %s\nwant 200 %s", status, got, want)
+	}
+	status, got = call(t, "POST", ts.URL+"/v1/events/search", `{"type":"nothing","absent":"50ms"}`)
+	if want := `{"error":{"code":"gap","message":"evic was not listening from 2026-12-07T10:00:05Z to 2026-12-07T10:00:08Z: it cannot say that nothing was published"}}`; status != 503 || got != want {
+		t.Errorf("an absent window across the gap:\n got %d %s\nwant 503 %s", status, got, want)
+	}
+	// A match is still an answer: the window did not hold, and the gap
+	// is reported beside it.
+	status, got = call(t, "GET", ts.URL+"/v1/events?type=RefundIssued&absent=50ms", "")
+	if want := `{"count":1,"cursor":"<cursor>","events":[` + refund + `],"absent":{"window":"50ms","held":false},` + gaps + `}`; status != 200 || got != want {
+		t.Errorf("an absent window that saw an event:\n got %d %s\nwant 200 %s", status, got, want)
+	}
+
+	// A cursor taken once evic is listening again is past the gap.
+	resp, err := http.Get(ts.URL + "/v1/events")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body struct{ Cursor string }
+	_ = json.NewDecoder(resp.Body).Decode(&body)
+	_ = resp.Body.Close()
+	status, got = call(t, "GET", ts.URL+"/v1/events?absent=50ms&since="+body.Cursor, "")
+	if want := `{"count":0,"cursor":"<cursor>","events":[],"absent":{"window":"50ms","held":true}}`; status != 200 || got != want {
+		t.Errorf("an absent window after the gap:\n got %d %s\nwant 200 %s", status, got, want)
+	}
+}
+
+func TestContractHealthReconnecting(t *testing.T) {
+	srv := &Server{Store: store.New(10), Version: "1.2.3", Adapter: "nats"}
+	srv.Ready()
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+	srv.Away(true)
+	status, got := call(t, "GET", ts.URL+"/v1/health", "")
+	if want := `{"status":"reconnecting","version":"1.2.3","adapter":"nats","buffered":0}`; status != 503 || got != want {
+		t.Errorf("while reconnecting:\n got %d %s\nwant 503 %s", status, got, want)
+	}
+	srv.Away(false)
+	if status, _ := call(t, "GET", ts.URL+"/v1/health", ""); status != 200 {
+		t.Errorf("once listening again: %d, want 200", status)
+	}
+}

@@ -12,6 +12,8 @@ What changed in each release of evic, newest first. A release's notes on GitHub 
 
 ### Added
 
+- Each stable release lists evic in the [MCP registry](https://registry.modelcontextprotocol.io/) as `io.github.hungovercoders/evic`: the `ghcr.io/hungovercoders/evic` image running `evic mcp` against the `evic serve` on the machine Docker runs on, so an MCP client that installs servers from a catalogue can find it.
+- `--reconnect <duration>` on `evic serve`, `evic tail` and `evic ui` keeps evic running when its connection to NATS, Kafka or RabbitMQ ends: it tries again for that long before stopping with `E203`. On Kafka it finds the partitions' leaders again and reads on from the offsets it had reached, so nothing is missed. On NATS and RabbitMQ what was published meanwhile was not heard, and evic says so: `/v1/health` answers `503` with `"status": "reconnecting"` while it is away, an answer from `/v1/events` that reaches back over the gap lists it under `gaps`, and an `absent` window that covers one is refused with `503` and the code `gap` instead of holding. Without the flag a lost connection still ends the run.
 - A documentation site, built from `website/`: getting started, a cookbook, the HTTP API, the `where` syntax, validation, the commands, the errors, the contract for agents and scripts, questions, a comparison with the alternatives, this changelog and the cheat sheet. Error hints and the skill link to it.
 - The site has a privacy page, a share image for link previews and a Content-Security-Policy on every page.
 - `hungovercoders/evic/setup-evic` installs a pinned, checksum-verified evic on a GitHub Actions runner.

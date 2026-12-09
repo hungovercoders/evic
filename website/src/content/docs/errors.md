@@ -159,9 +159,9 @@ The adapter could not be opened. With `--nats` that is the server not answering 
 
 **Stopped listening.** Exit 1.
 
-evic was listening and had to stop. With `--nats` the connection to the server ended: evic does not reconnect, because events published while it was away would be missing without a word. With `--kafka` a broker's connection ended, a partition's leader moved, or a message is compressed with zstd, which evic does not read; it does not reconnect either. With `--rabbitmq` the connection ended, the broker closed it, or evic's queue was deleted; the queue goes with the connection, so there is nothing to reconnect to. With `--bus`, three polls of the queue in a row failed, the queue was deleted underneath it, or a message could not be deleted. evic removes its rule and queue on the way out. Events published while it was not listening were not caught.
+evic was listening and had to stop. With `--nats` the connection to the server ended: evic does not reconnect unless asked, because events published while it was away would be missing without a word. With `--kafka` a broker's connection ended, a partition's leader moved, or a message is compressed with zstd, which evic does not read. With `--rabbitmq` the connection ended, the broker closed it, or evic's queue was deleted, which goes with the connection. With `--reconnect` evic listens again and records what it missed, and this is reported only when the bus did not come back in the time the flag gives: see [reconnecting](cli.md#reconnecting). With `--bus`, three polls of the queue in a row failed, the queue was deleted underneath it, or a message could not be deleted. evic removes its rule and queue on the way out. Events published while it was not listening were not caught.
 
-*What to do:* Start evic again; if it keeps happening, the message says which call failed.
+*What to do:* Start evic again, with --reconnect if the bus is expected to come and go; if it keeps happening, the message says which call failed.
 
 ## E204
 

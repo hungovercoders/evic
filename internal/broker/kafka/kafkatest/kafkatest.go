@@ -89,11 +89,20 @@ func (c *Cluster) Publish(topic string, partition int, value string, headers ...
 	c.wake()
 }
 
-// Move makes the topic's leaders answer that they no longer lead it.
+// Move makes the topic's leaders answer that they no longer lead it,
+// and the cluster that it has no leader yet, until Settle.
 func (c *Cluster) Move(topic string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.moved[topic] = true
+	c.wake()
+}
+
+// Settle ends a move: the topic's leaders lead it again.
+func (c *Cluster) Settle(topic string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.moved, topic)
 	c.wake()
 }
 
@@ -334,11 +343,20 @@ func (c *Cluster) metadata(in *reader, out *writer) {
 		out.int16(0)
 		out.str(topic)
 		out.int8(0)
-		out.int32(int32(n))       //nolint:gosec // a handful of partitions
+		out.int32(int32(n)) //nolint:gosec // a handful of partitions
+		c.mu.Lock()
+		moved := c.moved[topic]
+		c.mu.Unlock()
 		for p := range int32(n) { //nolint:gosec // a handful of partitions
-			out.int16(0)
+			leader := c.leader(p)
+			if moved { // mid-election: the partition has no leader to name
+				out.int16(5)
+				leader = -1
+			} else {
+				out.int16(0)
+			}
 			out.int32(p)
-			out.int32(c.leader(p))
+			out.int32(leader)
 			for range 2 { // the replicas, and those in sync
 				out.int32(1)
 				out.int32(c.leader(p))

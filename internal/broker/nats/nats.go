@@ -393,8 +393,8 @@ func readLine(br *bufio.Reader) (string, error) {
 }
 
 // Receive blocks until messages arrive or ctx ends. The connection
-// ending is fatal: evic does not reconnect, because what was published
-// while it was away would be missing without a word.
+// ending is fatal to this adapter: what was published while it was away
+// is gone, so with --reconnect another is opened and the gap recorded.
 func (a *Adapter) Receive(ctx context.Context) ([]broker.Message, error) {
 	var first broker.Message
 	select {

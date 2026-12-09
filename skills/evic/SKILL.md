@@ -29,7 +29,10 @@ curl -s "localhost:4010/v1/events?since=$cursor&type=PaymentSettled&where=data.p
   was published.
 - To assert that nothing is published, add `absent=3s`. evic watches
   that long and answers the moment a match turns up; `absent.held` is
-  `true` when none did. Do not retry an absent request.
+  `true` when none did. Do not retry an absent request. A `503` with the
+  code `gap` means evic was reconnecting to its bus (`--reconnect`) for
+  part of what was asked about and cannot say: take a new cursor and
+  run the scenario again.
 - Always pass `since`. Without it you are asking about every event evic
   holds, including ones from before your action.
 - `events[].valid` is the payload against its AsyncAPI message: `false`

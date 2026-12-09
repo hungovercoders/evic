@@ -151,6 +151,12 @@ func TestNarrowAndEmptyScreens(t *testing.T) {
 	bus := New(Info{Adapter: "kafka", Source: "Kafka payments", URL: "http://x"})
 	bus.Update(Skipped{Err: errors.New("not JSON")})
 	has(t, screen(t, bus), "Nothing heard yet. Listening on Kafka payments.", "1 unreadable")
+	bus.Update(Away{})
+	has(t, screen(t, bus), "◌ reconnecting")
+	bus.Update(Back{Missed: true})
+	bus.Update(Away{})
+	bus.Update(Back{}) // it took up where it stopped: nothing missed
+	has(t, screen(t, bus), "1 unreadable · 1 gap", "● live")
 }
 
 func TestKeepsOnlyTheNewestEvents(t *testing.T) {

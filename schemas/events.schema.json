@@ -94,6 +94,26 @@
         "window",
         "held"
       ]
+    },
+    "gaps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "When evic noticed its connection to the bus had ended. RFC 3339, UTC."
+          },
+          "to": {
+            "type": "string",
+            "description": "When it was listening again. Left out while it is still reconnecting."
+          }
+        },
+        "required": [
+          "from"
+        ]
+      },
+      "description": "With --reconnect: the stretches evic was not listening in that the request reaches back over, oldest first. Left out when there are none."
     }
   },
   "$id": "https://raw.githubusercontent.com/hungovercoders/evic/main/schemas/events.schema.json",

@@ -499,8 +499,9 @@ func (a *Adapter) heartbeats() {
 }
 
 // Receive blocks until messages arrive or ctx ends. The connection
-// ending is fatal: evic does not reconnect, because its queue went with
-// the connection and what was published meanwhile is gone with it.
+// ending is fatal to this adapter: its queue went with the connection
+// and what was published meanwhile with it, so with --reconnect another
+// is opened and the gap recorded.
 func (a *Adapter) Receive(ctx context.Context) ([]broker.Message, error) {
 	var first broker.Message
 	select {

@@ -52,6 +52,16 @@ type Options struct {
 	// Env reads the environment (KAFKA_USERNAME, KAFKA_PASSWORD,
 	// KAFKA_SASL_MECHANISM, KAFKA_CA); nil is os.Getenv.
 	Env func(string) string
+	// Resume, when set, is where an earlier adapter stopped: this one
+	// reads on from there, so nothing produced in between is missed.
+	Resume *Position
+}
+
+// Position is where an adapter stopped reading: the next offset of each
+// partition, and the messages it had read and not yet handed over.
+type Position struct {
+	offsets map[string]map[int32]int64
+	pending []broker.Message
 }
 
 // Adapter listens on a Kafka cluster.
@@ -62,8 +72,12 @@ type Adapter struct {
 	user, pass string
 	mechanism  string
 	topics     []string
+	resume     *Position
 
 	opened  bool
+	stopped bool             // Close saw every reader end
+	parts   []*partition     // every partition being read
+	rest    []broker.Message // read, and not queued when the adapter closed
 	guard   sync.Mutex
 	conns   []*conn
 	msgs    chan broker.Message
@@ -117,7 +131,7 @@ func New(o Options) (*Adapter, error) {
 			return nil, err
 		}
 	}
-	a.topics = o.Topics
+	a.topics, a.resume = o.Topics, o.Resume
 	return a, nil
 }
 
@@ -187,10 +201,18 @@ func (*Adapter) Name() string { return "kafka" }
 func (a *Adapter) Topics() []string { return a.topics }
 
 // Open finds each topic's partitions and where they end, and starts
-// reading from there: a message produced from then on is caught.
+// reading from there: a message produced from then on is caught. Given
+// a position to resume, it reads on from that instead.
 func (a *Adapter) Open(ctx context.Context) error {
 	a.opened = true
-	a.msgs = make(chan broker.Message, queued)
+	var pending []broker.Message
+	if a.resume != nil {
+		pending = a.resume.pending
+	}
+	a.msgs = make(chan broker.Message, queued+len(pending))
+	for _, m := range pending {
+		a.msgs <- m
+	}
 	a.quit, a.failed = make(chan struct{}), make(chan struct{})
 	// Ctrl-C while connecting closes the connections under whatever is
 	// blocked on them.
@@ -226,16 +248,64 @@ func (a *Adapter) open(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if err := c.latest(parts); err != nil {
-			return a.explain(c.addr, err)
+		if fresh := a.placed(parts); len(fresh) > 0 {
+			if err := c.latest(fresh); err != nil {
+				return a.explain(c.addr, err)
+			}
 		}
 		readings = append(readings, reading{c, parts})
+		a.parts = append(a.parts, parts...)
 	}
 	for _, r := range readings {
 		a.running.Add(1)
 		go a.follow(r.c, r.parts)
 	}
 	return nil
+}
+
+// placed gives each partition the offset an earlier adapter stopped at,
+// and returns those it has none for: they start where they end now.
+func (a *Adapter) placed(parts []*partition) []*partition {
+	if a.resume == nil {
+		return parts
+	}
+	var fresh []*partition
+	for _, p := range parts {
+		offset, known := a.resume.offsets[p.topic][p.id]
+		if !known {
+			fresh = append(fresh, p)
+			continue
+		}
+		p.offset = offset
+	}
+	return fresh
+}
+
+// Position is where the adapter stopped, for the one that replaces it.
+// It is nil until Close has seen every reader end: before that the
+// offsets are still moving.
+func (a *Adapter) Position() *Position {
+	if !a.stopped {
+		return nil
+	}
+	pos := &Position{offsets: map[string]map[int32]int64{}}
+	for _, p := range a.parts {
+		if pos.offsets[p.topic] == nil {
+			pos.offsets[p.topic] = map[int32]int64{}
+		}
+		pos.offsets[p.topic][p.id] = p.offset
+	}
+	for {
+		select {
+		case m := <-a.msgs:
+			pos.pending = append(pos.pending, m)
+			continue
+		default:
+		}
+		break
+	}
+	pos.pending = append(pos.pending, a.rest...)
+	return pos
 }
 
 // explain says which broker an error came from. One that hangs up on
@@ -447,7 +517,9 @@ func (c *conn) latest(parts []*partition) error {
 }
 
 // fetch asks for what has been produced past each partition's offset,
-// waiting on the broker a while when there is nothing.
+// waiting on the broker a while when there is nothing. What it read
+// before an error is returned with the error: the offsets have moved
+// past it.
 func (c *conn) fetch(parts []*partition) ([]broker.Message, error) {
 	var w writer
 	w.int32(-1) // evic is a consumer, not a replica
@@ -474,17 +546,17 @@ func (c *conn) fetch(parts []*partition) ([]broker.Message, error) {
 			r.take(16 * r.count())
 			records := r.bytes()
 			if code != 0 {
-				return nil, fmt.Errorf("the topic %s: %w", topic, problem(code))
+				return out, fmt.Errorf("the topic %s: %w", topic, problem(code))
 			}
 			p := find(parts, topic, id)
 			if p == nil || r.err != nil {
 				continue
 			}
 			msgs, err := readBatches(records, p, now)
-			if err != nil {
-				return nil, err
-			}
 			out = append(out, msgs...)
+			if err != nil {
+				return out, err
+			}
 		}
 	}
 	return out, r.err
@@ -496,19 +568,22 @@ func (a *Adapter) follow(c *conn, parts []*partition) {
 	defer a.running.Done()
 	for {
 		msgs, err := c.fetch(parts)
+		for i, m := range msgs {
+			select {
+			case a.msgs <- m:
+			case <-a.quit:
+				a.guard.Lock()
+				a.rest = append(a.rest, msgs[i:]...)
+				a.guard.Unlock()
+				return
+			}
+		}
 		if err != nil {
 			a.failing.Do(func() {
 				a.err = err
 				close(a.failed)
 			})
 			return
-		}
-		for _, m := range msgs {
-			select {
-			case a.msgs <- m:
-			case <-a.quit:
-				return
-			}
 		}
 		select {
 		case <-a.quit:
@@ -519,8 +594,8 @@ func (a *Adapter) follow(c *conn, parts []*partition) {
 }
 
 // Receive blocks until messages arrive or ctx ends. A connection
-// ending is fatal: evic does not reconnect, because what was produced
-// while it was away would be missing without a word.
+// ending is fatal to this adapter; with --reconnect another takes over
+// from its Position.
 func (a *Adapter) Receive(ctx context.Context) ([]broker.Message, error) {
 	var first broker.Message
 	select {
@@ -572,6 +647,7 @@ func (a *Adapter) Close(ctx context.Context) error {
 	}()
 	select {
 	case <-stopped:
+		a.stopped = true
 		return nil
 	case <-ctx.Done():
 		return ctx.Err()

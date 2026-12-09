@@ -168,11 +168,66 @@ Something did, and here it is:
 exactly when `count` is `0`. The `absent` object appears only on a request
 that asked for a window.
 
+If evic was not listening for part of what the request asks about, it
+cannot say that nothing turned up, and answers `503` with the code `gap`
+instead: see [Gaps](#gaps-when-evic-was-not-listening).
+
 Give an absent request a timeout longer than its window (apic's default is
 30 seconds), and do not put `# @retry` on it: a retry waits out the window
 again.
 
-## The five answers
+## Gaps: when evic was not listening
+
+Started with `--reconnect`, evic survives a lost connection to NATS,
+Kafka or RabbitMQ ([Reconnecting](cli.md#reconnecting)). Without that
+flag none of this section can happen: a lost connection ends evic.
+
+On NATS and RabbitMQ, what was published while evic was away was not
+heard. That stretch is a gap, and an answer whose question reaches back
+over one says so:
+
+```json
+{
+  "count": 0,
+  "cursor": "kz3f8a1c2b.9",
+  "events": [],
+  "gaps": [ { "from": "2026-12-07T10:00:05Z", "to": "2026-12-07T10:00:08Z" } ]
+}
+```
+
+| Field | Is |
+| --- | --- |
+| `gaps` | The stretches evic was not listening in, oldest first, that fall after the request's `since` (every one, with no `since`). Left out when there are none |
+| `gaps[].from` | When evic noticed the connection had ended. RFC 3339, UTC |
+| `gaps[].to` | When it was listening again. Left out while it is still reconnecting |
+
+A gap is placed by cursor, not by clock: it covers a request whose
+`since` was taken before evic was listening again. A cursor taken
+afterwards is past it.
+
+Events that match are still returned, with `gaps` beside them. What evic
+will not do is vouch for silence across a gap. An `absent` request that
+found no match and covers a gap, or is waiting when the connection
+ends, is answered at once with:
+
+```json
+{
+  "error": {
+    "code": "gap",
+    "message": "evic was not listening from 2026-12-07T10:00:05Z to 2026-12-07T10:00:08Z: it cannot say that nothing was published"
+  }
+}
+```
+
+and the status `503`, so a test that asserts `status == 200` fails
+rather than passes on events evic never heard. Take a new cursor and
+run the scenario again.
+
+On Kafka there is no gap: evic reads on from the offsets it had reached.
+Only while it is reconnecting is there one, still open, and it is
+forgotten once evic has caught up.
+
+## The six answers
 
 Each outcome a test cares about is told apart by status and body:
 
@@ -182,6 +237,7 @@ Each outcome a test cares about is told apart by status and body:
 | Nothing matched (yet) | `200` | `{"count":0,"cursor":"…","events":[]}` | `body.$.count == 0`; with `# @retry`, polls until it is not |
 | An absent window held | `200` | `count` 0, `absent.held` true | `body.$.count == 0`, `body.$.absent.held == true` |
 | An absent window saw an event | `200` | `count` ≥ 1, the events, `absent.held` false | fails `body.$.count == 0`; the events are in the report |
+| An absent window covers a gap | `503` | `{"error":{"code":"gap",…}}` | fails `status == 200`: evic cannot say |
 | The request was wrong | `400` | `{"error":{…}}` | `status == 400`, `body.$.error.code == bad-where` |
 
 ## Errors
@@ -212,6 +268,7 @@ when there is none.
 | 400 | `bad-event` | | `POST /v1/ingest` with something evic cannot read as an event (`413` when the body is over 1 MiB) |
 | 404 | `not-found` | | No such route; `/events` without `/v1` is one |
 | 405 | `method-not-allowed` | | The route exists and takes another method (named in `Allow`) |
+| 503 | `gap` | | An `absent` window found no match, and evic was not listening for part of what it covers. Only with `--reconnect` |
 
 ## Cursors
 
@@ -237,13 +294,18 @@ excludes nothing, so a file can default its cursor variable to it.
 { "status": "ok", "version": "0.1.0", "adapter": "webhook", "buffered": 3 }
 ```
 
-`adapter` is `webhook`, or `eventbridge` when evic is listening on a bus
-(`evic serve --bus`).
+`adapter` is `webhook`, or `eventbridge`, `nats`, `kafka` or `rabbitmq`
+when evic is listening on a bus (`evic serve --bus`, `--nats`, `--kafka`
+or `--rabbitmq`).
 
 `200` with `"status": "ok"` once evic is listening for events; `503` with
 `"status": "starting"` before that. Wait for `200` before running tests:
 an event published before then may not be caught. `buffered` is how many
 events evic holds.
+
+Started with `--reconnect`, evic also answers `503` with
+`"status": "reconnecting"` while a lost connection to the bus is being
+made again; without the flag it stops instead.
 
 ## Ingest
 

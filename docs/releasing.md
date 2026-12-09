@@ -10,7 +10,9 @@ or the `v0` tag.
 Before the first release, once: add the `HOMEBREW_TAP_GITHUB_TOKEN`
 repository secret (a fine-grained token with contents write on
 `hungovercoders/homebrew-tap` only; `release.yml` stops without it), and
-after it, make the `ghcr.io/hungovercoders/evic` package public.
+after it, make the `ghcr.io/hungovercoders/evic` package public. The
+MCP registry cannot list a private image, so the first stable release's
+`mcp-registry` job fails until it is: re-run that job once it is public.
 
 ## Cutting a release
 
@@ -47,6 +49,23 @@ after it, make the `ghcr.io/hungovercoders/evic` package public.
   and the licences, for amd64 and arm64, signed like the checksums. It
   runs as `nobody` and its default command listens on `0.0.0.0:4010`
   (see `Dockerfile`). The job runs it once published.
+- The image is also what the MCP registry
+  (registry.modelcontextprotocol.io) lists for `evic mcp`, as
+  `io.github.hungovercoders/evic`. `server.json` at the root is the
+  listing with its version at `0.0.0`; the `mcp-registry` job in
+  `release.yml` runs after the release, for a stable tag only, sets the
+  tag's version and the image tag with `jq`, logs in with
+  `mcp-publisher login github-oidc` (so `id-token: write`; the namespace
+  comes from the repository's owner) and publishes. The registry fetches
+  the image, so the package must be public by then, and checks its
+  `io.modelcontextprotocol.server.name` label, set in
+  `.goreleaser.yaml`, before it will list it; it refuses a version it
+  has seen. `mcp-publisher` is pinned by tag and verified against the
+  registry's own release signature: bump `MCP_PUBLISHER_VERSION`
+  deliberately. The job is separate from `goreleaser` so a registry
+  failure fails the listing, not the release: re-run the job alone. A
+  test in `internal/cli` holds `server.json` to the image's name and
+  label and to a command evic takes.
 - `Casks/evic.rb` in `hungovercoders/homebrew-tap`, for `brew install
   hungovercoders/tap/evic`. It names each man page: a test in
   `scripts/clidocs` fails when a command is added without one.

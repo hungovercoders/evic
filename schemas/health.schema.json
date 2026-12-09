@@ -3,7 +3,7 @@
   "properties": {
     "status": {
       "type": "string",
-      "description": "ok once events published from now on will be caught; starting before that."
+      "description": "ok once events published from now on will be caught; starting before that; reconnecting while a lost connection to the bus is being made again (with --reconnect)."
     },
     "version": {
       "type": "string",
@@ -11,7 +11,7 @@
     },
     "adapter": {
       "type": "string",
-      "description": "What evic is listening with: webhook or eventbridge."
+      "description": "What evic is listening with: webhook, eventbridge, nats, kafka or rabbitmq."
     },
     "buffered": {
       "type": "integer",

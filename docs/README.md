@@ -15,6 +15,7 @@ everything else.
 | adding an error, or wondering what a code means | Read [errors.md](../website/src/content/docs/errors.md): every error code, generated from `internal/cli/errors.go` by `task docs:errors`; never edit it by hand |
 | after evic on one page, or changing what the skill's reference says | Read [cheatsheet.md](../website/src/content/docs/cheatsheet.md): the commands, the questions and the phrases; `task skill` copies it into the skill |
 | adding an adapter, a command or an envelope, or touching `--json` or an exit code | Read [architecture.md](architecture.md): the package map, an event's path through them, the adapter interface and what is planned next |
+| changing how a bus is listened to, what an adapter does when its connection ends, or `--reconnect` | Read [adapters.md](adapters.md): each adapter on the wire, and how a stopped one is replaced without hiding what was missed |
 | changing a workflow or a linter setting, adding a `//nolint`, or fixing a failing slopstopper check | Read [ci.md](ci.md): what CI runs, why each linter is on, and the quality suite's config |
 | adding a dependency, or touching a licence or notices file | Read [licensing.md](licensing.md): the permissive-only rule and the notices generator |
 | cutting a release, or changing the installers | Read [releasing.md](releasing.md): signing, SBOMs and the archive names the installers depend on |

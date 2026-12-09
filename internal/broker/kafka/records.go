@@ -30,17 +30,18 @@ const (
 
 // readBatches reads the record batches of one partition's fetch into
 // messages, and moves the partition's offset past them. A batch cut
-// short at the end is left for the next fetch.
+// short at the end is left for the next fetch. The messages of the
+// batches before one that cannot be read are returned with the error.
 func readBatches(raw []byte, p *partition, now time.Time) ([]broker.Message, error) {
 	var out []broker.Message
 	for len(raw) >= batchHead {
 		base := int64(binary.BigEndian.Uint64(raw))          //nolint:gosec // an offset, never negative
 		size := int(int32(binary.BigEndian.Uint32(raw[8:]))) //nolint:gosec // the wire's two's complement
 		if len(raw) > batchHead+4 && raw[batchHead+4] != 2 {
-			return nil, oldFormat(p)
+			return out, oldFormat(p)
 		}
 		if size < batchFixed {
-			return nil, errors.New("a record batch is too short to be one")
+			return out, errors.New("a record batch is too short to be one")
 		}
 		if size > len(raw)-batchHead {
 			break
@@ -52,11 +53,11 @@ func readBatches(raw []byte, p *partition, now time.Time) ([]broker.Message, err
 		if attrs&controlBatch == 0 {
 			records, err := inflate(attrs&7, b[batchFixed:])
 			if err != nil {
-				return nil, fmt.Errorf("%s partition %d: %w", p.topic, p.id, err)
+				return out, fmt.Errorf("%s partition %d: %w", p.topic, p.id, err)
 			}
 			msgs, err := readRecords(records, base, p, now)
 			if err != nil {
-				return nil, fmt.Errorf("%s partition %d: %w", p.topic, p.id, err)
+				return out, fmt.Errorf("%s partition %d: %w", p.topic, p.id, err)
 			}
 			out = append(out, msgs...)
 		}

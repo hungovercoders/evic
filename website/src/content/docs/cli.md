@@ -14,9 +14,9 @@ ground, [the last section](#commands-and-flags) is generated from it, and
 
 ```sh
 evic serve [--bus name [--pattern file]] [--addr 127.0.0.1:4010] [--contracts dir] [--buffer 1000] [--quiet]
-evic serve --nats url [--subject subject]... [--addr …] [--contracts dir] [--buffer 1000] [--quiet]
-evic serve --kafka brokers --topic topic... [--addr …] [--contracts dir] [--buffer 1000] [--quiet]
-evic serve --rabbitmq url --exchange exchange... [--routing-key key]... [--addr …] [--contracts dir] [--buffer 1000] [--quiet]
+evic serve --nats url [--subject subject]... [--reconnect 30s] [--addr …] [--contracts dir] [--buffer 1000] [--quiet]
+evic serve --kafka brokers --topic topic... [--reconnect 30s] [--addr …] [--contracts dir] [--buffer 1000] [--quiet]
+evic serve --rabbitmq url --exchange exchange... [--routing-key key]... [--reconnect 30s] [--addr …] [--contracts dir] [--buffer 1000] [--quiet]
 ```
 
 Listens for events and serves the [HTTP API](http-api.md) until
@@ -33,6 +33,7 @@ interrupted, then cleans up and exits `0`.
 | `--rabbitmq` | none | Listen on this RabbitMQ broker (`amqp://host:port/vhost` or `amqps://host:port/vhost`) instead of `POST /v1/ingest`. See [Listening on RabbitMQ](#listening-on-rabbitmq) |
 | `--exchange` | none | A RabbitMQ exchange to bind evic's own queue to; repeat it for more. Needs `--rabbitmq`, which needs at least one |
 | `--routing-key` | `#` | A binding key, used with every `--exchange`, `*` and `#` allowed; repeat it for more. Needs `--rabbitmq` |
+| `--reconnect` | off | How long to keep trying to listen again when the connection to NATS, Kafka or RabbitMQ ends, such as `30s`. See [Reconnecting](#reconnecting) |
 | `--addr` | `127.0.0.1:4010` | Where to listen. Port `0` picks a free one; the first line on stderr says which |
 | `--contracts` | none | A directory of AsyncAPI 3 documents to [validate payloads](validation.md) against |
 | `--buffer` | `1000` | How many events to keep; the oldest are dropped first |
@@ -152,9 +153,11 @@ What it does not do:
   stream's history or use a consumer.
 - **NKey, JWT (`.creds`) and client-certificate authentication.** A user
   and password or a token only.
-- **Reconnect.** If the connection ends, evic stops with
-  [E203](errors.md#e203) and does not go quiet: events published while
-  it was away would be missing without a word.
+- **Reconnect, unless asked to.** If the connection ends, evic stops
+  with [E203](errors.md#e203) and does not go quiet: events published
+  while it was away would be missing without a word. `--reconnect` has
+  it subscribe again and say where the gap was: see
+  [Reconnecting](#reconnecting).
 
 evic holds no NATS client library: it speaks the protocol itself.
 
@@ -199,10 +202,11 @@ What it does not do:
   not its transaction goes on to commit.
 - **OAuth, Kerberos, AWS IAM and client-certificate authentication.** A
   username and password only.
-- **Follow a change of leader, or reconnect.** If a partition's leader
-  moves or a connection ends, evic stops with [E203](errors.md#e203)
-  and does not go quiet: events produced while it was away would be
-  missing without a word.
+- **Follow a change of leader, or reconnect, unless asked to.** If a
+  partition's leader moves or a connection ends, evic stops with
+  [E203](errors.md#e203) and does not go quiet. `--reconnect` has it
+  find the leaders again and read on from the offsets it had reached,
+  so nothing is missed: see [Reconnecting](#reconnecting).
 - **Brokers older than 0.11**, and partitions added after it starts.
 
 evic holds no Kafka client library: it speaks the protocol itself.
@@ -261,19 +265,60 @@ What it does not do:
   RabbitMQ release serves.
 - **Client-certificate, OAuth and LDAP-specific authentication.** A
   username and password, sent with `PLAIN`.
-- **Reconnect.** If the connection ends, the broker closes it or the
-  queue is deleted, evic stops with [E203](errors.md#e203): its queue
-  went with the connection, and what was published meanwhile with it.
+- **Reconnect, unless asked to.** If the connection ends, the broker
+  closes it or the queue is deleted, evic stops with
+  [E203](errors.md#e203): its queue went with the connection, and what
+  was published meanwhile with it. `--reconnect` has it declare and bind
+  another and say where the gap was: see [Reconnecting](#reconnecting).
 
 evic holds no AMQP client library: it speaks the protocol itself.
+
+## Reconnecting
+
+By default a lost connection to NATS, Kafka or RabbitMQ ends the run
+with [E203](errors.md#e203). That is the safe failure for a test run:
+evic would rather stop than have "no failure event was published" pass
+because it was not listening.
+
+`--reconnect 30s` keeps it running. When the connection ends evic tries
+again, a quarter of a second later and then at doubling intervals up to
+five seconds, for as long as the flag says; if the bus is not back by
+then, it stops with E203 as before. It works on `serve`, `tail` and
+`ui`, with `--nats`, `--kafka` and `--rabbitmq`. Deliveries over HTTP
+have no connection to lose, and `--bus` polls and already tries a failed
+poll again, so with either the flag is refused.
+
+What was published while evic was away depends on the bus:
+
+| Bus | On reconnecting | What was published meanwhile |
+| --- | --- | --- |
+| Kafka | Finds each partition's leader again and reads on from the offset it had reached | Heard, once, in order within a partition. No gap |
+| NATS | Subscribes to the same subjects again | Not heard: core NATS keeps nothing for a subscriber that was away. A gap |
+| RabbitMQ | Declares a new queue and binds it as before | Not heard: the old queue went with the connection. A gap |
+
+evic never hides a gap. While it is reconnecting, `/v1/health` answers
+`503` with `"status": "reconnecting"`. Afterwards, an answer from
+`/v1/events` whose question reaches back over the gap carries it in
+`gaps`, and an `absent` window that would otherwise have held is
+refused with `503` and the code `gap`: see
+[Gaps](http-api.md#gaps-when-evic-was-not-listening). A cursor taken
+once evic is listening again is past the gap, so the next test starts
+clean.
+
+stderr says when the connection ends and when evic is listening again,
+and whether anything was missed. With `--json` those are
+`{"reconnecting": true, "adapter": "nats", "reason": "…"}` and
+`{"reconnected": true, "adapter": "nats", "away": "1.2s", "missed": true}`.
+`evic ui` shows `reconnecting` in place of `live`, and counts the gaps
+beside the events.
 
 ## `evic tail`
 
 ```sh
 evic tail [bus] [--pattern file] [--addr 127.0.0.1:4010] [--contracts dir]
-evic tail --nats url [--subject subject]... [--addr …] [--contracts dir]
-evic tail --kafka brokers --topic topic... [--addr …] [--contracts dir]
-evic tail --rabbitmq url --exchange exchange... [--routing-key key]... [--addr …] [--contracts dir]
+evic tail --nats url [--subject subject]... [--reconnect 30s] [--addr …] [--contracts dir]
+evic tail --kafka brokers --topic topic... [--reconnect 30s] [--addr …] [--contracts dir]
+evic tail --rabbitmq url --exchange exchange... [--routing-key key]... [--reconnect 30s] [--addr …] [--contracts dir]
 evic tail payments | jq 'select(.valid == false)'
 ```
 
@@ -411,7 +456,7 @@ listening at `--url`, over the same [HTTP API](http-api.md) an
 
 | Tool | Takes | Returns |
 | --- | --- | --- |
-| `events` | `type`, `where` (an array of `<path>:<value>`), `since`, `absent`, all optional | What `POST /v1/events/search` returns: `count`, `cursor`, `events`, and `absent` when a window was asked for |
+| `events` | `type`, `where` (an array of `<path>:<value>`), `since`, `absent`, all optional | What `POST /v1/events/search` returns: `count`, `cursor`, `events`, `absent` when a window was asked for, and `gaps` when evic was away. A window over a [gap](http-api.md#gaps-when-evic-was-not-listening) is a tool error |
 | `health` | nothing | What `GET /v1/health` returns |
 
 Both only read. A request evic refuses (a bad `where`, say) comes back as
@@ -420,6 +465,18 @@ it; when evic cannot be reached the error carries the code
 [E205](errors.md#e205), and `evic mcp` keeps running, so start `evic
 serve` and call again. `--json` changes nothing: the protocol is JSON
 already. evic speaks the protocol itself rather than through an SDK.
+
+A client that installs servers from a catalogue finds evic in the
+[MCP registry](https://registry.modelcontextprotocol.io/) as
+`io.github.hungovercoders/evic`: the `ghcr.io/hungovercoders/evic`
+image running `evic mcp`. From inside a container `127.0.0.1` is the
+container, so the listing points `--url` at
+`http://host.docker.internal:4010`, the machine Docker runs on. Docker
+Desktop forwards that to the host's own loopback address. On Linux it
+is the Docker bridge, which an `evic serve` on `127.0.0.1` does not
+hear: start it with `--addr 0.0.0.0:4010`, where anyone who can reach
+the machine can read its events, or run `evic mcp` from the binary
+instead.
 
 ## `evic skill`
 
@@ -507,6 +564,7 @@ evic serve [flags]
 | `--pattern` |  | file holding an EventBridge event pattern; with --bus, only matching events are caught |
 | `--quiet` |  | do not log each event to stderr |
 | `--rabbitmq` |  | listen on this RabbitMQ broker (amqp://host:port/vhost or amqps://host:port/vhost) instead of POST /v1/ingest |
+| `--reconnect` | `0s` | keep trying this long to listen again when the connection to NATS, Kafka or RabbitMQ ends, such as 30s; the default is to stop with E203 |
 | `--routing-key` | `[]` | binding key for each exchange, * and # allowed; repeat for more (with --rabbitmq; default #, every message on a topic exchange) |
 | `--subject` | `[]` | NATS subject to listen on, wildcards allowed; repeat for more (with --nats; default every subject) |
 | `--topic` | `[]` | Kafka topic to read, from where it ends now; repeat for more (with --kafka) |
@@ -549,6 +607,7 @@ evic tail [bus] [flags]
 | `--nats` |  | listen on this NATS server (nats://host:port or tls://host:port) instead of a bus or POST /v1/ingest |
 | `--pattern` |  | file holding an EventBridge event pattern; with a bus, only matching events are printed |
 | `--rabbitmq` |  | listen on this RabbitMQ broker (amqp://host:port/vhost or amqps://host:port/vhost) instead of a bus or POST /v1/ingest |
+| `--reconnect` | `0s` | keep trying this long to listen again when the connection to NATS, Kafka or RabbitMQ ends, such as 30s; the default is to stop with E203 |
 | `--routing-key` | `[]` | binding key for each exchange, * and # allowed; repeat for more (with --rabbitmq; default #, every message on a topic exchange) |
 | `--subject` | `[]` | NATS subject to listen on, wildcards allowed; repeat for more (with --nats; default every subject) |
 | `--topic` | `[]` | Kafka topic to read, from where it ends now; repeat for more (with --kafka) |
@@ -572,6 +631,7 @@ evic ui [flags]
 | `--nats` |  | listen on this NATS server (nats://host:port or tls://host:port) instead of POST /v1/ingest |
 | `--pattern` |  | file holding an EventBridge event pattern; with --bus, only matching events are caught |
 | `--rabbitmq` |  | listen on this RabbitMQ broker (amqp://host:port/vhost or amqps://host:port/vhost) instead of POST /v1/ingest |
+| `--reconnect` | `0s` | keep trying this long to listen again when the connection to NATS, Kafka or RabbitMQ ends, such as 30s; the default is to stop with E203 |
 | `--routing-key` | `[]` | binding key for each exchange, * and # allowed; repeat for more (with --rabbitmq; default #, every message on a topic exchange) |
 | `--subject` | `[]` | NATS subject to listen on, wildcards allowed; repeat for more (with --nats; default every subject) |
 | `--topic` | `[]` | Kafka topic to read, from where it ends now; repeat for more (with --kafka) |
