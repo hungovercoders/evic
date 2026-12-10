@@ -94,7 +94,7 @@ evic mock --contracts ./asyncapi --every 0 &
 curl -d '{"type":"PaymentSettled","data":{"paymentId":"p-1"}}' http://127.0.0.1:4010/v1/mock
 ```
 
-`GET /v1/mock` lists the types it can publish and whether each built
+The `mock` tool of `evic mcp` does both. `GET /v1/mock` lists the types it can publish and whether each built
 payload holds to its contract. `--to <url>` posts every event to a
 consumer as well, to test the service that handles them.
 

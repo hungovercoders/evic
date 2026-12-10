@@ -99,7 +99,8 @@ evic mcp [--url http://127.0.0.1:4010]
 For an agent that calls tools rather than running commands, `evic mcp`
 is a [Model Context Protocol](https://modelcontextprotocol.io/) server
 on stdin and stdout with two read-only tools, `events` and `health`,
-which ask a running `evic serve`. A request evic refuses comes back as a
+which ask a running `evic serve`, and `mock`, which lists what an `evic
+mock` can publish and has it publish one. A request evic refuses comes back as a
 tool error carrying evic's own error body, so the agent can correct it
 and call again. [The commands](cli.md#evic-mcp) has the tools' arguments.
 
