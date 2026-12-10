@@ -169,6 +169,7 @@ func run(dir string, keep bool) error {
 	if runtime.GOOS == "windows" {
 		evic += ".exe"
 	}
+	// nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command -- the binary this script has just built
 	demo := exec.CommandContext(ctx, evic, "demo", "--addr", Addr, "--every", "250ms") //nolint:gosec // the binary built a moment ago, in the scratch directory
 	demo.Dir, demo.Env = work, env
 	if err := demo.Start(); err != nil {
