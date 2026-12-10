@@ -10,6 +10,8 @@ What changed in each release of evic, newest first. A release's notes on GitHub 
 
 ## Unreleased
 
+## 0.1.0-rc.1 - 2026-12-10
+
 ### Added
 
 - `evic serve --sns <topic-arn>`, and the same on `evic tail` and `evic ui`, listen on an Amazon SNS topic instead of `POST /v1/ingest`: evic subscribes a temporary SQS queue named `evic-<random>` to the topic, with raw delivery, and removes the subscription and the queue when it stops. A CloudEvent (structured, or in binary mode with `ce-` message attributes) and an EventBridge event forwarded to the topic are read as such; any other message is read whole as the payload, with the topic's name as its type. It reads the same `AWS_*` settings as `--bus`, with `AWS_ENDPOINT_URL_SNS` for an emulator. A usage mistake is the new `E111`.
