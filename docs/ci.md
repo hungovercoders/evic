@@ -24,6 +24,9 @@ integration job.
   on Linux only), the lint job (gofmt, go vet, golangci-lint and
   `codespell` over the whole tree), govulncheck, the licences check, a
   coverage job that uploads `coverage.out`, and the integration job.
+- The **learn** job is `task learn:check`: it runs every marked command
+  of the course against `evic demo`, with apic installed for the lesson
+  that uses it ([docs-site.md](docs-site.md#the-course)).
 - The **integration** job is `task test:integration`: it installs apic
   with apic's `setup-apic` action, then `scripts/integration` starts the
   AWS Emulator, builds evic and the example API, starts the API
