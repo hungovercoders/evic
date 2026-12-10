@@ -37,6 +37,11 @@ tasks:
     cmds:
       - go run ./scripts/integration
 
+  learn:check:
+    desc: Run every marked command block in the course (website/src/content/docs/learn) against evic demo; the apic lesson needs apic on PATH, or APIC set to its path
+    cmds:
+      - go run ./scripts/learncheck
+
   lint:
     desc: Run gofmt check, go vet and golangci-lint
     cmds:

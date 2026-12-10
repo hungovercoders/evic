@@ -135,7 +135,7 @@ func (c *evicClient) mock(ctx context.Context, arguments json.RawMessage) (mcp.R
 	if _, publish := asked["type"]; !publish {
 		if _, stray := asked["data"]; stray {
 			return mcp.Result{IsError: true, Value: map[string]any{"error": map[string]any{
-				"code": "bad-type", "field": "type", "message": "data was given without type: name the event type to publish",
+				"code": "bad-type", "param": "type", "message": "data was given without type: name the event type to publish",
 			}}}, nil
 		}
 		method, body = http.MethodGet, nil

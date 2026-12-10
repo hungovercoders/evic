@@ -25,7 +25,7 @@ generated JSON Schemas of the API's bodies; the generators are under
 `scripts/`;
 `examples/payments` is the sample project the integration test runs, with
 its API under `api/`; `scripts/integration` is that test; `website/` is
-the documentation site, its pages under `src/content/docs/`; `docs/` is
+the documentation site, its pages under `src/content/docs/` and the course under `learn/`; `docs/` is
 reference for working on evic.
 
 Two things worth knowing: evic never imports apic and apic knows nothing

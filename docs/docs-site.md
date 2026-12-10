@@ -58,6 +58,19 @@ that depend on it, and how it is built and published.
   `tabindex="0"`, so a keyboard can scroll it before Expressive Code's
   own script has run.
 
+## The course
+
+`src/content/docs/learn/` is the course, From zero to evic: an index and
+one page per lesson, in the sidebar's **Learn** group.
+[learn/_template.md](learn/_template.md) is the page every lesson is
+copied from, with its rules. A fenced block that follows `<!-- learn -->`
+is run by `task learn:check` (`scripts/learncheck`) against an `evic
+demo` it starts, and one that follows `<!-- learn:background <url> -->`
+is started beside it for the rest of its page; CI's `learn` job runs the
+same. The check proves each command still works, not that the output
+printed under it is still what evic says: `go run ./scripts/learncheck
+-v` prints the real output to compare.
+
 ## The address
 
 `website/site.mjs` states where the site is served: by default

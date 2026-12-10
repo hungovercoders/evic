@@ -5,7 +5,8 @@ description: Install evic, deliver an event, ask what was heard, then listen on 
 
 evic listens for events and answers questions about them over HTTP. This
 page takes you from nothing to a test that says "this command caused that
-event".
+event". [The course](learn/index.md) covers the same ground a lesson at
+a time, with exercises.
 
 ## Install
 

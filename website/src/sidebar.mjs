@@ -15,6 +15,20 @@ export const sidebar = [
 		],
 	},
 	{
+		label: 'Learn',
+		items: [
+			{ label: 'From zero to evic', slug: 'learn' },
+			{ label: '1. What evic is', slug: 'learn/01-what-is-evic' },
+			{ label: '2. Your first event', slug: 'learn/02-first-event' },
+			{ label: '3. Precise questions', slug: 'learn/03-asking' },
+			{ label: '4. What did not happen', slug: 'learn/04-absent' },
+			{ label: '5. Contracts', slug: 'learn/05-contracts' },
+			{ label: '6. A real bus', slug: 'learn/06-buses' },
+			{ label: '7. From apic', slug: 'learn/07-apic' },
+			{ label: '8. Mocks and agents', slug: 'learn/08-mock-and-agents' },
+		],
+	},
+	{
 		label: 'Reference',
 		items: [
 			{ label: 'The HTTP API', slug: 'http-api' },
