@@ -574,6 +574,16 @@ an environment in `http-client.env.json` can override. An existing
 
 Prints `evic <version>`, or `{"version": "..."}` with `--json`.
 
+## `evic completion`
+
+```sh
+evic completion bash|zsh|fish|powershell
+```
+
+Prints a completion script for that shell; `evic completion <shell>
+--help` says where to put it. The release archives and packages carry
+the bash, zsh and fish scripts ready-made.
+
 ## `evic mcp`
 
 ```sh
