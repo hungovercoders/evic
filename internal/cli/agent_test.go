@@ -52,7 +52,8 @@ func TestMCP(t *testing.T) {
 		call(3, "health", `{}`),
 		call(4, "events", `{"type":"PaymentSettled","where":["data.paymentId:p-1a"]}`),
 		call(5, "events", `{"type":"PaymentFailed","absent":"10ms"}`),
-		call(6, "events", `{"where":["nonsense"]}`))
+		call(6, "events", `{"where":["nonsense"]}`),
+		call(7, "mock", `{}`))
 
 	if info := got[1]["serverInfo"].(map[string]any); info["name"] != "evic" || !strings.Contains(got[1]["instructions"].(string), "cursor") {
 		t.Errorf("initialize: %v", got[1])
@@ -61,7 +62,7 @@ func TestMCP(t *testing.T) {
 	for _, tool := range got[2]["tools"].([]any) {
 		names = append(names, tool.(map[string]any)["name"].(string))
 	}
-	if strings.Join(names, ",") != "events,health" {
+	if strings.Join(names, ",") != "events,health,mock" {
 		t.Errorf("the tools are %v", names)
 	}
 	if health := got[3]["structuredContent"].(map[string]any); health["status"] != "ok" || health["adapter"] != "webhook" || got[3]["isError"] != false {
@@ -74,10 +75,45 @@ func TestMCP(t *testing.T) {
 	if absent := got[5]["structuredContent"].(map[string]any)["absent"].(map[string]any); absent["held"] != true {
 		t.Errorf("an absent window: %v", got[5])
 	}
+	// An evic serve is not a mock, and the tool says what would be.
+	if plain := got[7]; plain["isError"] != true || plain["structuredContent"].(map[string]any)["error"].(map[string]any)["code"] != "not-a-mock" {
+		t.Errorf("mock on evic serve: %v", plain)
+	}
 	// evic refusing the question is a tool error carrying evic's own body.
 	refused := got[6]
 	if refused["isError"] != true || refused["structuredContent"].(map[string]any)["error"].(map[string]any)["code"] != "bad-where" {
 		t.Errorf("a bad where: %v", refused)
+	}
+}
+
+// The mock tool lists what an evic mock can publish and has it publish
+// one, which the events tool then finds.
+func TestMCPMock(t *testing.T) {
+	url, _, _, wait := start(t, "mock", "--contracts", mockContracts, "--every", "0", "--quiet")
+	defer wait()
+	got := mcpSession(t, url,
+		call(1, "mock", `{}`),
+		call(2, "mock", `{"type":"OrderShipped","data":{"orderId":"o-9"}}`),
+		call(3, "events", `{"type":"OrderShipped","where":["data.orderId:o-9"],"absent":"2s"}`),
+		call(4, "mock", `{"type":"NoSuchEvent"}`),
+		call(5, "mock", `{"data":{"orderId":"o-9"}}`))
+
+	types := got[1]["structuredContent"].(map[string]any)["types"].([]any)
+	if first := types[0].(map[string]any); len(types) != 3 || first["type"] != "OrderPlaced" || first["valid"] != true || got[1]["isError"] != false {
+		t.Errorf("listing: %v", got[1])
+	}
+	event := got[2]["structuredContent"].(map[string]any)["event"].(map[string]any)
+	if event["id"] != "mock-1" || event["data"].(map[string]any)["orderId"] != "o-9" || event["data"].(map[string]any)["carrier"] != "Royal Mail" {
+		t.Errorf("publishing: %v", got[2])
+	}
+	if found := got[3]["structuredContent"].(map[string]any); found["count"] != float64(1) {
+		t.Errorf("the published event was not heard: %v", found)
+	}
+	if refused := got[4]; refused["isError"] != true || refused["structuredContent"].(map[string]any)["error"].(map[string]any)["code"] != "bad-type" {
+		t.Errorf("a type no contract has: %v", refused)
+	}
+	if stray := got[5]; stray["isError"] != true || stray["structuredContent"].(map[string]any)["error"].(map[string]any)["code"] != "bad-type" {
+		t.Errorf("data without type: %v", got[5])
 	}
 }
 

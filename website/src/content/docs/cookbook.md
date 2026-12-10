@@ -252,7 +252,7 @@ encoding gets in the way.
 ## Give an AI agent the events
 
 ```sh
-claude mcp add evic -- evic mcp     # tools: events and health
+claude mcp add evic -- evic mcp     # tools: events, health and mock
 evic skill install                  # the briefing, into the project
 ```
 

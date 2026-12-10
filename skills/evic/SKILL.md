@@ -82,6 +82,22 @@ Either way the payload is under `data` and the event's name under
 as JSON lines instead of keeping them, which is the quick way to see
 what a bus carries.
 
+## When the service is not there
+
+`evic mock --contracts <dir>` is `evic serve` with a publisher: it makes
+an event for each message of the AsyncAPI documents, from the message's
+examples or its schema. Ask for the one a test needs, with `data` laid
+over the payload, and then query it as any other event:
+
+```sh
+evic mock --contracts ./asyncapi --every 0 &
+curl -d '{"type":"PaymentSettled","data":{"paymentId":"p-1"}}' http://127.0.0.1:4010/v1/mock
+```
+
+The `mock` tool of `evic mcp` does both. `GET /v1/mock` lists the types it can publish and whether each built
+payload holds to its contract. `--to <url>` posts every event to a
+consumer as well, to test the service that handles them.
+
 ## In an apic project
 
 If the project has `events.http` (or run `evic init --apic` to write

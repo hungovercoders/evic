@@ -177,7 +177,8 @@ command tree, for the release archives.
 ## The agent surface
 
 `evic mcp` (`cli/mcp.go` on `internal/mcp`) serves two read-only tools,
-`events` and `health`, that ask a running `evic serve` over the HTTP
+`events` and `health`, and `mock`, which publishes through an `evic
+mock`. All three ask a running evic over the HTTP
 API: it is a client of the contract, not a second way in, so it cannot
 drift from what `events.http` sees. `skills/evic` is the Agent Skill;
 `SKILL.md` is hand-written and a test checks every command it shows

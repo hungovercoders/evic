@@ -23,7 +23,9 @@ To check that an action published an event: call events with no arguments and ke
 
 To check that an action published nothing: the same, with absent set; absent.held is true when nothing matched in the window.
 
-Each event has valid: true or false against its AsyncAPI contract, null when no contract covers its type; errors says why it is false.`
+Each event has valid: true or false against its AsyncAPI contract, null when no contract covers its type; errors says why it is false.
+
+When the service that should publish is not there, evic may be running as "evic mock", which makes events from AsyncAPI contracts: call mock with no arguments for the types it can publish, and with a type (and data to lay over the payload) to publish one, which events then finds like any other.`
 
 func (a *App) mcpCmd() *cobra.Command {
 	var url string
@@ -105,7 +107,52 @@ func (c *evicClient) tools() []mcp.Tool {
 				return c.ask(ctx, http.MethodGet, "/v1/health", nil), nil
 			},
 		},
+		{
+			Name: "mock", Title: "Publish an event from a contract",
+			Description: "For an evic started as evic mock, which stands in for a service that is not there. With no arguments: the event types it can publish, each with the payload it would send and whether that payload holds to its AsyncAPI contract. With type: publish one event of that type now, and answer with the event as the events tool will show it. It is an error when evic is running as evic serve, which has no contracts to publish from.",
+			InputSchema: map[string]any{
+				"type": "object", "additionalProperties": false,
+				"properties": map[string]any{
+					"type": text("The event type to publish, one of those a call with no arguments lists. Omit to list them and publish nothing."),
+					"data": map[string]any{
+						"type":        "object",
+						"description": "Fields to lay over the payload, merged into it key by key, for example {\"paymentId\": \"p-1\"}: the values a test will then look for. Needs type.",
+					},
+				},
+			},
+			Call: c.mock,
+		},
 	}
+}
+
+// mock lists what an evic mock can publish, or has it publish one event.
+func (c *evicClient) mock(ctx context.Context, arguments json.RawMessage) (mcp.Result, error) {
+	var asked map[string]json.RawMessage
+	if err := json.Unmarshal(arguments, &asked); err != nil {
+		return mcp.Result{}, errors.New("the arguments must be an object")
+	}
+	method, body := http.MethodPost, []byte(arguments)
+	if _, publish := asked["type"]; !publish {
+		if _, stray := asked["data"]; stray {
+			return mcp.Result{IsError: true, Value: map[string]any{"error": map[string]any{
+				"code": "bad-type", "field": "type", "message": "data was given without type: name the event type to publish",
+			}}}, nil
+		}
+		method, body = http.MethodGet, nil
+	}
+	result := c.ask(ctx, method, "/v1/mock", body)
+	// An evic serve has no such route: say what would have one, not
+	// which routes there are.
+	var refused struct {
+		Error struct{ Code string }
+	}
+	if raw, _ := result.Value.(json.RawMessage); result.IsError && json.Unmarshal(raw, &refused) == nil && refused.Error.Code == "not-found" {
+		result.Value = map[string]any{"error": map[string]any{
+			"code":    "not-a-mock",
+			"message": fmt.Sprintf("evic at %s is not running as a mock, so it has no contracts to publish from: start it with evic mock --contracts <dir>", c.base),
+		}}
+	}
+	return result, nil
 }
 
 // ask makes one request and returns evic's answer as it gave it. A 4xx is

@@ -574,6 +574,16 @@ an environment in `http-client.env.json` can override. An existing
 
 Prints `evic <version>`, or `{"version": "..."}` with `--json`.
 
+## `evic completion`
+
+```sh
+evic completion bash|zsh|fish|powershell
+```
+
+Prints a completion script for that shell; `evic completion <shell>
+--help` says where to put it. The release archives and packages carry
+the bash, zsh and fish scripts ready-made.
+
 ## `evic mcp`
 
 ```sh
@@ -591,8 +601,11 @@ listening at `--url`, over the same [HTTP API](http-api.md) an
 | --- | --- | --- |
 | `events` | `type`, `where` (an array of `<path>:<value>`), `since`, `absent`, all optional | What `POST /v1/events/search` returns: `count`, `cursor`, `events`, `absent` when a window was asked for, and `gaps` when evic was away. A window over a [gap](http-api.md#gaps-when-evic-was-not-listening) is a tool error |
 | `health` | nothing | What `GET /v1/health` returns |
+| `mock` | `type` and `data`, both optional | With no `type`, what `GET /v1/mock` returns: the types an `evic mock` can publish. With one, it publishes an event of that type, `data` laid over its payload, and returns what [`POST /v1/mock`](http-api.md#mock) does |
 
-Both only read. A request evic refuses (a bad `where`, say) comes back as
+`events` and `health` only read; `mock` publishes when given a `type`,
+and is a tool error with the code `not-a-mock` when `--url` is an `evic
+serve`, which has no contracts to publish from. A request evic refuses (a bad `where`, say) comes back as
 a tool error carrying evic's own error body, so the agent can correct
 it; when evic cannot be reached the error carries the code
 [E205](errors.md#e205), and `evic mcp` keeps running, so start `evic
