@@ -1,0 +1,116 @@
+# Lesson 2's episode. The lesson's own evic, on 4011, is started off camera
+# by the first clip's setup (the page's background block) and runs until
+# the episode ends; the demo is not needed.
+lesson: 2
+summary: Run an evic of your own, deliver CloudEvents and EventBridge events to it, and read them back in one shape.
+thumbnail:
+  words: "Catch your\nfirst event"
+  clip: all
+
+shots:
+  - chapter: Start evic
+    card:
+      series: From zero to evic · lesson 2
+      title: "Catch your\nfirst event"
+      text: "$ `evic serve`"
+    say:
+      - This is lesson two of From zero to evic. Lesson one asked the demo what it heard. Now you run an evic of your own and deliver the events yourself.
+
+  - chapter: Start evic
+    card:
+      heading: In a second terminal
+      text: |-
+        $ `evic serve --addr 127.0.0.1:4011`
+        evic dev listening on http://127.0.0.1:4011 (webhook adapter)
+      foot: With no bus named, evic listens for events delivered to it over HTTP
+    say:
+      - Start evic serve in a second terminal, on port 4011, so the demo can stay on 4010.
+      - With no bus named, evic listens for events delivered to it over HTTP. It holds nothing yet.
+
+  - chapter: Deliver a CloudEvent
+    clip: cloudevent
+    setup:
+      - blocks: [1]
+    tape: |
+      Type `curl -s -X POST http://127.0.0.1:4011/v1/ingest -H 'Content-Type: application/cloudevents+json' -d '{"specversion":"1.0","id":"o-1","type":"OrderPlaced","source":"shop","data":{"orderId":"o-1","total":30}}'` Enter Sleep 4s
+    say:
+      - CloudEvents is the envelope most buses and services agree on. Its structured form is one JSON object, posted to slash v1 slash ingest.
+      - "It has an id, a type, a source, and the payload under data. evic answers accepted: one."
+
+  - chapter: Deliver a CloudEvent
+    clip: ask
+    tape: |
+      Type "curl -s 'http://127.0.0.1:4011/v1/events?type=OrderPlaced' | jq -c '.events[]'" Enter Sleep 5s
+    say:
+      - And it can be asked for, exactly as in lesson one.
+
+  - chapter: Deliver a CloudEvent
+    zoom: { col: 60, row: 3 }
+    say:
+      - The event carried no time, so evic gave it the moment it arrived.
+      - valid is null, because this evic has no contracts to check against. That is lesson five.
+
+  - chapter: Two other envelopes
+    clip: binary
+    tape: |
+      Type `curl -s -X POST http://127.0.0.1:4011/v1/ingest -H 'Content-Type: application/json' -H 'ce-specversion: 1.0' -H 'ce-id: o-2' -H 'ce-type: OrderPlaced' -H 'ce-source: shop' -d '{"orderId":"o-2","total":12}'` Enter Sleep 4s
+    say:
+      - The same event, two other ways. A CloudEvent in binary mode has its envelope in headers that start with c e dash, and its payload as the whole body.
+
+  - chapter: Two other envelopes
+    clip: eventbridge
+    tape: |
+      Type `curl -s -X POST http://127.0.0.1:4011/v1/ingest -H 'Content-Type: application/json' -d '{"id":"7f3c","detail-type":"OrderShipped","source":"shop","time":"2026-12-10T10:00:00Z","detail":{"orderId":"o-1"}}'` Enter Sleep 4s
+    say:
+      - "An EventBridge event names the same things differently: detail-type for the type, and detail for the payload."
+
+  - chapter: One shape out
+    clip: all
+    tape: |
+      Type "curl -s http://127.0.0.1:4011/v1/events | jq -c '.events[] | {id, type, data}'" Enter Sleep 5s
+    say:
+      - Now ask for everything, and keep the id, the type and the data.
+
+  - chapter: One shape out
+    zoom: { col: 40, row: 3 }
+    say:
+      - Three envelopes in, one shape out. The EventBridge detail-type became type, and its detail became data.
+      - A test never has to know which bus or which envelope an event travelled in.
+
+  - chapter: What evic refuses
+    clip: refuse
+    tape: |
+      Type `curl -s -X POST http://127.0.0.1:4011/v1/ingest -H 'Content-Type: application/json' -d '{"hello":"world"}'` Enter Sleep 5s
+    say:
+      - A body that is not an event is refused whole, so the sender finds out.
+      - "Every error evic answers with has this shape: a code to branch on, and a message to read."
+
+  - chapter: Checkpoint and exercise
+    clip: checkpoint
+    tape: |
+      Type "curl -s http://127.0.0.1:4011/v1/events | jq .count" Enter Sleep 4s
+    say:
+      - The checkpoint. Three events were accepted and one was refused, so the count is three.
+
+  - chapter: Checkpoint and exercise
+    card:
+      heading: Exercise
+      text: |-
+        `/v1/ingest` takes a JSON array as well as one event.
+
+        Deliver two `OrderPlaced` events, `o-3` and `o-4`,
+        in one request, and check the count is now 5.
+      foot: Solution on the lesson page · `hungovercoders.github.io/evic/learn/02-first-event/`
+    say:
+      - Your exercise. Ingest takes a JSON array as well as one event. Deliver two more orders in one request, and check the count is five.
+
+  - chapter: Checkpoint and exercise
+    card:
+      series: Next · lesson 3
+      title: "Ask precise\nquestions"
+      text: |-
+        Every command in this episode: `hungovercoders.github.io/evic/learn/02-first-event/`
+        The whole course: `hungovercoders.github.io/evic/learn/`
+    say:
+      - "Next, lesson three: asking for exactly the events you mean, and only those heard after a moment you choose."
+      - Stop this evic with control C. The next lessons go back to the demo. See you there.

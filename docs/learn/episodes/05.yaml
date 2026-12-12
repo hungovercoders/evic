@@ -1,0 +1,121 @@
+# Lesson 5's episode. evic demo runs off camera from the start; the
+# lesson's contract is written by its own block as setup, and its evic on
+# 4011 is the page's background block, started off camera before the clip
+# that delivers to it.
+lesson: 5
+summary: Have evic check every event's payload against its AsyncAPI contract, and read what it found.
+demo: true
+thumbnail:
+  words: "Check events against\ntheir contracts"
+  clip: verdicts
+
+shots:
+  - chapter: What the demo has been telling you
+    card:
+      series: From zero to evic · lesson 5
+      title: "Check events against\ntheir contracts"
+      text: "$ `evic serve --contracts ./asyncapi`"
+    say:
+      - This is lesson five of From zero to evic. Every event so far has carried a field called valid. This lesson is about it.
+
+  - chapter: What the demo has been telling you
+    clip: demo5
+    tape: |
+      Type "curl -s 'http://127.0.0.1:4010/v1/events?where=id:demo-5' | jq -c '.events[0] | {type, valid, errors}'" Enter Sleep 5s
+    say:
+      - The demo has a contract built in, and one of its events breaks it on purpose. Ask for the event with the id demo-5.
+
+  - chapter: What the demo has been telling you
+    zoom: { col: 60, row: 3 }
+    say:
+      - "valid is false, and errors says where in the event and which rule: data dot amount is a string, and the contract wants a number."
+      - Now do the same with a contract of your own.
+
+  - chapter: Write a contract
+    clip: contract
+    setup:
+      - blocks: [2]
+    tape: |
+      Type "cat asyncapi/shop.yaml" Enter Sleep 6s
+    say:
+      - AsyncAPI describes the messages a service publishes. evic reads version three.
+      - This document has one message, OrderPlaced. Its payload needs an orderId and a total. The total is a number, and the currency is pounds or euros.
+      - evic checks an event's data against the payload schema of the message named after the event's type. The name is the link.
+
+  - chapter: Start evic with it
+    card:
+      heading: In a second terminal
+      text: |-
+        $ `evic serve --contracts ./asyncapi --addr 127.0.0.1:4011`
+        evic dev listening on http://127.0.0.1:4011 (webhook adapter)
+        validating: OrderPlaced
+      foot: A contract evic cannot use stops it at start-up, naming the file
+    say:
+      - Start an evic of your own with dash dash contracts, pointing at the directory. The second line lists the types it has a contract for.
+
+  - chapter: Deliver three events
+    clip: deliver
+    setup:
+      - blocks: [3]
+    tape: |
+      Type `post() { curl -s -X POST http://127.0.0.1:4011/v1/ingest -H 'Content-Type: application/cloudevents+json' -d "$1"; echo; }` Enter Sleep 1s
+      Type `post '{"specversion":"1.0","id":"o-1","type":"OrderPlaced","source":"shop","data":{"orderId":"o-1","total":30,"currency":"GBP"}}'` Enter Sleep 2s
+      Type `post '{"specversion":"1.0","id":"o-2","type":"OrderPlaced","source":"shop","data":{"orderId":"o-2","total":"30"}}'` Enter Sleep 2s
+      Type `post '{"specversion":"1.0","id":"o-3","type":"OrderShipped","source":"shop","data":{"orderId":"o-1"}}'` Enter Sleep 3s
+    say:
+      - A small function to post a CloudEvent, then three events. One that fits the contract.
+      - One whose total is text. And one of a type the contract does not mention.
+      - All three are accepted. evic records what was published. It does not stand in the way of it.
+
+  - chapter: Read the verdicts
+    clip: verdicts
+    tape: |
+      Type "curl -s http://127.0.0.1:4011/v1/events | jq -c '.events[] | {id, type, valid, errors}'" Enter Sleep 6s
+    say:
+      - Now read the verdicts.
+
+  - chapter: Read the verdicts
+    zoom: { col: 60, row: 4 }
+    say:
+      - The first is valid. The second is not, and errors says data dot total has the wrong type. The third is null.
+
+  - chapter: Read the verdicts
+    card:
+      heading: Three verdicts
+      table:
+        - ["true", "The payload satisfies its message's schema"]
+        - ["false", "It does not, and `errors` says what broke"]
+        - ["null", "No message is named after this type, so nothing was checked"]
+      foot: "`null` and not `true`, so a test that asserts `valid == true` cannot pass by accident"
+    say:
+      - True means the payload satisfies its schema. False means it does not, and errors says what broke.
+      - Null means no message is named after this type, so nothing was checked. Null and not true, so a test that asserts valid is true cannot pass by accident.
+
+  - chapter: Checkpoint and exercise
+    clip: checkpoint
+    tape: |
+      Type "curl -s 'http://127.0.0.1:4011/v1/events?where=id:o-2' | jq -r '.events[0].errors[0].path'" Enter Sleep 4s
+    say:
+      - The checkpoint. The path of the first error on order two is data dot total.
+
+  - chapter: Checkpoint and exercise
+    card:
+      heading: Exercise
+      text: |-
+        Deliver an `OrderPlaced` with an `orderId` and no `total`.
+
+        What does `errors` say?
+      foot: Solution on the lesson page · `hungovercoders.github.io/evic/learn/05-contracts/`
+    say:
+      - Your exercise. Deliver an OrderPlaced with an orderId and no total. What does errors say, and which path does it name?
+
+  - chapter: Checkpoint and exercise
+    card:
+      series: Next · lesson 6
+      title: "Listen on\na real bus"
+      text: |-
+        Every command in this episode: `hungovercoders.github.io/evic/learn/05-contracts/`
+        The whole course: `hungovercoders.github.io/evic/learn/`
+    say:
+      - "Next, lesson six: pointing evic at a real bus. Keep the asyncapi directory. Lesson eight publishes events from it."
+      - Every command from this episode is on the lesson page. See you there.

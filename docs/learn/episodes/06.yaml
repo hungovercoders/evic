@@ -1,0 +1,143 @@
+# Lesson 6's episode. The builder records against evic alone, so the NATS
+# walkthrough, which needs a broker, is cards carrying the page's sample
+# output; the clips are the two commands that need no bus.
+lesson: 6
+summary: Point evic at EventBridge, SNS, Kafka, NATS or RabbitMQ, and know what it creates there and what it removes.
+thumbnail:
+  words: "Listen on\na real bus"
+  clip: two
+
+shots:
+  - chapter: One flag per bus
+    card:
+      series: From zero to evic · lesson 6
+      title: "Listen on\na real bus"
+      text: "$ `evic serve --nats nats://127.0.0.1:4222`"
+    say:
+      - This is lesson six of From zero to evic. So far events were delivered to evic over HTTP. A service that publishes to a bus needs evic to subscribe to that bus instead.
+      - Nothing else changes. The questions, the answers and your tests are the same.
+
+  - chapter: One flag per bus
+    card:
+      heading: One flag per bus
+      table:
+        - ["--bus <name>", "EventBridge: adds a rule and an SQS queue named `evic-<random>`, and removes both when it stops"]
+        - ["--sns <topic-arn>", "SNS: subscribes an SQS queue named `evic-<random>`, and removes both when it stops"]
+        - ["--kafka <brokers> --topic <topic>", "Reads each partition from where it ends now. No consumer group, nothing created"]
+        - ["--nats <url> --subject <subject>", "Subscribes. Nothing created"]
+        - ["--rabbitmq <url> --exchange <exchange>", "Binds a queue of its own, which the broker deletes when evic disconnects"]
+      foot: evic takes a copy of what is published · no consumer loses a message to it
+    say:
+      - One flag per bus. On EventBridge and SNS, evic adds a temporary queue of its own, and removes it when it stops.
+      - On Kafka it reads each partition from where it ends now, with no consumer group. On NATS it subscribes. On RabbitMQ it binds a queue the broker deletes.
+      - In every case evic takes a copy of what is published. It never reads from a queue your services use, so no consumer loses a message to it.
+
+  - chapter: One flag per bus
+    clip: two
+    tape: |
+      Type "evic serve --kafka localhost:9092 --nats nats://localhost:4222 --topic orders" Enter Sleep 5s
+    say:
+      - evic listens to one bus at a time, and says so when asked for two.
+
+  - chapter: Try one, NATS
+    card:
+      heading: "Try one: NATS"
+      commands:
+        - label: A NATS server
+          command: docker run --rm -p 4222:4222 nats
+        - label: evic, in a second terminal
+          command: evic serve --nats nats://127.0.0.1:4222 --subject 'orders.>' --addr 127.0.0.1:4011
+      foot: evic dev listening on http://127.0.0.1:4011 (`nats adapter`)
+    say:
+      - NATS is the quickest bus to run. Start a server with Docker, and point evic at it, with the subjects to subscribe to.
+      - The banner says nats adapter where it used to say webhook.
+
+  - chapter: Try one, NATS
+    card:
+      heading: Publish two messages, and ask
+      text: |-
+        $ `publish '{"orderId":"o-1","total":30}'`
+        $ `publish '{"specversion":"1.0","id":"o-2","type":"OrderPlaced","source":"shop","data":{"orderId":"o-2"}}'`
+        $ `curl -s http://127.0.0.1:4011/v1/events | jq -c '.events[] | {id, type, data}'`
+        {"id":"evic-1","type":"`orders.placed`","data":{"orderId":"o-1","total":30}}
+        {"id":"o-2","type":"`OrderPlaced`","data":{"orderId":"o-2"}}
+      foot: The lesson page has the `publish` function · it is four lines of `nc`
+    say:
+      - Publish two messages on the subject orders dot placed. A bare JSON payload first, then a CloudEvent. Then ask evic, exactly as before.
+      - The CloudEvent is read as one. The bare message has no envelope, so evic reads it whole as the payload, gives it an id, and uses its subject as its type.
+      - Kafka does the same with the topic, RabbitMQ with the routing key, and SNS with the topic's name.
+
+  - chapter: Ready means ready
+    card:
+      heading: Ready means ready
+      text: |-
+        evic says it is listening only once an event published
+        from that moment on will be caught.
+
+        `/v1/health` answers `503` until then.
+
+        $ `curl -s http://127.0.0.1:4011/v1/health`
+        {"status":"`ok`","version":"dev","adapter":"`nats`","buffered":2}
+      foot: "A test that waits for `\"status\": \"ok\"` cannot miss the first event"
+    say:
+      - evic says it is listening only once an event published from that moment on will be caught. Health answers 503 until then.
+      - On EventBridge a new rule takes a moment to apply, so evic publishes a probe event until one comes back through its own rule.
+      - So a test that waits for status ok cannot miss the first event.
+
+  - chapter: When the connection is lost
+    card:
+      heading: When the connection is lost
+      table:
+        - ["by default", "A lost connection ends the run. evic would rather stop than let a test pass because it was not listening"]
+        - ["--reconnect 30s", "Keeps trying for that long"]
+        - ["the gap", "What was published meanwhile was not heard, bar on Kafka, which reads on from where it stopped"]
+        - ["absent over a gap", "Refused with `503` and the code `gap`, never answered `held: true`"]
+      foot: "`hungovercoders.github.io/evic/cli/#reconnecting`"
+    say:
+      - By default a lost connection to NATS, Kafka or RabbitMQ ends the run. That is deliberate.
+      - evic would rather stop than let no failure event was published pass because it was not listening.
+      - Dash dash reconnect keeps it trying. What was published while it was away was not heard, and evic says so. An absent window that covers the gap is refused, not answered.
+
+  - chapter: Credentials
+    card:
+      heading: Credentials come from the environment
+      table:
+        - ["EventBridge, SNS", "the `AWS_*` variables and the shared credentials file"]
+        - ["Kafka", "`KAFKA_USERNAME` and `KAFKA_PASSWORD`"]
+        - ["NATS", "`NATS_USER` and `NATS_PASSWORD`, or `NATS_TOKEN`"]
+        - ["RabbitMQ", "`RABBITMQ_USER` and `RABBITMQ_PASSWORD`"]
+      foot: Nothing goes on the command line, where a process list would show it
+    say:
+      - evic reads the settings each bus's own tools read. Nothing goes on the command line, where a process list would show it.
+
+  - chapter: Checkpoint and exercise
+    clip: checkpoint
+    tape: |
+      Type "evic serve --kafka localhost:9092 --json 2>&1 | jq -r .code" Enter Sleep 4s
+    say:
+      - The checkpoint. Each bus has its own error code for a mistake in its flags. Kafka needs to be told which topic to read, and says so with E108.
+
+  - chapter: Checkpoint and exercise
+    card:
+      heading: Exercise
+      text: |-
+        A CI job starts evic with
+
+        $ `evic serve --nats "$NATS_URL"`
+
+        and the variable is not set. What happens,
+        and why is that better than starting anyway?
+      foot: Solution on the lesson page · `hungovercoders.github.io/evic/learn/06-buses/`
+    say:
+      - Your exercise. A CI job starts evic with dash dash nats and a variable that is not set. What happens, and why is that better than starting anyway?
+
+  - chapter: Checkpoint and exercise
+    card:
+      series: Next · lesson 7
+      title: "Assert on events\nfrom apic"
+      text: |-
+        Every command in this episode: `hungovercoders.github.io/evic/learn/06-buses/`
+        The whole course: `hungovercoders.github.io/evic/learn/`
+    say:
+      - "Next, lesson seven: a test in plain sentences that passes when an event was published and another was not."
+      - Every command from this episode is on the lesson page. See you there.

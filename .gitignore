@@ -6,6 +6,8 @@ coverage.out
 /THIRD_PARTY_NOTICES.md
 /completions/
 /man/
+# Recorded narration for the course's episodes (task episodes VOICE=voice).
+/voice/
 
 # slopstopper begin
 # Generated outputs from slopstopper checks. Safe to delete locally.

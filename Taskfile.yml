@@ -42,6 +42,33 @@ tasks:
     cmds:
       - go run ./scripts/learncheck
 
+  tapes:
+    desc: Record the course's VHS tapes into dist/tapes against evic demo, each from a scratch directory with the files and the second evic its lesson has by then (needs vhs, ttyd, ffmpeg, curl and jq, apic for lesson 7, and ports 4010 and 4011 free)
+    cmds:
+      - go run ./scripts/tapes
+
+  tapes:check:
+    desc: Validate every VHS tape's syntax (needs vhs), as CI does
+    cmds:
+      - go run ./scripts/tapes -check
+
+  episodes:
+    desc: Build the course's YouTube episodes into dist/episodes from docs/learn/episodes, timed and voiced from the recorded lines under VOICE when set (needs vhs, ttyd, ffmpeg, curl, jq and a chromium, apic for lesson 7, and ports 4010 and 4011 free)
+    cmds:
+      - go run ./scripts/episodes -version {{.VERSION | default "dev"}} {{if .VOICE}}-voice {{.VOICE | shellQuote}}{{end}}
+
+  episodes:check:
+    desc: Validate every episode's shot list and its tapes' syntax (needs vhs), and the recorded lines under VOICE when set, recording nothing
+    cmds:
+      - go run ./scripts/episodes -check {{if .VOICE}}-voice {{.VOICE | shellQuote}}{{end}}
+
+  episodes:voice:
+    desc: Mux a narration recorded in one take (VOICE, a file read to the narration script's timestamps) onto episode EPISODE's built cuts in dist/episodes (needs ffmpeg)
+    requires:
+      vars: [EPISODE, VOICE]
+    cmds:
+      - go run ./scripts/episodes -only {{.EPISODE | shellQuote}} -mux {{.VOICE | shellQuote}}
+
   lint:
     desc: Run gofmt check, go vet and golangci-lint
     cmds:

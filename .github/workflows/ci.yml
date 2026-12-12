@@ -102,6 +102,25 @@ jobs:
       - uses: hungovercoders/apic/setup-apic@v0
       - run: go run ./scripts/learncheck
 
+  # The course's VHS tapes parse, the lesson tapes and the ones embedded in
+  # the episodes' shot lists alike. vhs alone is enough to validate;
+  # recording needs ttyd and ffmpeg too and is a local job (task tapes,
+  # task episodes).
+  tapes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      # vhs wants a newer Go than go.mod pins; let go fetch that toolchain
+      # for this one install rather than raising the module's floor.
+      - run: go install github.com/charmbracelet/vhs@v0.12.1
+        env:
+          GOTOOLCHAIN: auto
+      - run: go run ./scripts/tapes -check
+      - run: go run ./scripts/episodes -check
+
   # The proof that the contract holds from the other side: apic, installed
   # as a user would install it, runs examples/payments against the example
   # API and evic. evic never imports apic, so this is the one place the two

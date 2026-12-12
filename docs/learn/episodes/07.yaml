@@ -1,0 +1,136 @@
+# Lesson 7's episode. evic demo runs off camera from the start, and the
+# clips run apic, which must be on PATH or named by APIC. The feature file
+# is written by the lesson's own block as setup; one clip shows it and the
+# next runs it.
+lesson: 7
+summary: Write a test in plain sentences that passes when an event was published and another was not.
+demo: true
+needs: [apic]
+thumbnail:
+  words: "Assert on events\nfrom apic"
+  clip: test
+
+shots:
+  - chapter: Write events.http
+    card:
+      series: From zero to evic · lesson 7
+      title: "Assert on events\nfrom apic"
+      text: "$ `evic init --apic`"
+    say:
+      - This is lesson seven of From zero to evic. apic runs dot http files and Gherkin features from the command line.
+      - evic's API is plain HTTP, so apic can ask it like any other. And evic writes the requests for you.
+
+  - chapter: Write events.http
+    clip: init
+    tape: |
+      Type "mkdir -p shop" Enter Sleep 1s
+      Type "evic init --apic -C shop" Enter Sleep 4s
+    say:
+      - evic init dash dash apic writes one file, events dot http, into an apic project. It is yours to edit.
+
+  - chapter: Write events.http
+    clip: list
+    wide: true
+    tape: |
+      Type "apic list -C shop" Enter Sleep 6s
+    say:
+      - "apic list shows what is in it. Four requests against evic: start watching, an event was published, no event was published, and list what was heard."
+      - The last column is the sentence a feature uses to run each one.
+
+  - chapter: Read one request
+    card:
+      heading: event-published
+      text: |-
+        # @name event-published
+        # @step `a {type} event is published for {field} {value}`
+        # @retry `20 250ms`
+        # @assert status == 200
+        # @assert body.$.count >= 1
+        # @assert body.$.events[0].valid != false
+        POST {{evicUrl}}/v1/events/search
+
+        { "type": "{{type}}",
+          "where": ["data.{{field}}:{{value}}"],
+          "since": "{{evicCursor}}" }
+      foot: "Its sibling, event-not-published, asks with `\"absent\": \"3s\"` and no retry"
+    say:
+      - Everything from the earlier lessons is here. type and where pick the event. since is the cursor that the watching request captured.
+      - The retry asks again every quarter of a second, because an event takes a moment to arrive. The last assertion fails the step if the event breaks its contract.
+      - Its sibling, event not published, is the same question with an absent window of three seconds, and no retry.
+
+  - chapter: Run a request on its own
+    clip: run
+    tape: |
+      Type "apic run event-published -C shop --var type=PaymentSettled --var field=paymentId --var value=p-1000 | tail -3" Enter Sleep 6s
+    say:
+      - Run it on its own, giving the three values it needs. A PaymentSettled event for payment p-1000. tail keeps the last three lines.
+      - Three assertions pass. The event is there, and it does not break its contract.
+
+  - chapter: Say it in a feature
+    clip: feature
+    setup:
+      - blocks: [4]
+        replace: ["apic test -C shop | tail -3\n", ""]
+    tape: |
+      Type "cat shop/features/payments.feature" Enter Sleep 5s
+    say:
+      - Now say it in a feature. Two scenarios. The first payment settles, in pounds. And nothing fails.
+
+  - chapter: Say it in a feature
+    clip: test
+    tape: |
+      Type "apic test -C shop" Enter Sleep 9s
+    say:
+      - apic test runs them. Each sentence is one of the requests in events dot http.
+
+  - chapter: Say it in a feature
+    zoom: { col: 40, row: 15 }
+    say:
+      - Two scenarios passed. The second took three seconds. That is the absent window, watching for a failure that never came.
+
+  - chapter: In a real project
+    card:
+      heading: Mark the moment, act, assert
+      text: |-
+        Background:
+          Given `I am watching for events`
+
+        Scenario: Settling a payment publishes PaymentSettled
+          Given a payment of 25.50 GBP is taken
+          When the payment is settled
+          Then `a PaymentSettled event is published for paymentId "{{paymentId}}"`
+          And `no PaymentFailed event is published for paymentId "{{paymentId}}"`
+      foot: "`examples/payments` in evic's repository is this, whole and runnable"
+    say:
+      - Against the demo there is no action to take. In your own project a feature has three beats. Mark the moment, act, assert.
+      - I am watching for events captures the cursor. The two middle steps are requests to your own API, in your own dot http file.
+      - Then one event is published, and another is not.
+
+  - chapter: Checkpoint and exercise
+    clip: checkpoint
+    tape: |
+      Type "apic test -C shop | grep scenarios" Enter Sleep 7s
+    say:
+      - The checkpoint. Two scenarios, two passed.
+
+  - chapter: Checkpoint and exercise
+    card:
+      heading: Exercise
+      text: |-
+        Add a scenario that asserts the refund of `p-1000`
+        was published, and that its reason was
+        "the customer asked".
+      foot: Solution on the lesson page · `hungovercoders.github.io/evic/learn/07-apic/`
+    say:
+      - Your exercise. Add a scenario that asserts the refund of p-1000 was published, and that its reason was the customer asked.
+
+  - chapter: Checkpoint and exercise
+    card:
+      series: Next · lesson 8
+      title: "Mock a publisher,\nand work with agents"
+      text: |-
+        Every command in this episode: `hungovercoders.github.io/evic/learn/07-apic/`
+        The whole course: `hungovercoders.github.io/evic/learn/`
+    say:
+      - "Next, the last lesson: publishing the events a service will publish before it exists, and handing evic to an AI agent."
+      - Every command from this episode is on the lesson page. See you there.
