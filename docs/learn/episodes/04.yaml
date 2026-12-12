@@ -40,11 +40,7 @@ shots:
     say:
       - "absent turns the question round. evic watches for that long and reports whether a match was heard."
       - The demo never publishes a PaymentFailed, so the request takes the whole two seconds.
-
-  - chapter: Something that never comes
-    zoom: { col: 68, row: 3 }
-    say:
-      - absent dot held is true. Nothing turned up in the window. That is the assertion.
+      - At the end of the answer, absent dot held is true. Nothing turned up in the window. That is the assertion.
 
   - chapter: Something that does
     clip: does
