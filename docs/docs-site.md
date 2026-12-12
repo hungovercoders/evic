@@ -71,6 +71,38 @@ same. The check proves each command still works, not that the output
 printed under it is still what evic says: `go run ./scripts/learncheck
 -v` prints the real output to compare.
 
+## The recordings
+
+Each lesson has a tape and an episode, in `learn/` beside this page.
+Nothing they produce is committed: both write under `dist/`.
+
+- `task tapes` records the tapes in `learn/tapes/`, one per lesson: its
+  terminal parts as a [VHS](https://github.com/charmbracelet/vhs) script, into
+  `dist/tapes` with `scripts/tapes`. It runs `evic demo` on 4010 and
+  gives each tape a scratch directory holding what its lesson has made
+  by then, and the evic its lesson runs in a second terminal (the
+  `setup` table in `scripts/tapes/main.go` names the lesson's blocks).
+  It needs vhs, ttyd, ffmpeg, curl and jq, and apic for lesson 7 (on
+  PATH, or `APIC` set). VHS strings take no backslash escapes: a command
+  with both kinds of quote goes in backticks.
+- `task episodes` builds each lesson's episode under `dist/episodes`
+  with `scripts/episodes`, from its shot list in `learn/episodes/`: cards rendered by a chromium
+  (`CHROMIUM` names one), terminal clips recorded like the tapes,
+  push-ins, and captions from the lines the voice says, which time each
+  shot. It writes the cut with and without captions, the SRT, the title,
+  chapters, description, narration script and thumbnail.
+  [learn/_episode-template.md](learn/_episode-template.md) has the
+  conventions, and the two ways to add the voice (`VOICE=<directory>`,
+  or `task episodes:voice`).
+- `task tapes:check` and `task episodes:check` validate the tapes and
+  shot lists with vhs alone and record nothing; CI's `tapes` job runs
+  both. Tests in each script hold every lesson to having a tape and an
+  episode, and every setup step to blocks its lesson really has.
+
+Both read the lessons' marked blocks through `scripts/internal/lessons`,
+as `learncheck` does, and share `scripts/internal/record`. As root, in a
+container, vhs needs `VHS_NO_SANDBOX=true`.
+
 ## The address
 
 `website/site.mjs` states where the site is served: by default

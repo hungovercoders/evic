@@ -1,0 +1,136 @@
+# Lesson 1's episode. The lesson starts evic demo itself, so the first
+# terminal clip does that on camera and stops it; from the clip after, the
+# builder runs the demo off camera, as the reader's first terminal does.
+lesson: 1
+summary: Know what evic is for, install it, and ask a running evic which events were published.
+thumbnail:
+  words: "What evic is,\nand a first look"
+  clip: ask
+
+shots:
+  - chapter: The problem
+    card:
+      series: From zero to evic · lesson 1
+      title: "What evic is,\nand a first look"
+      text: "$ `evic demo`"
+    say:
+      - This is lesson one of From zero to evic. By the end of it you will have asked a running evic which events were published.
+
+  - chapter: The problem
+    card:
+      heading: A 200 is not the whole story
+      text: |-
+        You call the API and get a `200`. The thing you care about
+        happened somewhere else: an event went onto a bus, or it did not.
+
+        To see it you need a subscriber, somewhere to keep what it heard,
+        and a way for a test to ask. Most teams write that once per bus.
+
+        evic is that subscriber, written once.
+      foot: It listens, keeps what it heard, and answers over plain HTTP
+    say:
+      - A service that publishes events is hard to test from the outside. You call its API and get a 200, but the event went onto a bus, or it did not.
+      - To see it you need a subscriber, somewhere to keep what it received, and a way for a test to ask.
+      - evic is that subscriber, written once. It listens, keeps what it heard in memory, and answers questions over plain HTTP.
+
+  - chapter: Install
+    card:
+      heading: Install evic
+      commands:
+        - label: Go 1.24 or later
+          command: go install github.com/hungovercoders/evic/cmd/evic@latest
+        - label: Check it
+          command: evic version
+      foot: You will also want `curl` and `jq` · `hungovercoders.github.io/evic/getting-started/`
+    say:
+      - Install it with go install. It is one static binary. You will also want curl and jq, because every question in this course is an HTTP request.
+
+  - chapter: Install
+    clip: version
+    tape: |
+      Type "evic version" Enter Sleep 3s
+    say:
+      - evic version tells you it is there.
+
+  - chapter: Start the demo
+    clip: demo
+    tape: |
+      Type "evic demo" Enter Sleep 9s
+      Ctrl+C
+      Sleep 1s
+    say:
+      - "evic demo is evic with something to hear: a made-up payments service that delivers an event to it every second and a half."
+      - The banner says where it listens and which event types it has a contract for. Then one line for each event it hears.
+
+  - chapter: Start the demo
+    zoom: { col: 60, row: 9 }
+    say:
+      - "Each line is an event: when it arrived, its type, its id, and whether its payload matches its contract. Lesson five is about that last word."
+      - Start it in one terminal and leave it running. Almost every lesson uses it.
+
+  - chapter: Is evic listening
+    clip: health
+    setup:
+      - demo: true
+    tape: |
+      Type "curl -s http://127.0.0.1:4010/v1/health" Enter Sleep 4s
+    say:
+      - In a second terminal, ask whether evic is listening. Status is ok once events published from now on will be caught.
+      - buffered is how many events evic holds. A test waits for this answer before it does anything.
+
+  - chapter: Ask what was published
+    clip: ask
+    tape: |
+      Type "curl -s 'http://127.0.0.1:4010/v1/events?type=PaymentSettled&where=data.paymentId:p-1000' | jq ." Enter Sleep 6s
+    say:
+      - The first payment the demo makes has the id p-1000. Ask for the event that says it settled.
+      - "type is the kind of event, and where picks a field of its payload: data dot paymentId is p-1000."
+
+  - chapter: Ask what was published
+    zoom: { col: 40, row: 14 }
+    say:
+      - That is the whole idea. count is how many events matched, and events is the matches, oldest first.
+      - The payload is under data, whichever bus the event came from and whatever its envelope looked like on the way in.
+
+  - chapter: Ask what was published
+    card:
+      heading: Every event, the same six fields
+      table:
+        - ["id", "the event's own id, `demo-2`"]
+        - ["type", "what happened, `PaymentSettled`"]
+        - ["source", "who published it"]
+        - ["time", "when, or when evic heard it"]
+        - ["data", "the payload"]
+        - ["valid", "does the payload match its contract: `true`, `false` or `null`"]
+      foot: The contract is one page · `hungovercoders.github.io/evic/http-api/`
+    say:
+      - Each event has the same six fields. id, type, source and time describe it. data is the payload. valid says whether the payload matches its contract.
+
+  - chapter: Checkpoint and exercise
+    clip: checkpoint
+    tape: |
+      Type "curl -s 'http://127.0.0.1:4010/v1/events?type=PaymentSettled&where=data.paymentId:p-1000' | jq .count" Enter Sleep 4s
+    say:
+      - The checkpoint. The same question, and only the count. One event says that payment p-1000 settled.
+
+  - chapter: Checkpoint and exercise
+    card:
+      heading: Exercise
+      text: |-
+        The demo also publishes a `ReceiptEmailed` event for `p-1000`.
+
+        Find out who the receipt went to.
+      foot: Solution on the lesson page · `hungovercoders.github.io/evic/learn/01-what-is-evic/`
+    say:
+      - Your exercise. The demo also publishes a ReceiptEmailed event for the same payment. Find out who the receipt went to.
+
+  - chapter: Checkpoint and exercise
+    card:
+      series: Next · lesson 2
+      title: "Catch your\nfirst event"
+      text: |-
+        Every command in this episode: `hungovercoders.github.io/evic/learn/01-what-is-evic/`
+        The whole course: `hungovercoders.github.io/evic/learn/`
+    say:
+      - "Next, lesson two: run an evic of your own and deliver events to it."
+      - Every command from this episode is on the lesson page. See you there.

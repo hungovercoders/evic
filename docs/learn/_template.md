@@ -41,6 +41,13 @@ the lessons already there show them.
   (`demo-1` to `demo-6` for the first round) are the same every time.
 - **The checkpoint is one command** whose output settles whether the
   lesson took. Make it the last runnable block.
+- **A lesson has a tape and an episode.** Tests fail without one of
+  each, named by the lesson's number, in `tapes/` and `episodes/` beside
+  this file, and when one
+  names a marked block by a number the page no longer has: after adding,
+  removing or reordering marked blocks, check the `setup` steps that
+  count them (`task tapes:check`, `task episodes:check`, and
+  [_episode-template.md](_episode-template.md)).
 
 The rest of this page is the template.
 

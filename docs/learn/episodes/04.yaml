@@ -1,0 +1,119 @@
+# Lesson 4's episode. evic demo runs off camera from the start; the clips
+# with an absent window take as long as the window does.
+lesson: 4
+summary: Assert that an event was not published, without guessing how long to wait.
+demo: true
+thumbnail:
+  words: "Prove something\ndid not happen"
+  clip: never
+
+shots:
+  - chapter: The problem
+    card:
+      series: From zero to evic · lesson 4
+      title: "Prove something\ndid not happen"
+      text: "$ `curl 'http://127.0.0.1:4010/v1/events?type=PaymentFailed&absent=2s'`"
+    say:
+      - This is lesson four of From zero to evic. Keep evic demo running in another terminal.
+
+  - chapter: The problem
+    card:
+      heading: The hard half of event testing
+      text: |-
+        "No `PaymentFailed` was published."
+
+        An empty answer straight after an action proves nothing:
+        the event may be a moment away.
+
+        Sleeping and then asking is slow when nothing is wrong,
+        and still a guess when something is.
+      foot: "`absent` turns the question round"
+    say:
+      - No PaymentFailed was published. That is the hard half of event testing.
+      - An empty answer straight after an action proves nothing. The event may be a moment away.
+      - Sleeping for a while and then asking is slow when nothing is wrong, and still a guess when something is.
+
+  - chapter: Something that never comes
+    clip: never
+    tape: |
+      Type "curl -s 'http://127.0.0.1:4010/v1/events?type=PaymentFailed&absent=2s' | jq -c ." Enter Sleep 6s
+    say:
+      - "absent turns the question round. evic watches for that long and reports whether a match was heard."
+      - The demo never publishes a PaymentFailed, so the request takes the whole two seconds.
+
+  - chapter: Something that never comes
+    zoom: { col: 68, row: 3 }
+    say:
+      - absent dot held is true. Nothing turned up in the window. That is the assertion.
+
+  - chapter: Something that does
+    clip: does
+    tape: |
+      Type "curl -s 'http://127.0.0.1:4010/v1/events?type=PaymentSettled&absent=2s' | jq -c '{count: (.count > 0), held: .absent.held}'" Enter Sleep 5s
+    say:
+      - Now watch for something that does happen. evic answers as soon as a match exists, and that includes an event it already holds.
+      - This one came back at once, with held false, and the offending events in the answer, so a failing test can show what was published.
+      - The status is 200 both times. evic answered the question, and the answer is in the body.
+
+  - chapter: Only what your action caused
+    clip: since
+    tape: |
+      Type "cursor=$(curl -s http://127.0.0.1:4010/v1/events | jq -r .cursor)" Enter Sleep 2s
+      Type `curl -s "http://127.0.0.1:4010/v1/events?type=PaymentRefunded&where=data.paymentId:p-1000&since=$cursor&absent=2s" | jq -c .absent` Enter Sleep 6s
+    say:
+      - On its own, absent counts everything evic holds, which is rarely what a test means. So take a cursor first, as in lesson three.
+      - Payment p-1000 was refunded once, long ago. Was it refunded again from now on? No. The window held.
+
+  - chapter: Only what your action caused
+    card:
+      heading: This command did not cause that event
+      text: |-
+        1. Take a cursor
+        2. Do the thing under test
+        3. Ask with `since=<cursor>` and `absent=<window>`
+
+        `held: true` means nothing matching was published
+        after the mark, for as long as you watched.
+      foot: Pick the shortest window you trust. It is the price of every passing run
+    say:
+      - "Cursor, action, then an absent since the cursor. That is the pattern for: this command did not cause that event."
+      - Pick the shortest window you trust. It is the price of every passing run, and three seconds is a sensible start for a service on the same machine.
+
+  - chapter: The limits
+    clip: limits
+    tape: |
+      Type "curl -s 'http://127.0.0.1:4010/v1/events?type=PaymentFailed&absent=1h' | jq -r .error.code" Enter Sleep 4s
+    say:
+      - A window is a duration, above zero and at most five minutes. An hour is refused, with the code bad-absent.
+
+  - chapter: Checkpoint and exercise
+    clip: checkpoint
+    tape: |
+      Type "curl -s 'http://127.0.0.1:4010/v1/events?type=PaymentFailed&absent=1s' | jq .absent.held" Enter Sleep 5s
+    say:
+      - The checkpoint. No payment failed in the last second, so held is true.
+
+  - chapter: Checkpoint and exercise
+    card:
+      heading: Exercise
+      text: |-
+        Without a cursor, ask whether any `PaymentRefunded` event
+        for `p-1000` turns up in the next second.
+
+        Before you run it: will `held` be `true` or `false`,
+        and how long will it take?
+      foot: Solution on the lesson page · `hungovercoders.github.io/evic/learn/04-absent/`
+    say:
+      - Your exercise. Without a cursor, ask whether any refund for p-1000 turns up in the next second.
+      - Before you run it, decide. Will held be true or false, and how long will the request take?
+
+  - chapter: Checkpoint and exercise
+    card:
+      series: Next · lesson 5
+      title: "Check events against\ntheir contracts"
+      text: |-
+        Every command in this episode: `hungovercoders.github.io/evic/learn/04-absent/`
+        The whole course: `hungovercoders.github.io/evic/learn/`
+    say:
+      - "Next, lesson five: that word valid on every event. Checking payloads against their contracts."
+      - Every command from this episode is on the lesson page. See you there.

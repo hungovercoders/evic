@@ -17,11 +17,9 @@ package main
 import (
 	"bufio"
 	"context"
-	"errors"
 	"flag"
 	"fmt"
 	"net"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -29,24 +27,17 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/hungovercoders/evic/scripts/internal/lessons"
+	"github.com/hungovercoders/evic/scripts/internal/record"
 )
 
 // Learn holds the course, relative to the repository root. Addr is
 // where the lessons say `evic demo` listens.
 const (
-	Learn = "website/src/content/docs/learn"
-	Addr  = "127.0.0.1:4010"
+	Learn = lessons.Dir
+	Addr  = record.Addr
 )
-
-// Block is one fenced block of a page that the harness runs.
-type Block struct {
-	File string
-	Line int    // of the opening fence
-	Code string // what is between the fences
-	// Wait is set on a background block: the URL that answers 200 once
-	// what the block started is ready.
-	Wait string
-}
 
 // verbose prints each block's output as well as its verdict.
 var verbose bool
@@ -62,47 +53,19 @@ func main() {
 	}
 }
 
-// Extract finds the marked blocks of a page.
-func Extract(file, text string) []Block {
-	var blocks []Block
-	var pending *Block
-	var code []string
-	inside := false
-	for n, line := range strings.Split(text, "\n") {
-		trimmed := strings.TrimSpace(line)
-		switch {
-		case inside && strings.HasPrefix(trimmed, "```"):
-			pending.Code = strings.Join(code, "\n") + "\n"
-			blocks, pending, code, inside = append(blocks, *pending), nil, nil, false
-		case inside:
-			code = append(code, line)
-		case pending != nil && strings.HasPrefix(trimmed, "```"):
-			pending.Line, inside = n+1, true
-		case trimmed == "<!-- learn -->":
-			pending = &Block{File: file}
-		case strings.HasPrefix(trimmed, "<!-- learn:background ") && strings.HasSuffix(trimmed, " -->"):
-			url := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(trimmed, "<!-- learn:background "), " -->"))
-			pending = &Block{File: file, Wait: url}
-		case trimmed != "":
-			pending = nil // a marker speaks for the block straight after it
-		}
-	}
-	return blocks
-}
-
-func pagesOf(dir string) ([]Block, int, error) {
+func pagesOf(dir string) ([]lessons.Block, int, error) {
 	pages, err := filepath.Glob(filepath.Join(dir, "*.md"))
 	if err != nil {
 		return nil, 0, err
 	}
 	sort.Strings(pages)
-	var blocks []Block
+	var blocks []lessons.Block
 	for _, p := range pages {
 		data, err := os.ReadFile(p) //nolint:gosec // the course pages, by glob
 		if err != nil {
 			return nil, 0, err
 		}
-		blocks = append(blocks, Extract(p, string(data))...)
+		blocks = append(blocks, lessons.Extract(p, string(data))...)
 	}
 	if len(blocks) == 0 {
 		return nil, 0, fmt.Errorf("no runnable blocks under %s (mark one with <!-- learn -->)", dir)
@@ -177,7 +140,7 @@ func run(dir string, keep bool) error {
 	}
 	// One round of the demo's story is six events: wait for two rounds,
 	// so every event a lesson asks about has been heard.
-	if err := waitFor("http://"+Addr+"/v1/events?where=id:demo-12", `"count":1`, 20*time.Second); err != nil {
+	if err := record.WaitFor("http://"+Addr+"/v1/events?where=id:demo-12", `"count":1`, 20*time.Second); err != nil {
 		return fmt.Errorf("evic demo: %w", err)
 	}
 	fmt.Printf("learncheck: evic demo on %s, %d blocks from %d pages\n", Addr, len(blocks), pages)
@@ -194,7 +157,7 @@ func run(dir string, keep bool) error {
 
 // runBlocks runs each block in order and reports how many failed. What
 // a page started in the background is stopped when the page ends.
-func runBlocks(ctx context.Context, blocks []Block, work string, env []string) int {
+func runBlocks(ctx context.Context, blocks []lessons.Block, work string, env []string) int {
 	failed := 0
 	var background []*exec.Cmd
 	stop := func() {
@@ -217,7 +180,7 @@ func runBlocks(ctx context.Context, blocks []Block, work string, env []string) i
 			err := cmd.Start()
 			if err == nil {
 				background = append(background, cmd)
-				err = waitFor(b.Wait, "", 15*time.Second)
+				err = record.WaitFor(b.Wait, "", 15*time.Second)
 			}
 			if err != nil {
 				failed++
@@ -242,26 +205,6 @@ func runBlocks(ctx context.Context, blocks []Block, work string, env []string) i
 		}
 	}
 	return failed
-}
-
-// waitFor polls url until it answers 200 with a body holding want, or
-// the deadline passes.
-func waitFor(url, want string, timeout time.Duration) error {
-	client := &http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{Proxy: nil}}
-	deadline := time.Now().Add(timeout)
-	for time.Now().Before(deadline) {
-		res, err := client.Get(url) //nolint:gosec,noctx // a loopback URL the course names
-		if err == nil {
-			body := make([]byte, 4096)
-			n, _ := res.Body.Read(body)
-			_ = res.Body.Close()
-			if res.StatusCode == http.StatusOK && strings.Contains(string(body[:n]), want) {
-				return nil
-			}
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-	return errors.New(url + " did not answer in time")
 }
 
 func indent(s string) string {

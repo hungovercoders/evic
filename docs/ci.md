@@ -27,6 +27,10 @@ integration job.
 - The **learn** job is `task learn:check`: it runs every marked command
   of the course against `evic demo`, with apic installed for the lesson
   that uses it ([docs-site.md](docs-site.md#the-course)).
+- The **tapes** job is `task tapes:check` and `task episodes:check`: it
+  installs vhs and validates the course's tapes and its episodes' shot
+  lists, recording nothing
+  ([docs-site.md](docs-site.md#the-recordings)).
 - The **integration** job is `task test:integration`: it installs apic
   with apic's `setup-apic` action, then `scripts/integration` starts the
   AWS Emulator, builds evic and the example API, starts the API

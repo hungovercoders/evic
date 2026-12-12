@@ -1,0 +1,126 @@
+# Lesson 3's episode. The lesson assumes evic demo is running, so it is
+# started off camera before the first shot and has published a round of
+# its story by then.
+lesson: 3
+summary: Pick events by type and by any field of their payload, and ask only about what happened after a moment you choose.
+demo: true
+thumbnail:
+  words: "Ask precise\nquestions"
+  clip: where
+
+shots:
+  - chapter: By type
+    card:
+      series: From zero to evic · lesson 3
+      title: "Ask precise\nquestions"
+      text: "$ `curl 'http://127.0.0.1:4010/v1/events?where=data.paymentId:p-1001'`"
+    say:
+      - This is lesson three of From zero to evic. Keep evic demo running in another terminal. Every question here is asked of it.
+
+  - chapter: By type
+    clip: type
+    tape: |
+      Type "curl -s 'http://127.0.0.1:4010/v1/events?type=PaymentRefunded' | jq -c '.events[0] | {id, data}'" Enter Sleep 5s
+    say:
+      - type is an exact match on what happened. One refund so far, for payment p-1000, because the customer asked.
+
+  - chapter: By any field
+    clip: where
+    tape: |
+      Type "curl -s 'http://127.0.0.1:4010/v1/events?where=data.paymentId:p-1001&where=data.currency:EUR' | jq -c '.events[] | {id, type}'" Enter Sleep 5s
+    say:
+      - "where is an equality test on one field: a path, a colon, a value."
+      - A path starts with id, type, source, time or data, and goes as deep into the payload as you need.
+
+  - chapter: By any field
+    zoom: { col: 40, row: 4 }
+    say:
+      - Repeat where, and every condition must hold. Two events are about payment p-1001 in euros. It was requested, then settled.
+
+  - chapter: How values compare
+    clip: number
+    tape: |
+      Type "curl -s 'http://127.0.0.1:4010/v1/events?type=PaymentSettled&where=data.amount:12.50' | jq .count" Enter Sleep 4s
+    say:
+      - A number matches as a number, however it is written. The payload says twelve point five, and twelve point five zero finds it.
+
+  - chapter: How values compare
+    clip: quoted
+    tape: |
+      Type "curl -s 'http://127.0.0.1:4010/v1/events?where=data.paymentId:p-1001&where=data.amount:%2242.00%22' | jq -c '.events[] | {id, amount: .data.amount}'" Enter Sleep 5s
+    say:
+      - "The demo publishes one mistake on purpose: payment p-1001 is settled with its amount as text, not as a number."
+      - An unquoted value matches either. Put it in double quotes, percent 22 in a URL, and it matches only the string.
+
+  - chapter: Mistakes are refused
+    clip: typo
+    tape: |
+      Type "curl -s 'http://127.0.0.1:4010/v1/events?wher=data.paymentId:p-1000'" Enter Sleep 4s
+      Type "curl -s 'http://127.0.0.1:4010/v1/events?where=paymentId:p-1000'" Enter Sleep 5s
+    say:
+      - A typo in a parameter would otherwise match everything, and make a test pass for the wrong reason. So evic refuses it and says which parameters there are.
+      - So does a path that does not start where a path may. Here the data dot is missing.
+
+  - chapter: Mistakes are refused
+    zoom: { col: 40, row: 3 }
+    say:
+      - "The same shape of error as lesson two: a code, the parameter at fault, and a message that says what to do."
+
+  - chapter: After a moment
+    clip: cursor
+    tape: |
+      Type "cursor=$(curl -s http://127.0.0.1:4010/v1/events | jq -r .cursor)" Enter Sleep 2s
+      Type `curl -s "http://127.0.0.1:4010/v1/events?since=$cursor" | jq .count` Enter Sleep 5s
+      Type `curl -s "http://127.0.0.1:4010/v1/events?since=$cursor" | jq .count` Enter Sleep 4s
+    say:
+      - "Every answer carries a cursor: a mark at the end of what evic had heard when it answered. Keep it."
+      - Pass it back as since, and you are asked only about what came later. Nothing yet.
+      - Ask again a few seconds on and the count has grown. Only the demo's newer events are counted, though evic still holds all the old ones.
+
+  - chapter: After a moment
+    card:
+      heading: Why a cursor
+      text: |-
+        1. Take a cursor
+        2. Do the thing under test
+        3. Ask with `since=<cursor>`
+
+        Whatever was published before the mark is not counted.
+      foot: A cursor is opaque. Keep it, pass it back, do not read it
+    say:
+      - This is how a test separates what its own action caused from everything before it. Take a cursor, act, then ask since the cursor.
+
+  - chapter: In a body
+    clip: body
+    tape: |
+      Type `curl -s -X POST http://127.0.0.1:4010/v1/events/search -H 'Content-Type: application/json' -d '{"type":"PaymentRefunded","where":["data.reason:the customer asked","data.paymentId:p-1000"]}' | jq .count` Enter Sleep 5s
+    say:
+      - A value with a space in it is awkward in a URL. Post the same question as JSON to events slash search, with nothing to encode.
+
+  - chapter: Checkpoint and exercise
+    clip: checkpoint
+    tape: |
+      Type "curl -s 'http://127.0.0.1:4010/v1/events?type=PaymentRequested&where=data.currency:EUR&where=data.paymentId:p-1001' | jq -r '.events[0].id'" Enter Sleep 5s
+    say:
+      - The checkpoint. A type and two conditions pick out exactly one event, demo-4.
+
+  - chapter: Checkpoint and exercise
+    card:
+      heading: Exercise
+      text: |-
+        How many events does evic hold about payment `p-1000`,
+        of any type?
+      foot: Solution on the lesson page · `hungovercoders.github.io/evic/learn/03-asking/`
+    say:
+      - Your exercise. How many events does evic hold about payment p-1000, of any type? Leaving something out is the trick.
+
+  - chapter: Checkpoint and exercise
+    card:
+      series: Next · lesson 4
+      title: "Prove something\ndid not happen"
+      text: |-
+        Every command in this episode: `hungovercoders.github.io/evic/learn/03-asking/`
+        The whole course: `hungovercoders.github.io/evic/learn/`
+    say:
+      - "Next, lesson four: the hard half of event testing. Proving that something was not published."
+      - Every command from this episode is on the lesson page. See you there.
