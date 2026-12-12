@@ -75,7 +75,12 @@ func TestEnvironment(t *testing.T) {
 			t.Errorf("environment has %s=%q, want %q", k, keys[k], want)
 		}
 	}
-	if !strings.HasPrefix(keys["PATH"], "/bin-dir"+string(os.PathListSeparator)+filepath.Dir("/opt/apic/apic")) {
+	// Environment makes apic's path absolute, which on Windows adds a drive.
+	apic, err := filepath.Abs("/opt/apic/apic")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(keys["PATH"], "/bin-dir"+string(os.PathListSeparator)+filepath.Dir(apic)) {
 		t.Errorf("PATH=%q does not start with the binary's directory and apic's", keys["PATH"])
 	}
 }
