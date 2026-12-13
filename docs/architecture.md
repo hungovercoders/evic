@@ -14,11 +14,12 @@ contracts a change is checked against.
 | `skills` | The Agent Skill `evic skill` prints and installs, embedded | nothing of evic's |
 | `internal/demo` | `evic demo`: a made-up payments service's contract, and the publisher that posts its story to the running evic's own `/v1/ingest` | `contracts` |
 | `internal/mock` | `evic mock`: an event for each message of the contracts (`contracts.Example`), posted to the running evic's own `/v1/ingest` and to a consumer, and the `/v1/mock` route that asks for one | `contracts`, `server` |
+| `internal/check` | `evic check -C`: its own readers of the requests to evic in a project's `.http` files and of the `.feature` steps that fill them in, and the comparison of what they ask with the contracts | `contracts`, `filter` |
 | `internal/ui` | `evic ui`: a model driven by `Update` and drawn by `View`, the program that runs it on a terminal, and the headless driver tests and the screenshot use | `store`, `filter` |
 | `internal/server` | The HTTP API: routes, parameters, response and error bodies | `store`, `filter`, `contracts` |
 | `internal/store` | The events held, cursors, queries and absent windows | `envelope`, `filter`, `contracts` |
 | `internal/filter` | The `where` syntax: parsing and matching | nothing of evic's |
-| `internal/contracts` | AsyncAPI 3 documents and payload validation | nothing of evic's |
+| `internal/contracts` | AsyncAPI 3 documents and payload validation; `Lint`, which reports every problem where `Load` stops at the first, and `Declares`, which says whether a schema has a path | nothing of evic's |
 | `internal/envelope` | Reading a message as an event: CloudEvents, EventBridge, a bare message on a subject | `broker` |
 | `internal/broker` | `Adapter` and `Message`: the seam a bus sits behind | nothing of evic's |
 | `internal/broker/webhook` | The adapter with no bus: events delivered to `POST /v1/ingest` | `broker`, `envelope` |

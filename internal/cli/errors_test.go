@@ -24,6 +24,8 @@ func errorCases(t *testing.T) map[Code][]string {
 		fmt.Fprint(w, `{"__type":"ResourceNotFoundException","message":"Event bus nope does not exist."}`)
 	}))
 	t.Cleanup(refuse.Close)
+	emptyContracts := filepath.Join(dir, "asyncapi")
+	_ = os.Mkdir(emptyContracts, 0o750)
 	return map[Code][]string{
 		CodeFlag:      {"serve", "--nope"},
 		CodeContracts: {"serve", "--contracts", t.TempDir()},
@@ -38,6 +40,7 @@ func errorCases(t *testing.T) map[Code][]string {
 		CodeSNS:       {"serve", "--sns", "orders"},
 		CodeAWS:       {"serve", "--bus", "b", "--addr", "127.0.0.1:0"},
 		CodeOpen:      {"serve", "--bus", "nope", "--addr", "127.0.0.1:0", "@endpoint=" + refuse.URL},
+		CodeCheck:     {"check", "--contracts", emptyContracts},
 		CodeWrite:     {"init", "--apic", "-C", filepath.Join(dir, "no", "such", "directory")},
 	}
 }

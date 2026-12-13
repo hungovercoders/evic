@@ -32,6 +32,7 @@ const (
 	CodeListen    Code = "E203"
 	CodeWrite     Code = "E204"
 	CodeServer    Code = "E205"
+	CodeCheck     Code = "E206"
 )
 
 // Entry is one row of the error catalogue.
@@ -68,7 +69,7 @@ var Catalogue = []Entry{
 		"The command line could not be read: an unknown command or flag, a flag given a value of the wrong kind, an argument a command does not take (`evic serve extra`, two buses to `evic tail`), a value out of range such as `--buffer 0`, or a bus flag given an empty value, as `--nats \"$NATS_URL\"` is when the variable is not set."},
 	{CodeContracts, exitUsage, "contracts cannot be read",
 		"Point --contracts at a directory holding at least one AsyncAPI 3 document (.yaml, .yml or .json).",
-		"`evic mock` was given no `--contracts`, which it makes its events from, or `--contracts` names a directory that does not exist, holds no AsyncAPI 3 document, or holds one evic cannot use: not YAML or JSON, an `asyncapi` version other than 3, or a payload schema that does not compile. The message names the file. See [validation](validation.md)."},
+		"`evic mock` or `evic check` was given no `--contracts`, which each works from, or `--contracts` names a directory that does not exist, holds no AsyncAPI 3 document, or holds one evic cannot use: not YAML or JSON, an `asyncapi` version other than 3, or a payload schema that does not compile. The message names the file. See [validation](validation.md)."},
 	{CodeAddr, exitUsage, "address cannot be bound",
 		"Give --addr a host:port that is free; port 0 picks one.",
 		"`--addr` is not an address (`host:port`), or the port is taken or not yours to bind. Another `evic serve` on the default `127.0.0.1:4010` is the usual cause: stop it, or give this one `--addr 127.0.0.1:0` and read the port from the first line it logs."},
@@ -114,6 +115,9 @@ var Catalogue = []Entry{
 	{CodeServer, exitFailure, "evic is not reachable",
 		"Start evic serve, or point --url at where it is listening.",
 		"A tool of `evic mcp` could not reach the `evic serve` it asks, at `--url`, or what answered there was not evic. It is reported in the tool's result, with this code, so the agent can start evic and call again; `evic mcp` itself keeps running."},
+	{CodeCheck, exitFailure, "check found problems",
+		"Each line names a file, what is wrong there and the rule it broke; fix those, or leave out --strict if only warnings remain.",
+		"`evic check` read the contracts, and the project if `-C` named one, and found an error: a document evic cannot use, an example that breaks its own schema, a condition evic would refuse. With `--strict` a warning is enough, such as a type no contract has a message for. The findings are on stdout, one a line, or under `findings` with `--json`. See [`evic check`](cli.md#evic-check)."},
 }
 
 // Lookup returns a code's entry.

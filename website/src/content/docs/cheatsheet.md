@@ -24,6 +24,8 @@ evic demo                                    # try it with no setup: a made-up s
 evic demo --ui                               # the same, on the screen
 evic mock --contracts ./asyncapi             # stand in for a service: publish events made from its contracts
 curl -d '{"type":"PaymentSettled","data":{"paymentId":"p-1"}}' http://127.0.0.1:4010/v1/mock   # ask the mock for one
+evic check --contracts ./asyncapi            # what is wrong with the contracts, before anything runs
+evic check --contracts ./asyncapi -C . --strict   # and with what the project's tests ask of evic; for CI
 evic tail                                    # print events as JSON lines instead of keeping them
 evic tail payments | jq 'select(.valid == false)'
 evic tail --nats nats://localhost:4222       # every subject on a NATS server

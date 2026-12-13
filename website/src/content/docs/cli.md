@@ -548,6 +548,83 @@ The answer says how the consumer took the event (`to.status`). A
 consumer that cannot be reached, or answers with an error, is reported
 on stderr and does not stop the mock.
 
+## `evic check`
+
+```sh
+evic check --contracts dir [-C dir] [--strict]
+```
+
+`check` says what is wrong before anything runs. It listens to nothing
+and sends nothing: it reads files and reports, one finding a line, each
+with its file, its line and the rule it broke.
+
+```text
+asyncapi/payments.yaml:24: error: example 2 of PaymentSettled breaks its own schema: data.paymentId: type: 7 has type "integer", want "string" (bad-example)
+features/settlement.feature:12: warning: no contract has a message named "PaymentSetled" (did you mean PaymentSettled?): nothing can match (unknown-type)
+checked 1 document, 2 messages, 5 requests, 11 steps: 1 error and 1 warning
+```
+
+| Flag | Default | Means |
+| --- | --- | --- |
+| `--contracts` | none; required | The AsyncAPI 3 documents to check |
+| `-C`, `--dir` | none | Also check the `.http` and `.feature` files of the project in this directory against the contracts |
+| `--strict` | off | Exit `1` when there are warnings, not only errors |
+
+It exits `0` when there are no errors, and `1` with
+[E206](errors.md#e206) when there are. With `--json` the report is one
+object on stdout: `ok`, `errors`, `warnings`, `documents`, `messages`
+(the event types the contracts cover), `requests` and `steps` when `-C`
+was given, and `findings`, each with `file`, `line`, `severity`, `rule`
+and `message`. The rule names are stable; the messages are for a person.
+
+### The contracts
+
+`serve --contracts` stops at the first thing wrong with a contract,
+because it needs all of them or none. `check` reads the same directory
+the same way and goes on:
+
+| Rule | Severity | Reported when |
+| --- | --- | --- |
+| `unreadable` | error | A `.yaml`, `.yml` or `.json` file is not YAML or JSON |
+| `asyncapi-version` | error | A document's `asyncapi` version is not 3 |
+| `bad-ref` | error | A message's `$ref` leads nowhere, out of the document or round in a circle |
+| `bad-schema` | error | A payload schema does not compile, or is in a `schemaFormat` evic does not validate |
+| `duplicate-message` | error | Two messages have one name, so an event's type would not say which it is |
+| `no-messages` | error | Nothing under `--contracts` has a message with a payload |
+| `bad-example` | error | One of a message's examples breaks the message's own schema |
+| `no-payload` | warning | A message has no payload: its events get no verdict |
+| `example-needed` | warning | A message gives no example and [`evic mock`](#evic-mock) cannot build a valid payload from its schema, usually because of a `pattern` |
+
+### The project
+
+With `-C`, `check` also reads what a project asks of evic: each request
+to `/v1/events`, `/v1/events/search` and `POST /v1/mock` in its `.http`
+files, by query string or JSON body. A request written out in full is
+checked where it is. One that a `# @step` phrase fills in, as those
+[`evic init --apic`](#evic-init---apic) writes are, is checked once for
+each step of a `.feature` file that uses the phrase, with what the step
+says, and reported at the step.
+
+| Rule | Severity | Reported when |
+| --- | --- | --- |
+| `bad-where` | error | A condition is not [`<path>:<value>`](where.md): evic would answer `400` |
+| `unknown-type` | warning | A request asks for a type no contract has a message for. An error on `POST /v1/mock`, which answers `400` |
+| `unknown-field` | warning | A condition names a field beneath `data` that the type's message does not declare, or, with no type, that no message declares |
+
+The two warnings are how a test goes wrong quietly. `a PaymentSetled
+event is published` times out with nothing to say why, and `no
+PaymentSetled event is published` passes for ever. They are warnings
+because they can be meant: contracts need not cover every event, and
+JSON Schema allows a property nobody listed unless
+`additionalProperties` is `false`. A schema that lists no properties, or
+says `additionalProperties`, is never reported against. In CI, where a
+slip should fail the build, add `--strict`.
+
+A value that is still a variable when the file is read, apic's
+`{{name}}` or a scenario outline's `<name>`, is left alone: `check`
+reads what is written and runs nothing. Directories whose names start
+with a dot, and `node_modules`, are not read.
+
 ## `evic init --apic`
 
 ```sh
@@ -648,6 +725,20 @@ Every command also takes the global flags:
 | Flag | Default | Means |
 | --- | --- | --- |
 | `--json` |  | machine-readable JSON output |
+
+### `evic check`
+
+Read the contracts, and what a project asks of evic, and say what is wrong before anything runs.
+
+```sh
+evic check [flags]
+```
+
+| Flag | Default | Means |
+| --- | --- | --- |
+| `--contracts` |  | directory of AsyncAPI 3 documents to check |
+| `-C, --dir` |  | also check the .http and .feature files of the project in this directory against the contracts |
+| `--strict` |  | exit 1 when there are warnings, not only errors |
 
 ### `evic demo`
 

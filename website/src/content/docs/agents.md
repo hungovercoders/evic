@@ -38,6 +38,7 @@ major version a change here may only add.
 | `evic demo --json` | nothing | The same as `serve --json` |
 | `evic mock --json` | nothing | The same as `serve --json`, and `{"mock": "invalid", "types": […]}` when a payload it built breaks its own contract, `{"mock": "undelivered", "reason": "…"}` when an event could not be delivered |
 | `evic tail` | One event per line, with or without `--json` | A line saying what it is tailing |
+| `evic check --json` | `{"ok": false, "errors": 1, "warnings": 0, "documents": 1, "messages": ["…"], "requests": 5, "steps": 11, "findings": [{"file": "…", "line": 24, "severity": "error", "rule": "bad-example", "message": "…"}]}`; `requests` and `steps` only with `-C`. `ok` is what the exit code says | nothing when `ok`; otherwise the [E206](errors.md#e206) error object |
 | `evic init --apic --json` | `{"written": ["…/events.http"]}` | nothing |
 | `evic skill --json` | `{"name": "evic", "files": {"SKILL.md": "…", "references/cheatsheet.md": "…"}, "skills": ["evic"]}` | nothing |
 | `evic skill install --json` | `{"name": "evic", "written": ["…"]}` | nothing |

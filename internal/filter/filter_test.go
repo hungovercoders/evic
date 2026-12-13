@@ -105,3 +105,25 @@ func TestParseErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestField(t *testing.T) {
+	c, err := Parse(`detail.items[-1]["a.b"].sku:x`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, steps := c.Field()
+	want := []Step{{Key: "items"}, {Index: -1, IsIndex: true}, {Key: "a.b"}, {Key: "sku"}}
+	if root != "data" || len(steps) != len(want) {
+		t.Fatalf("Field() = %q %v", root, steps)
+	}
+	for i := range want {
+		if steps[i] != want[i] {
+			t.Errorf("step %d = %+v, want %+v", i, steps[i], want[i])
+		}
+	}
+	if c, _ := Parse("type:PaymentSettled"); true {
+		if root, steps := c.Field(); root != "type" || len(steps) != 0 {
+			t.Errorf("Field() = %q %v", root, steps)
+		}
+	}
+}

@@ -43,6 +43,7 @@ and are listed with [the API](http-api.md#errors).
 | [E203](#e203) | 1 | stopped listening |
 | [E204](#e204) | 1 | file cannot be written |
 | [E205](#e205) | 1 | evic is not reachable |
+| [E206](#e206) | 1 | check found problems |
 
 ## E100
 
@@ -64,7 +65,7 @@ The command line could not be read: an unknown command or flag, a flag given a v
 
 **Contracts cannot be read.** Exit 2.
 
-`evic mock` was given no `--contracts`, which it makes its events from, or `--contracts` names a directory that does not exist, holds no AsyncAPI 3 document, or holds one evic cannot use: not YAML or JSON, an `asyncapi` version other than 3, or a payload schema that does not compile. The message names the file. See [validation](validation.md).
+`evic mock` or `evic check` was given no `--contracts`, which each works from, or `--contracts` names a directory that does not exist, holds no AsyncAPI 3 document, or holds one evic cannot use: not YAML or JSON, an `asyncapi` version other than 3, or a payload schema that does not compile. The message names the file. See [validation](validation.md).
 
 *What to do:* Point --contracts at a directory holding at least one AsyncAPI 3 document (.yaml, .yml or .json).
 
@@ -187,3 +188,11 @@ A file evic was asked to write could not be: `events.http` for `evic init --apic
 A tool of `evic mcp` could not reach the `evic serve` it asks, at `--url`, or what answered there was not evic. It is reported in the tool's result, with this code, so the agent can start evic and call again; `evic mcp` itself keeps running.
 
 *What to do:* Start evic serve, or point --url at where it is listening.
+
+## E206
+
+**Check found problems.** Exit 1.
+
+`evic check` read the contracts, and the project if `-C` named one, and found an error: a document evic cannot use, an example that breaks its own schema, a condition evic would refuse. With `--strict` a warning is enough, such as a type no contract has a message for. The findings are on stdout, one a line, or under `findings` with `--json`. See [`evic check`](cli.md#evic-check).
+
+*What to do:* Each line names a file, what is wrong there and the rule it broke; fix those, or leave out --strict if only warnings remain.
