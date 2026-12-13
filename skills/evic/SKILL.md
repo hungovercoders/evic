@@ -98,6 +98,17 @@ The `mock` tool of `evic mcp` does both. `GET /v1/mock` lists the types it can p
 payload holds to its contract. `--to <url>` posts every event to a
 consumer as well, to test the service that handles them.
 
+## Before anything runs
+
+`evic check --contracts <dir> -C <project> --json` reads files and
+nothing else. It reports every problem in the contracts (`serve` stops
+at the first), and holds each type and field the project's `.http`
+requests and feature steps ask about against them. Run it after writing
+a step or a contract: a mistyped type makes "a … event is published"
+time out and "no … event is published" pass for ever, and `check` names
+it with its file and line. Exit `1` and `E206` mean errors; `--strict`
+counts warnings too.
+
 ## In an apic project
 
 If the project has `events.http` (or run `evic init --apic` to write

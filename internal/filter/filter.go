@@ -242,3 +242,21 @@ func plain(s string) bool {
 	}
 	return true
 }
+
+// Step is one step of a path beneath data: a key, or an index into an
+// array.
+type Step struct {
+	Key     string
+	Index   int
+	IsIndex bool
+}
+
+// Field is what a condition tests: its root (id, type, source, time or
+// data) and, beneath data, each step of the path. It is for a tool that
+// reads conditions without an event to match them against.
+func (c Cond) Field() (root string, steps []Step) {
+	for _, seg := range c.path {
+		steps = append(steps, Step{Key: seg.key, Index: seg.index, IsIndex: seg.isIndex})
+	}
+	return c.root, steps
+}

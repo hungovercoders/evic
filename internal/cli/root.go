@@ -68,6 +68,7 @@ carries a stable code (E101, E202, ...); --json prints it as one object.`,
   evic ui --contracts ./asyncapi          # the same, on a screen that lists events as they arrive
   evic demo                               # try it with no setup: a made-up service publishes to it
   evic mock --contracts ./asyncapi        # stand in for a service: events made from its contracts
+  evic check --contracts ./asyncapi -C .  # before any of it runs: the contracts, and what the tests ask
   evic tail payments                      # print the bus's events as JSON lines instead
   evic init --apic -C ./api               # write events.http into an apic project
   evic mcp                                # the events as tools for an AI agent
@@ -78,7 +79,7 @@ carries a stable code (E101, E202, ...); --json prints it as one object.`,
 	root.PersistentFlags().BoolVar(&a.json, "json", false, "machine-readable JSON output")
 	root.SetOut(a.Stdout)
 	root.SetErr(a.Stderr)
-	root.AddCommand(a.serveCmd(), a.tailCmd(), a.uiCmd(), a.demoCmd(), a.mockCmd(), a.initCmd(), a.mcpCmd(), a.skillCmd(), a.versionCmd())
+	root.AddCommand(a.serveCmd(), a.tailCmd(), a.uiCmd(), a.demoCmd(), a.mockCmd(), a.checkCmd(), a.initCmd(), a.mcpCmd(), a.skillCmd(), a.versionCmd())
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usagef(CodeFlag, "%v", err) })
 	a.Root = root
 	return a

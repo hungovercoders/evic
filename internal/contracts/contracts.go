@@ -6,6 +6,7 @@ package contracts
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -105,7 +106,7 @@ func (s *Set) Validate(eventType string, data json.RawMessage) (*bool, []Problem
 // stands where its path would in what the set says about it.
 func Parse(name string, raw []byte) (*Set, error) {
 	set := newSet()
-	if err := set.add(name, raw); err != nil {
+	if err := set.add(name, raw, nil); err != nil {
 		return nil, err
 	}
 	if len(set.schemas) == 0 {
@@ -119,55 +120,70 @@ func (s *Set) load(path string) error {
 	if err != nil {
 		return err
 	}
-	return s.add(path, raw)
+	return s.add(path, raw, nil)
 }
 
-// add reads one document's messages into the set.
-func (s *Set) add(path string, raw []byte) error {
+// add reads one document's messages into the set. With no linter the
+// first thing wrong is returned as an error, which is what serving wants;
+// with one, each is noted and the reading goes on.
+func (s *Set) add(path string, raw []byte, lint *linter) error {
 	var doc map[string]any
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
-		return fmt.Errorf("%s: %w", path, err)
+		return lint.note(path, "", RuleUnreadable, err.Error(), fmt.Errorf("%s: %w", path, err))
 	}
 	version, ok := doc["asyncapi"]
 	if !ok {
 		return nil
 	}
 	if v, _ := version.(string); !strings.HasPrefix(v, "3.") {
-		return fmt.Errorf("%s: asyncapi %v is not supported: evic reads AsyncAPI 3", path, version)
+		text := fmt.Sprintf("asyncapi %v is not supported: evic reads AsyncAPI 3", version)
+		return lint.note(path, "/asyncapi", RuleVersion, text, fmt.Errorf("%s: %s", path, text))
 	}
+	lint.document(path, raw)
 	for _, m := range messages(doc) {
-		msg, ref, err := deref(doc, m.node)
-		if err != nil {
-			return fmt.Errorf("%s: %s: %w", path, m.where, err)
+		if err := s.message(path, doc, m, lint); err != nil {
+			return err
 		}
-		name := m.key
-		if ref != "" {
-			name = ref[strings.LastIndex(ref, "/")+1:]
-		}
-		if n, _ := msg["name"].(string); n != "" {
-			name = n
-		}
-		payload, ok := msg["payload"]
-		if !ok {
-			continue
-		}
-		origin := path + "#" + m.where
-		if ref != "" {
-			origin = path + ref
-		}
-		if prev, seen := s.origin[name]; seen {
-			if prev == origin {
-				continue
-			}
-			return fmt.Errorf("message %q is defined twice: %s and %s", name, prev, origin)
-		}
-		schema, raw, err := compile(doc, payload)
-		if err != nil {
-			return fmt.Errorf("%s: message %q: %w", path, name, err)
-		}
-		s.schemas[name], s.origin[name] = schema, origin
-		s.raw[name], s.examples[name] = raw, payloads(msg["examples"])
 	}
+	return nil
+}
+
+// message reads one message of a document into the set.
+func (s *Set) message(path string, doc map[string]any, m found, lint *linter) error {
+	msg, ref, err := deref(doc, m.node)
+	if err != nil {
+		return lint.note(path, m.where, RuleRef, err.Error(), fmt.Errorf("%s: %s: %w", path, m.where, err))
+	}
+	name, at := m.key, m.where
+	if ref != "" {
+		name, at = ref[strings.LastIndex(ref, "/")+1:], ref[1:]
+	}
+	if n, _ := msg["name"].(string); n != "" {
+		name = n
+	}
+	payload, ok := msg["payload"]
+	if !ok {
+		lint.unchecked(path, at, name)
+		return nil
+	}
+	origin := path + "#" + m.where
+	if ref != "" {
+		origin = path + ref
+	}
+	if prev, seen := s.origin[name]; seen {
+		if prev == origin {
+			return nil
+		}
+		text := fmt.Sprintf("message %q is defined twice: %s and %s", name, prev, origin)
+		return lint.note(path, at, RuleDuplicate, text, errors.New(text))
+	}
+	schema, compiled, err := compile(doc, payload)
+	if err != nil {
+		return lint.note(path, at, RuleSchema, fmt.Sprintf("message %q: %v", name, err), fmt.Errorf("%s: message %q: %w", path, name, err))
+	}
+	s.schemas[name], s.origin[name] = schema, origin
+	s.raw[name], s.examples[name] = compiled, payloads(msg["examples"])
+	lint.examples(s, path, at, name)
 	return nil
 }
 

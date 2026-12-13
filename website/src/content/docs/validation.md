@@ -45,3 +45,12 @@ Payload schemas are JSON Schema (2020-12 or draft-07). `$ref`s within the
 document are followed; a `$ref` to another file, and a `schemaFormat`
 that is not JSON Schema (Avro, say), stop evic at start-up with a message
 naming them.
+
+## Checking the contracts themselves
+
+[`evic check --contracts dir`](cli.md#evic-check) reads the documents as
+`serve` does without starting anything, and reports every problem where
+`serve` stops at the first: a document it cannot use, an example that
+breaks its own schema, a message with no payload. With `-C` it also
+holds what a project's tests ask of evic against the contracts: a type
+no message has, or a field no message declares.

@@ -4,6 +4,10 @@ What changed in each release of evic, newest first. A release's notes on GitHub 
 
 ## Unreleased
 
+### Added
+
+- `evic check --contracts <dir>` says what is wrong before anything runs. It reads the AsyncAPI documents as `serve` does but reports every problem, with its file and line, where `serve` stops at the first: a document it cannot use, a `$ref` that leads nowhere, a schema that does not compile, two messages of one name, and an example that breaks its own schema. With `-C <dir>` it also reads the requests to evic in a project's `.http` files and the feature steps that fill them in, and warns of a type no contract has a message for and a field no message declares, which is how "no PaymentSetled event is published" comes to pass for ever. Errors exit `1` with the new `E206`; `--strict` makes warnings count; `--json` prints the findings as one object.
+
 ## 0.1.0-rc.1 - 2026-12-10
 
 ### Added
