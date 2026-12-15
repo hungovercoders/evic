@@ -5,7 +5,7 @@
 
 <div align="center">
 
-[![CI](https://github.com/hungovercoders/evic/actions/workflows/ci.yml/badge.svg)](https://github.com/hungovercoders/evic/actions/workflows/ci.yml) ![Go 1.24+](https://img.shields.io/badge/go-1.24%2B-00ADD8) [![MIT licence](https://img.shields.io/badge/licence-MIT-7c5cff)](LICENSE)
+[![CI](https://github.com/hungovercoders/evic/actions/workflows/ci.yml/badge.svg)](https://github.com/hungovercoders/evic/actions/workflows/ci.yml) ![Go 1.26+](https://img.shields.io/badge/go-1.26%2B-00ADD8) [![MIT licence](https://img.shields.io/badge/licence-MIT-7c5cff)](LICENSE)
 
 </div>
 
@@ -22,7 +22,7 @@ curl 'http://127.0.0.1:4010/v1/events?type=PaymentFailed&absent=3s'
 There is no release yet, so:
 
 ```sh
-go install github.com/hungovercoders/evic/cmd/evic@latest         # Go 1.24+
+go install github.com/hungovercoders/evic/cmd/evic@latest         # Go 1.26+
 ```
 
 ## What it does
