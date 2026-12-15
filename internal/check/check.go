@@ -184,8 +184,11 @@ func (c *checker) field(typ string, known bool, steps []filter.Step, file string
 		}
 	}
 	last := ""
-	if n := len(steps); n > 0 && !steps[n-1].IsIndex {
-		last = steps[n-1].Key
+	for _, s := range steps {
+		last = s.Key
+		if s.IsIndex {
+			last = ""
+		}
 	}
 	if known {
 		if answer, near := c.set.Declares(typ, path); answer == contracts.Undeclared {

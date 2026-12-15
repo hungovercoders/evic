@@ -37,7 +37,7 @@ shots:
     card:
       heading: Install evic
       commands:
-        - label: Go 1.24 or later
+        - label: Go 1.26 or later
           command: go install github.com/hungovercoders/evic/cmd/evic@latest
         - label: Check it
           command: evic version

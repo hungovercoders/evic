@@ -19,7 +19,7 @@ can say "that command caused this event".
 
 ## You will need
 
-- Go 1.24 or later, to install evic. There is no release yet, so it is
+- Go 1.26 or later, to install evic. There is no release yet, so it is
   built from source.
 - `curl` and `jq`.
 

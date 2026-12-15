@@ -11,7 +11,7 @@ a time, with exercises.
 ## Install
 
 There is no release yet, so for now evic is built from source, with Go
-1.24 or later:
+1.26 or later:
 
 ```sh
 go install github.com/hungovercoders/evic/cmd/evic@latest

@@ -84,9 +84,14 @@ jobs:
       # actually reaches, so a finding here is worth acting on.
       # setup-go pins GOTOOLCHAIN=local; the newest govulncheck may need a
       # newer Go than go.mod asks for, so let go fetch one to build the tool.
-      - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+      - run: go install golang.org/x/vuln/cmd/govulncheck@latest
         env:
           GOTOOLCHAIN: auto
+      # The scan is a step of its own so that it runs on the Go in go.mod,
+      # which is what the release is built with: in one step with the
+      # build, a newer Go fetched for the tool is also the one scanned, and
+      # an advisory against the pinned standard library goes unreported.
+      - run: govulncheck ./...
 
   # The course's pages (website/src/content/docs/learn) carry runnable
   # blocks marked with <!-- learn -->; this builds evic, starts evic demo
