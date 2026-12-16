@@ -48,8 +48,10 @@ integration job.
 - CodeQL runs weekly and per pull request. Dependabot watches `gomod`,
   `github-actions` and the site's `npm` weekly.
 - `release.yml` runs on a version tag; see [releasing.md](releasing.md).
-- `docs.yml` builds the documentation site, which checks its internal
-  links, and publishes it from `main`; see [docs-site.md](docs-site.md).
+- `docs.yml` runs Vale over the prose and, on pull requests, lychee over
+  the external links, then builds the documentation site, which checks
+  its internal links, and publishes it from `main`; see
+  [docs-site.md](docs-site.md).
 - `action-test.yml` runs `setup-evic` on each OS when a release is
   published.
 - Workflows declare `permissions: contents: read` at the top and widen

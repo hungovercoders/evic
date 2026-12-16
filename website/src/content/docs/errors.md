@@ -183,7 +183,7 @@ A file evic was asked to write could not be: `events.http` for `evic init --apic
 
 ## E205
 
-**Evic is not reachable.** Exit 1.
+**evic is not reachable.** Exit 1.
 
 A tool of `evic mcp` could not reach the `evic serve` it asks, at `--url`, or what answered there was not evic. It is reported in the tool's result, with this code, so the agent can start evic and call again; `evic mcp` itself keeps running.
 

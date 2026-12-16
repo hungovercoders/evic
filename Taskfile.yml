@@ -171,9 +171,12 @@ tasks:
       - go run ./scripts/clidocs -man man
 
   docs:check:
-    desc: Spelling (codespell), as CI runs it; needs codespell on PATH
+    desc: Spelling (codespell), prose style (vale) and external links (lychee), as CI runs them; needs the three tools on PATH
     cmds:
       - codespell
+      - vale sync
+      - vale website/src/content/docs docs skills README.md CONTRIBUTING.md AGENTS.md SECURITY.md
+      - lychee --config .lychee.toml --no-progress 'website/src/content/docs/**/*.md' 'website/src/content/docs/**/*.mdx' 'docs/**/*.md' 'skills/**/*.md' README.md CONTRIBUTING.md SECURITY.md
 
   notices:
     desc: Generate THIRD_PARTY_NOTICES.md from the modules compiled into evic

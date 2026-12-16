@@ -1,0 +1,39 @@
+# External link check for the docs and the README (`task docs:check`, and
+# the docs workflow on pull requests that touch them). Internal links are
+# the site build's job (starlight-links-validator fails it on a broken one),
+# so only http and https are checked here.
+scheme = ["https", "http"]
+
+# A link fails on 404 Not Found and 410 Gone. Other answers, such as a site
+# that refuses robots (403) or rate-limits (429), are not rot; a timeout is
+# retried before it counts.
+accept = ["100..=403", "405..=409", "411..=599"]
+max_retries = 3
+retry_wait_time = 2
+timeout = 20
+max_concurrency = 16
+
+# Remember results for a day, so a re-run does not hammer the same hosts.
+cache = true
+max_cache_age = "1d"
+
+exclude_all_private = true
+exclude_loopback = true
+exclude = [
+  # Placeholders and examples in the prose, and evic and the demo on localhost.
+  '^https?://([a-z0-9-]+\.)*example\.(com|org|net)',
+  '^https?://localhost',
+  '^https?://127\.0\.0\.1',
+  '\{\{',
+  # The docs site and this repository's files: a page or file added in the
+  # same pull request is not published yet, and the site build checks the
+  # pages.
+  '^https://hungovercoders\.github\.io/evic',
+  '^https://github\.com/hungovercoders/evic/(blob|tree|releases|issues|pull|compare)',
+  '^https://raw\.githubusercontent\.com/hungovercoders/evic',
+  # The tap, the image and the registry entry exist once evic is released.
+  '^https://github\.com/hungovercoders/homebrew-tap',
+  '^https://ghcr\.io/hungovercoders/evic',
+]
+
+exclude_path = ["website/node_modules", "website/dist", "node_modules"]
