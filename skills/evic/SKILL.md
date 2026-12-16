@@ -123,6 +123,9 @@ And no PaymentFailed event is published for paymentId "{{paymentId}}"
 
 `events.http` is the project's own file: add a phrase by adding a
 request with a `# @step` line, beside the ones that are there.
+Writing and running the requests themselves is
+[apic](https://apic.sh/)'s side: `apic skill install` adds its skill beside
+this one.
 
 ## When something fails
 
