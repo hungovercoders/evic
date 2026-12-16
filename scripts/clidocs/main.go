@@ -16,6 +16,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -128,9 +129,15 @@ func table(b *strings.Builder, rows []flagRow) {
 		if r.value != "" {
 			value = "`" + r.value + "`"
 		}
-		fmt.Fprintf(b, "| `%s` | %s | %s |\n", r.name, value, strings.ReplaceAll(r.usage, "|", "\\|"))
+		usage := address.ReplaceAllString(r.usage, "`$0`")
+		fmt.Fprintf(b, "| `%s` | %s | %s |\n", r.name, value, strings.ReplaceAll(usage, "|", "\\|"))
 	}
 }
+
+// address matches an address in a flag's help, such as tls://host:port. The
+// page shows it as code: it is a shape to type, not a link to follow, and
+// the docs' link check would otherwise try to read it as one.
+var address = regexp.MustCompile(`[a-z][a-z0-9+.-]*://[^\s,)]+`)
 
 // Man renders one roff page per command, by file name: evic.1 for the
 // root and evic-<command>.1 for the rest.
