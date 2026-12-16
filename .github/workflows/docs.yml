@@ -1,6 +1,7 @@
 name: docs
-# Builds the documentation site in website/ on every change to it, which
-# also checks every internal link and anchor, and publishes it to GitHub
+# Checks the prose (Vale) and, on pull requests, the external links
+# (lychee) of the docs, then builds the documentation site in website/,
+# which also checks every internal link and anchor, and publishes it to GitHub
 # Pages from main. Pages must be switched on for the repository, with
 # "GitHub Actions" as its source, for the deploy job to succeed (see
 # docs/docs-site.md).
@@ -9,7 +10,7 @@ on:
     branches: [main]
     paths: [website/**, .github/workflows/docs.yml]
   pull_request:
-    paths: [website/**, .github/workflows/docs.yml]
+    paths: [website/**, docs/**, skills/**, README.md, CONTRIBUTING.md, AGENTS.md, SECURITY.md, .vale.ini, .lychee.toml, .github/workflows/docs.yml]
   workflow_dispatch:
 
 permissions:
@@ -20,7 +21,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Prose style and, on pull requests, external links, before the site is
+  # built. `task docs:check` runs the same two, after codespell, which
+  # ci.yml's lint job runs over the whole tree.
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: vale
+        env:
+          VALE_VERSION: 3.9.1
+        run: |
+          curl -sSfL "https://github.com/errata-ai/vale/releases/download/v${VALE_VERSION}/vale_${VALE_VERSION}_Linux_64-bit.tar.gz" | tar -xz -C "$RUNNER_TEMP" vale
+          "$RUNNER_TEMP/vale" sync
+          "$RUNNER_TEMP/vale" website/src/content/docs docs skills README.md CONTRIBUTING.md AGENTS.md SECURITY.md
+      # External links rot on their own schedule, so they are checked when
+      # the docs change in a pull request, not on the way to deploying main.
+      - if: github.event_name == 'pull_request'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .lycheecache
+          key: lychee-${{ github.sha }}
+          restore-keys: lychee-
+      - if: github.event_name == 'pull_request'
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --config .lychee.toml --no-progress 'website/src/content/docs/**/*.md' 'website/src/content/docs/**/*.mdx' 'docs/**/*.md' 'skills/**/*.md' README.md CONTRIBUTING.md SECURITY.md
+          fail: true
+
   build:
+    needs: check
     runs-on: ubuntu-latest
     defaults:
       run:

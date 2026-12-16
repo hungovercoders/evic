@@ -67,8 +67,10 @@ func Markdown() string {
 	return b.String()
 }
 
+// capitalise starts a title with a capital, except one that starts with
+// the tool's name, which is written evic wherever it stands.
 func capitalise(s string) string {
-	if s == "" {
+	if s == "" || strings.HasPrefix(s, "evic ") {
 		return s
 	}
 	return strings.ToUpper(s[:1]) + s[1:]

@@ -814,11 +814,11 @@ evic serve [flags]
 | `--bus` |  | listen on this EventBridge bus (a name or an ARN) instead of POST /v1/ingest |
 | `--contracts` |  | directory of AsyncAPI 3 documents to validate payloads against |
 | `--exchange` | `[]` | RabbitMQ exchange to bind a queue of evic's own to; repeat for more (with --rabbitmq) |
-| `--kafka` |  | read from this Kafka cluster (host:port or tls://host:port, comma-separated) instead of POST /v1/ingest |
-| `--nats` |  | listen on this NATS server (nats://host:port or tls://host:port) instead of POST /v1/ingest |
+| `--kafka` |  | read from this Kafka cluster (host:port or `tls://host:port`, comma-separated) instead of POST /v1/ingest |
+| `--nats` |  | listen on this NATS server (`nats://host:port` or `tls://host:port`) instead of POST /v1/ingest |
 | `--pattern` |  | file holding an EventBridge event pattern; with --bus, only matching events are caught |
 | `--quiet` |  | do not log each event to stderr |
-| `--rabbitmq` |  | listen on this RabbitMQ broker (amqp://host:port/vhost or amqps://host:port/vhost) instead of POST /v1/ingest |
+| `--rabbitmq` |  | listen on this RabbitMQ broker (`amqp://host:port/vhost` or `amqps://host:port/vhost`) instead of POST /v1/ingest |
 | `--reconnect` | `0s` | keep trying this long to listen again when the connection to NATS, Kafka or RabbitMQ ends, such as 30s; the default is to stop with E203 |
 | `--routing-key` | `[]` | binding key for each exchange, * and # allowed; repeat for more (with --rabbitmq; default #, every message on a topic exchange) |
 | `--sns` |  | listen on this Amazon SNS topic (its ARN) instead of POST /v1/ingest |
@@ -859,10 +859,10 @@ evic tail [bus] [flags]
 | `--addr` | `127.0.0.1:4010` | address to listen on (port 0 picks a free one) |
 | `--contracts` |  | directory of AsyncAPI 3 documents to validate payloads against |
 | `--exchange` | `[]` | RabbitMQ exchange to bind a queue of evic's own to; repeat for more (with --rabbitmq) |
-| `--kafka` |  | read from this Kafka cluster (host:port or tls://host:port, comma-separated) instead of a bus or POST /v1/ingest |
-| `--nats` |  | listen on this NATS server (nats://host:port or tls://host:port) instead of a bus or POST /v1/ingest |
+| `--kafka` |  | read from this Kafka cluster (host:port or `tls://host:port`, comma-separated) instead of a bus or POST /v1/ingest |
+| `--nats` |  | listen on this NATS server (`nats://host:port` or `tls://host:port`) instead of a bus or POST /v1/ingest |
 | `--pattern` |  | file holding an EventBridge event pattern; with a bus, only matching events are printed |
-| `--rabbitmq` |  | listen on this RabbitMQ broker (amqp://host:port/vhost or amqps://host:port/vhost) instead of a bus or POST /v1/ingest |
+| `--rabbitmq` |  | listen on this RabbitMQ broker (`amqp://host:port/vhost` or `amqps://host:port/vhost`) instead of a bus or POST /v1/ingest |
 | `--reconnect` | `0s` | keep trying this long to listen again when the connection to NATS, Kafka or RabbitMQ ends, such as 30s; the default is to stop with E203 |
 | `--routing-key` | `[]` | binding key for each exchange, * and # allowed; repeat for more (with --rabbitmq; default #, every message on a topic exchange) |
 | `--sns` |  | listen on this Amazon SNS topic (its ARN) instead of a bus or POST /v1/ingest |
@@ -884,10 +884,10 @@ evic ui [flags]
 | `--bus` |  | listen on this EventBridge bus (a name or an ARN) instead of POST /v1/ingest |
 | `--contracts` |  | directory of AsyncAPI 3 documents to validate payloads against |
 | `--exchange` | `[]` | RabbitMQ exchange to bind a queue of evic's own to; repeat for more (with --rabbitmq) |
-| `--kafka` |  | read from this Kafka cluster (host:port or tls://host:port, comma-separated) instead of POST /v1/ingest |
-| `--nats` |  | listen on this NATS server (nats://host:port or tls://host:port) instead of POST /v1/ingest |
+| `--kafka` |  | read from this Kafka cluster (host:port or `tls://host:port`, comma-separated) instead of POST /v1/ingest |
+| `--nats` |  | listen on this NATS server (`nats://host:port` or `tls://host:port`) instead of POST /v1/ingest |
 | `--pattern` |  | file holding an EventBridge event pattern; with --bus, only matching events are caught |
-| `--rabbitmq` |  | listen on this RabbitMQ broker (amqp://host:port/vhost or amqps://host:port/vhost) instead of POST /v1/ingest |
+| `--rabbitmq` |  | listen on this RabbitMQ broker (`amqp://host:port/vhost` or `amqps://host:port/vhost`) instead of POST /v1/ingest |
 | `--reconnect` | `0s` | keep trying this long to listen again when the connection to NATS, Kafka or RabbitMQ ends, such as 30s; the default is to stop with E203 |
 | `--routing-key` | `[]` | binding key for each exchange, * and # allowed; repeat for more (with --rabbitmq; default #, every message on a topic exchange) |
 | `--sns` |  | listen on this Amazon SNS topic (its ARN) instead of POST /v1/ingest |

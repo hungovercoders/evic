@@ -87,3 +87,13 @@ headers:
 workflows:
   disabled: [ss-hygiene-doc-updater.md, ss-hygiene-doc-updater.lock.yml]
   enabled: []
+
+# docs/archive is the default. The other is the write-good package that
+# `vale sync` downloads for `task docs:check`: it is not committed and not
+# evic's documentation, but its README would count as an unrouted doc on a
+# machine that has run the check.
+hygiene:
+  docs:
+    exclude:
+      - docs/archive/**
+      - docs/.vale/styles/write-good/**

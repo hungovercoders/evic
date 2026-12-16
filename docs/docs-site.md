@@ -147,7 +147,11 @@ Each has a test that fails when the committed copy is stale, so `go test
 - `task docs:install`, then `task docs` or `task docs:build`: install the
   site's npm packages (Node 22+), serve it locally, or build it into
   `website/dist`.
-- `codespell` covers the pages with the rest of the tree.
+- `task docs:check` runs codespell, Vale and lychee as CI does. Vale
+  (`.vale.ini`) fails on American spelling outside code spans, a
+  miscapitalised term from `docs/.vale/styles/config/vocabularies/Evic`
+  and a repeated word; lychee (`.lychee.toml`) fails on an external link
+  that answers 404 or 410.
 
 ## Publishing
 
@@ -158,6 +162,4 @@ switched on for the repository with "GitHub Actions" as its source
 
 The slopstopper browser checks run on the site: on a pull request
 against a build of their own, on a schedule and after a deploy against
-the published address ([ci.md](ci.md) has the suite). Unlike apic's
-site there is no Vale or lychee run. Add them from apic's `website/`
-when they are wanted.
+the published address ([ci.md](ci.md) has the suite).

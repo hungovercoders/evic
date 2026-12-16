@@ -1,0 +1,7 @@
+evic
+apic
+AsyncAPI
+CloudEvents
+EventBridge
+JavaScript
+macOS
