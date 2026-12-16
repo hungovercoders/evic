@@ -10,18 +10,11 @@ What changed in each release of evic, newest first. A release's notes on GitHub 
 
 ## Unreleased
 
+## 0.1.0-rc.1 - 2026-12-16
+
 ### Added
 
 - `evic check --contracts <dir>` says what is wrong before anything runs. It reads the AsyncAPI documents as `serve` does but reports every problem, with its file and line, where `serve` stops at the first: a document it cannot use, a `$ref` that leads nowhere, a schema that does not compile, two messages of one name, and an example that breaks its own schema. With `-C <dir>` it also reads the requests to evic in a project's `.http` files and the feature steps that fill them in, and warns of a type no contract has a message for and a field no message declares, which is how "no PaymentSetled event is published" comes to pass for ever. Errors exit `1` with the new `E206`; `--strict` makes warnings count; `--json` prints the findings as one object.
-
-### Security
-
-- evic is built with Go 1.26.12, where it was built with Go 1.24.7, a line that no longer receives security fixes. Building from source now needs Go 1.26 or later.
-
-## 0.1.0-rc.1 - 2026-12-10
-
-### Added
-
 - `evic serve --sns <topic-arn>`, and the same on `evic tail` and `evic ui`, listen on an Amazon SNS topic instead of `POST /v1/ingest`: evic subscribes a temporary SQS queue named `evic-<random>` to the topic, with raw delivery, and removes the subscription and the queue when it stops. A CloudEvent (structured, or in binary mode with `ce-` message attributes) and an EventBridge event forwarded to the topic are read as such; any other message is read whole as the payload, with the topic's name as its type. It reads the same `AWS_*` settings as `--bus`, with `AWS_ENDPOINT_URL_SNS` for an emulator. A usage mistake is the new `E111`.
 - `evic mock --contracts <dir>` stands in for a service that is not there. It is `evic serve` with a publisher made from the AsyncAPI contracts: for each message it publishes an event, from the message's own examples or built from its schema, every `--every`. `POST /v1/mock` publishes one now, with `data` laid over the payload, so a test can ask for the event it wants; `GET /v1/mock` lists what can be published; `--every 0` publishes only when asked. `--to <url>` posts each event to a consumer as well, to test the service that handles the events. A payload built from a schema that it cannot satisfy (a `pattern`) is named when the mock starts.
 - A course, [From zero to evic](https://hungovercoders.github.io/evic/learn/): eight short lessons from nothing installed to tests that say which events a service published and which it did not, run against `evic demo`. Every command in it is run in CI.
@@ -56,3 +49,7 @@ What changed in each release of evic, newest first. A release's notes on GitHub 
 
 - On a terminal, `evic serve` colours the lines it logs: the event's type, and `valid` in green or `INVALID` in red. `NO_COLOR`, a pipe and `--json` leave them as they were.
 - evic's own description leads with what it does (catch events, ask about them over HTTP with any client), and apic is presented as an integration: in `evic --help`, the README and the site.
+
+### Security
+
+- evic is built with Go 1.26.12, where it was built with Go 1.24.7, a line that no longer receives security fixes. Building from source now needs Go 1.26 or later.
