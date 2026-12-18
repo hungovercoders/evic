@@ -73,7 +73,7 @@ func readFrame(br *bufio.Reader, limit uint32) (frame, error) {
 	if size > limit {
 		return frame{}, fmt.Errorf("a frame of %d bytes is larger than the %d agreed", size, limit)
 	}
-	body := make([]byte, size+1)
+	body := make([]byte, int(size)+1) // as an int: size+1 would wrap at the largest uint32
 	if _, err := io.ReadFull(br, body); err != nil {
 		return frame{}, err
 	}

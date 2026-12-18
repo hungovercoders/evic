@@ -395,14 +395,14 @@ func TestBatchesEvicCannotRead(t *testing.T) {
 	old := make([]byte, 40)
 	old[11] = 28 // the length
 	old[16] = 1  // the format before 0.11
-	if _, err := readBatches(old, p, time.Now()); err == nil || !strings.Contains(err.Error(), "before Kafka 0.11") {
+	if _, err := readBatches(old, p, time.Now(), &budget{}); err == nil || !strings.Contains(err.Error(), "before Kafka 0.11") {
 		t.Errorf("an old batch: %v", err)
 	}
 	zstd := make([]byte, 61)
 	zstd[11] = 49
 	zstd[16] = 2
 	zstd[22] = 4
-	if _, err := readBatches(zstd, p, time.Now()); err == nil || !strings.Contains(err.Error(), "zstd") {
+	if _, err := readBatches(zstd, p, time.Now(), &budget{}); err == nil || !strings.Contains(err.Error(), "zstd") {
 		t.Errorf("a zstd batch: %v", err)
 	}
 	// A control batch (a transaction's marker) is passed over, and a
@@ -411,7 +411,7 @@ func TestBatchesEvicCannotRead(t *testing.T) {
 	control[11] = 49
 	control[16] = 2
 	control[22] = 0x20
-	msgs, err := readBatches(append(control, control[:30]...), p, time.Now())
+	msgs, err := readBatches(append(control, control[:30]...), p, time.Now(), &budget{})
 	if err != nil || len(msgs) != 0 || p.offset != 1 {
 		t.Errorf("a control batch: %v, %v, offset %d", msgs, err, p.offset)
 	}

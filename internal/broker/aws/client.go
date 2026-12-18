@@ -134,6 +134,10 @@ func (c *Client) Query(ctx context.Context, endpoint, service, version, op strin
 	return nil
 }
 
+// largestAnswer is the most of one answer evic reads: ten messages of
+// the largest size SQS carries, encoded, with room to spare.
+const largestAnswer = 32 << 20
+
 func (c *Client) post(ctx context.Context, endpoint, service, op string, body []byte, headers map[string]string) ([]byte, int, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint+"/", bytes.NewReader(body))
 	if err != nil {
@@ -148,9 +152,12 @@ func (c *Client) post(ctx context.Context, endpoint, service, op string, body []
 		return nil, 0, fmt.Errorf("%s: %w", op, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, largestAnswer+1))
 	if err != nil {
 		return nil, 0, fmt.Errorf("%s: %w", op, err)
+	}
+	if len(raw) > largestAnswer {
+		return nil, 0, fmt.Errorf("%s: the answer is larger than the %d MiB evic will read", op, largestAnswer>>20)
 	}
 	return raw, resp.StatusCode, nil
 }

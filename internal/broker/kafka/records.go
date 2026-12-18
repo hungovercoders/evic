@@ -22,8 +22,12 @@ const (
 	batchHead = 12
 	// batchFixed is the rest of a batch's header, up to its records.
 	batchFixed = 49
-	// inflated is the most one batch may decompress to.
+	// inflated is the most one batch may decompress to, and the most
+	// evic reads of one fetch before it hands over what it has.
 	inflated = 64 << 20
+	// fetchRecords is the most records evic takes from one fetch. The
+	// rest are asked for again: the offset stops where the reading did.
+	fetchRecords = 100_000
 
 	controlBatch = 0x20
 )
@@ -32,9 +36,11 @@ const (
 // messages, and moves the partition's offset past them. A batch cut
 // short at the end is left for the next fetch. The messages of the
 // batches before one that cannot be read are returned with the error.
-func readBatches(raw []byte, p *partition, now time.Time) ([]broker.Message, error) {
+// Reading stops when spent says the fetch has given all evic will hold
+// at once; the offset stays where the reading stopped.
+func readBatches(raw []byte, p *partition, now time.Time, spent *budget) ([]broker.Message, error) {
 	var out []broker.Message
-	for len(raw) >= batchHead {
+	for len(raw) >= batchHead && !spent.done() {
 		base := int64(binary.BigEndian.Uint64(raw))          //nolint:gosec // an offset, never negative
 		size := int(int32(binary.BigEndian.Uint32(raw[8:]))) //nolint:gosec // the wire's two's complement
 		if len(raw) > batchHead+4 && raw[batchHead+4] != 2 {
@@ -55,11 +61,15 @@ func readBatches(raw []byte, p *partition, now time.Time) ([]broker.Message, err
 			if err != nil {
 				return out, fmt.Errorf("%s partition %d: %w", p.topic, p.id, err)
 			}
-			msgs, err := readRecords(records, base, p, now)
+			spent.bytes += len(records)
+			msgs, cut, err := readRecords(records, base, p, now, spent)
 			if err != nil {
 				return out, fmt.Errorf("%s partition %d: %w", p.topic, p.id, err)
 			}
 			out = append(out, msgs...)
+			if cut {
+				return out, nil
+			}
 		}
 		if next := base + last + 1; next > p.offset {
 			p.offset = next
@@ -68,14 +78,20 @@ func readBatches(raw []byte, p *partition, now time.Time) ([]broker.Message, err
 	return out, nil
 }
 
+// budget is what one fetch has cost so far, across its partitions.
+type budget struct{ records, bytes int }
+
+func (b *budget) done() bool { return b.records >= fetchRecords || b.bytes >= inflated }
+
 func oldFormat(p *partition) error {
 	return fmt.Errorf("%s partition %d holds messages in a format from before Kafka 0.11, which evic does not read", p.topic, p.id)
 }
 
 // readRecords reads the records of one batch. A batch can start before
-// the offset asked for; what is before it has been heard already.
-func readRecords(raw []byte, base int64, p *partition, now time.Time) ([]broker.Message, error) {
-	var out []broker.Message
+// the offset asked for; what is before it has been heard already. When
+// the fetch's budget runs out part way, the offset is left at the first
+// record not read and cut is true.
+func readRecords(raw []byte, base int64, p *partition, now time.Time, spent *budget) (out []broker.Message, cut bool, err error) {
 	r := &reader{b: raw}
 	for len(r.b) > 0 && r.err == nil {
 		rec := &reader{b: r.take(int(r.varint()))}
@@ -86,27 +102,36 @@ func readRecords(raw []byte, base int64, p *partition, now time.Time) ([]broker.
 		rec.varint() // the timestamp, as a difference from the batch's
 		offset := base + rec.varint()
 		rec.take(length(rec)) // the key
-		m := broker.Message{Body: rec.take(length(rec)), Attributes: map[string]string{}, Received: now}
+		value := rec.take(length(rec))
+		m := broker.Message{Attributes: map[string]string{}, Received: now}
 		for n := rec.varint(); n > 0 && rec.err == nil; n-- {
 			name := strings.ToLower(string(rec.take(length(rec))))
-			value := string(rec.take(length(rec)))
+			header := string(rec.take(length(rec)))
 			if _, seen := m.Attributes[name]; !seen {
-				m.Attributes[name] = value
+				m.Attributes[name] = header
 			}
 		}
 		if rec.err != nil {
-			return nil, errors.New("a record cannot be read")
+			return nil, false, errors.New("a record cannot be read")
 		}
 		if offset < p.offset {
 			continue
 		}
+		if spent.records >= fetchRecords {
+			p.offset = offset
+			return out, true, nil
+		}
+		spent.records++
+		// A copy: a slice of the batch would keep all of it, and all of
+		// the fetch it came in, for as long as the event is held.
+		m.Body = bytes.Clone(value)
 		m.Attributes[broker.AttrSubject] = p.topic
 		out = append(out, m)
 	}
 	if r.err != nil {
-		return nil, errors.New("a record batch cannot be read")
+		return nil, false, errors.New("a record batch cannot be read")
 	}
-	return out, nil
+	return out, false, nil
 }
 
 // length reads the size before a key, a value or a header; a null one

@@ -21,6 +21,10 @@ const (
 	plain    = "PLAIN"
 	scram256 = "SCRAM-SHA-256"
 	scram512 = "SCRAM-SHA-512"
+	// scramRounds is the most key-derivation rounds evic does at a
+	// broker's word: a hundred times what Kafka itself asks for, and a
+	// second of work at most.
+	scramRounds = 1_000_000
 )
 
 // login authenticates the connection.
@@ -88,7 +92,7 @@ func (c *conn) scram(h func() hash.Hash, user, pass string) error {
 	fields := scramFields(string(answer))
 	salt, err := base64.StdEncoding.DecodeString(fields["s"])
 	rounds, _ := strconv.Atoi(fields["i"])
-	if err != nil || !strings.HasPrefix(fields["r"], nonce) || rounds < 4096 || rounds > 1<<24 {
+	if err != nil || !strings.HasPrefix(fields["r"], nonce) || rounds < 4096 || rounds > scramRounds {
 		return errors.New("the broker's SCRAM challenge cannot be trusted")
 	}
 	salted, err := pbkdf2.Key(h, pass, salt, rounds, h().Size())

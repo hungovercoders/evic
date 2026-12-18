@@ -538,6 +538,7 @@ func (c *conn) fetch(parts []*partition) ([]broker.Message, error) {
 	r.int32() // throttling
 	now := time.Now()
 	var out []broker.Message
+	var spent budget
 	for n := r.count(); n > 0 && r.err == nil; n-- {
 		topic := r.str()
 		for m := r.count(); m > 0 && r.err == nil; m-- {
@@ -552,7 +553,7 @@ func (c *conn) fetch(parts []*partition) ([]broker.Message, error) {
 			if p == nil || r.err != nil {
 				continue
 			}
-			msgs, err := readBatches(records, p, now)
+			msgs, err := readBatches(records, p, now, &spent)
 			out = append(out, msgs...)
 			if err != nil {
 				return out, err
