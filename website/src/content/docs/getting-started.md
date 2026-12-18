@@ -141,7 +141,7 @@ see [Listening on RabbitMQ](cli.md#listening-on-rabbitmq).
 
 `evic ui` takes the same flags as `evic serve`, bar `--quiet`, and does the same job
 with a screen: events are listed as they arrive, and the one under the
-cursor is opened beside them. See [`evic ui`](cli.md#evic-ui).
+cursor is opened beside them. See [the terminal UI](tui.md).
 
 `evic tail payments`, `evic tail --sns …`, `evic tail --nats …`,
 `evic tail --kafka …` or `evic tail --rabbitmq …` prints events as JSON lines, for looking rather than testing.
