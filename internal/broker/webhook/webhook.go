@@ -22,10 +22,16 @@ import (
 // MaxBody is the largest delivery the adapter accepts.
 const MaxBody = 1 << 20
 
+// MaxQueued is the most the adapter holds, in bytes of events, between
+// accepting them and Receive taking them. A sender faster than evic can
+// read is told to wait, where it used to be taken at its word.
+const MaxQueued = 64 << 20
+
 // Adapter queues what its Handler is sent until Receive takes it.
 type Adapter struct {
 	mu     sync.Mutex
 	queue  []broker.Message
+	queued int // the bytes of queue
 	wake   chan struct{}
 	closed bool
 }
@@ -47,7 +53,7 @@ func (a *Adapter) Receive(ctx context.Context) ([]broker.Message, error) {
 		a.mu.Lock()
 		if len(a.queue) > 0 {
 			out := a.queue
-			a.queue = nil
+			a.queue, a.queued = nil, 0
 			a.mu.Unlock()
 			return out, nil
 		}
@@ -90,7 +96,11 @@ func (a *Adapter) Handler() http.Handler {
 				return
 			}
 		}
-		if !a.enqueue(msgs) {
+		if err := a.enqueue(msgs); errors.Is(err, errFull) {
+			w.Header().Set("Retry-After", "1")
+			refuse(w, http.StatusServiceUnavailable, "evic is behind on what it was already sent: send this again in a moment")
+			return
+		} else if err != nil {
 			refuse(w, http.StatusServiceUnavailable, "evic is shutting down")
 			return
 		}
@@ -100,18 +110,33 @@ func (a *Adapter) Handler() http.Handler {
 	})
 }
 
-func (a *Adapter) enqueue(msgs []broker.Message) bool {
+var (
+	errClosed = errors.New("closed")
+	errFull   = errors.New("full")
+)
+
+// enqueue takes a delivery whole or not at all. One arriving at an
+// empty queue is always taken, whatever its size.
+func (a *Adapter) enqueue(msgs []broker.Message) error {
+	size := 0
+	for _, m := range msgs {
+		size += len(m.Body)
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.closed {
-		return false
+		return errClosed
+	}
+	if len(a.queue) > 0 && a.queued+size > MaxQueued {
+		return errFull
 	}
 	a.queue = append(a.queue, msgs...)
+	a.queued += size
 	select {
 	case a.wake <- struct{}{}:
 	default:
 	}
-	return true
+	return nil
 }
 
 // split turns one delivery into messages: an array is a batch, anything

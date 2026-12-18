@@ -99,3 +99,29 @@ func TestRefusals(t *testing.T) {
 		t.Errorf("after Close: %d, want 503", code)
 	}
 }
+
+// A sender faster than evic reads is told to wait, not queued without
+// end.
+func TestAFullQueueSaysSo(t *testing.T) {
+	a := New()
+	big := `{"specversion":"1.0","type":"A","source":"s","data":"` + strings.Repeat("x", MaxBody-200) + `"}`
+	full := 0
+	for range MaxQueued/MaxBody + 4 {
+		switch post(t, a, big, nil) {
+		case http.StatusAccepted:
+		case http.StatusServiceUnavailable:
+			full++
+		default:
+			t.Fatal("neither accepted nor told to wait")
+		}
+	}
+	if full == 0 {
+		t.Error("the queue never filled")
+	}
+	if _, err := a.Receive(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := post(t, a, event, nil); got != http.StatusAccepted {
+		t.Errorf("after Receive: %d", got)
+	}
+}

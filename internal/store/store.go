@@ -28,6 +28,7 @@ type Record struct {
 
 	seq     uint64
 	subject filter.Subject
+	cost    int // what holding it costs, in bytes, near enough
 }
 
 // Query selects events: every condition must hold.
@@ -43,6 +44,12 @@ type Query struct {
 // lets a file default its cursor variable to something sendable.
 const Start = "start"
 
+// MaxBytes is the most memory the events held may take, by the store's
+// own estimate. The capacity counts events, and an event can be a
+// megabyte: without this the two multiply. The newest event is kept
+// whatever it costs.
+const MaxBytes = 256 << 20
+
 // ErrCursor reports a cursor this store did not hand out.
 var ErrCursor = errors.New("not a cursor from this evic run: take one from the cursor field of a response")
 
@@ -50,10 +57,12 @@ var ErrCursor = errors.New("not a cursor from this evic run: take one from the c
 // concurrent use.
 type Store struct {
 	capacity int
+	limit    int // MaxBytes, but for a test
 	epoch    string
 
 	mu      sync.Mutex
 	records []Record
+	held    int // the cost of records
 	last    uint64
 	named   uint64 // how many events have been heard: evic-<n> for one with no id
 	gaps    []gap
@@ -83,6 +92,7 @@ func New(capacity int) *Store {
 	}
 	return &Store{
 		capacity: capacity,
+		limit:    MaxBytes,
 		epoch:    newEpoch(),
 		changed:  make(chan struct{}),
 	}
@@ -108,13 +118,55 @@ func (s *Store) Add(ev envelope.Event, valid *bool, problems []contracts.Problem
 	rec := Record{
 		Event: ev, Valid: valid, Errors: problems, seq: s.last,
 		subject: filter.Subject{ID: ev.ID, Type: ev.Type, Source: ev.Source, Time: ev.Time, Data: data},
+		cost:    len(ev.Data) + weigh(data),
 	}
 	s.records = append(s.records, rec)
-	if over := len(s.records) - s.capacity; over > 0 {
+	s.held += rec.cost
+	over := max(len(s.records)-s.capacity, 0)
+	for over < len(s.records)-1 && s.held-s.spent(over) > s.limit {
+		over++
+	}
+	if over > 0 {
+		s.held -= s.spent(over)
+		// A new slice, so a Find reading the old one is not disturbed.
 		s.records = append(s.records[:0:0], s.records[over:]...)
 	}
 	s.wake()
 	return rec
+}
+
+// spent is the cost of the oldest n events.
+func (s *Store) spent(n int) int {
+	total := 0
+	for _, rec := range s.records[:n] {
+		total += rec.cost
+	}
+	return total
+}
+
+// weigh estimates what a decoded payload costs to hold, in bytes: a
+// short JSON array of small numbers decodes to many times its length.
+func weigh(v any) int {
+	const node = 48 // an interface, a header and a small allocation
+	switch v := v.(type) {
+	case map[string]any:
+		total := node
+		for k, e := range v {
+			total += node + len(k) + weigh(e)
+		}
+		return total
+	case []any:
+		total := node
+		for _, e := range v {
+			total += weigh(e)
+		}
+		return total
+	case string:
+		return node + len(v)
+	case json.Number:
+		return node + len(v)
+	}
+	return node
 }
 
 // Len is how many events the store holds.
@@ -190,9 +242,13 @@ func (s *Store) Find(q Query) ([]Record, string, []Gap, error) {
 	if err != nil {
 		return nil, "", nil, err
 	}
+	// Matching happens outside the lock, on the events as they were:
+	// they do not change once added, and a slow question must not hold
+	// up /v1/health or the next event.
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.match(q, since), s.cursor(), s.missed(since), nil
+	records, cursor, gaps := s.records, s.cursor(), s.missed(since)
+	s.mu.Unlock()
+	return match(records, q, since), cursor, gaps, nil
 }
 
 // Absent watches for a matching event for the length of the window. It
@@ -209,9 +265,10 @@ func (s *Store) Absent(ctx context.Context, q Query, window time.Duration) (even
 	defer timer.Stop()
 	for {
 		s.mu.Lock()
-		events, cursor, gaps = s.match(q, since), s.cursor(), s.missed(since)
-		changed := s.changed
+		records, changed := s.records, s.changed
+		cursor, gaps = s.cursor(), s.missed(since)
 		s.mu.Unlock()
+		events = match(records, q, since)
 		if len(events) > 0 || len(gaps) > 0 {
 			return events, cursor, gaps, false, nil
 		}
@@ -225,9 +282,9 @@ func (s *Store) Absent(ctx context.Context, q Query, window time.Duration) (even
 	}
 }
 
-func (s *Store) match(q Query, since uint64) []Record {
+func match(records []Record, q Query, since uint64) []Record {
 	out := []Record{}
-	for _, rec := range s.records {
+	for _, rec := range records {
 		if rec.seq <= since || (q.Type != "" && rec.Type != q.Type) {
 			continue
 		}

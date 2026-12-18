@@ -71,7 +71,10 @@ Out of scope:
   binds the loopback interface unless `--addr` says otherwise, and anyone
   who can reach the address can read every event held and deliver their
   own. Do not bind it to a public interface, and do not point production
-  traffic at it.
+  traffic at it. A web page is not "anyone who can reach the address":
+  evic refuses a request from a page on another site, and on a loopback
+  address one that asks for it by a name that is not this machine's, so
+  getting past either is in scope.
 - Events are held in memory, in plain text, until evic stops or they are
   pushed out of the buffer.
 - Vulnerabilities in a dependency with no path to reaching evic. CI runs

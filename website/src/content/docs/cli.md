@@ -38,7 +38,7 @@ interrupted, then cleans up and exits `0`.
 | `--reconnect` | off | How long to keep trying to listen again when the connection to NATS, Kafka or RabbitMQ ends, such as `30s`. See [Reconnecting](#reconnecting) |
 | `--addr` | `127.0.0.1:4010` | Where to listen. Port `0` picks a free one; the first line on stderr says which |
 | `--contracts` | none | A directory of AsyncAPI 3 documents to [validate payloads](validation.md) against |
-| `--buffer` | `1000` | How many events to keep; the oldest are dropped first |
+| `--buffer` | `1000` | How many events to keep; the oldest are dropped first, and sooner when what is held comes to more than about 256 MiB |
 | `--quiet` | off | Do not log each event |
 
 stdout stays empty. stderr gets a line saying where evic is listening,

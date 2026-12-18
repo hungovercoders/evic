@@ -453,7 +453,16 @@ func (a *App) listen(l listening) error {
 	if err != nil {
 		return usagef(CodeAddr, "--addr: %v", err)
 	}
-	httpServer := &http.Server{Handler: l.routes(srv.Handler()), ReadHeaderTimeout: 10 * time.Second}
+	tcp, _ := ln.Addr().(*net.TCPAddr)
+	httpServer := &http.Server{
+		Handler: server.Guard(l.routes(srv.Handler()), tcp != nil && tcp.IP.IsLoopback()),
+		// A request is read within these, however slowly it is sent, and
+		// a connection nobody is using is closed. Nothing bounds the
+		// answer: an absent window holds one for minutes.
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+	}
 	served := make(chan error, 1)
 	go func() { served <- httpServer.Serve(ln) }()
 
