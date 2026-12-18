@@ -260,14 +260,15 @@ when there is none.
 
 | Status | `code` | `param` | When |
 | --- | --- | --- | --- |
-| 400 | `bad-where` | `where` | A condition has no colon, an unknown first name, an empty key, a broken `[…]` or a broken quoted value |
+| 400 | `bad-where` | `where` | A condition has no colon, an unknown first name, an empty key, a broken `[…]` or a broken quoted value; or the request carries more than 64 conditions |
 | 400 | `bad-since` | `since` | The cursor is not one this evic run handed out. A cursor does not survive a restart: take a new one |
 | 400 | `bad-absent` | `absent` | Not a duration, zero or less, or longer than `5m` |
 | 400 | `bad-type` | `type` | `type` was given more than once (likewise `bad-since`, `bad-absent`) |
 | 400 | `unknown-param` | the name | A query parameter evic does not have |
 | 400 | `bad-query` | | The query string could not be decoded (`%zz`) |
 | 400 | `bad-body` | | `POST /v1/events/search` or `POST /v1/mock` without one JSON object of known fields |
-| 400 | `bad-event` | | `POST /v1/ingest` with something evic cannot read as an event (`413` when the body is over 1 MiB, `503` when evic is shutting down) |
+| 400 | `bad-event` | | `POST /v1/ingest` with something evic cannot read as an event (`413` when the body is over 1 MiB; `503` when evic is shutting down, or is behind on what it was already sent, with `Retry-After`) |
+| 403 | `forbidden` | | The request came from a web page on another site, or asked a loopback evic for a name that is not this machine's: see [who may ask](#who-may-ask) |
 | 404 | `not-found` | | No such route; `/events` without `/v1` is one |
 | 405 | `method-not-allowed` | | The route exists and takes another method (named in `Allow`) |
 | 400 | `bad-type` | `type` | `POST /v1/mock` with no `type`, or one no contract has a message for |
@@ -330,6 +331,26 @@ The body is one event or a JSON array of them, in any of the envelopes
 with `{"accepted": 1}`; a body evic cannot read as an event is refused
 whole with `400` and `bad-event`, so the sender finds out. An accepted
 event is queryable a moment later, not at once: poll for it.
+
+## Who may ask
+
+evic has no authentication: whoever can reach its address can ask. It
+listens on the loopback interface unless `--addr` says otherwise, which
+keeps other machines out, and it refuses the two ways a web page in a
+browser on the same machine could get in, with `403` and `forbidden`:
+
+- **A page on another site.** A request a browser marks as cross-site
+  (`Sec-Fetch-Site: cross-site`), or whose `Origin` is not this machine,
+  is refused, so a page cannot plant an event with a blind `POST`.
+- **A name that is not this machine's.** On a loopback address, evic
+  answers only when the `Host` is an IP address, `localhost`, or a name
+  under `.localhost` or `.internal` (`host.docker.internal` is how a
+  container reaches it). A page whose own name is made to resolve to
+  `127.0.0.1` is refused.
+
+curl, apic and any other client that is not a browser send neither
+header and are not affected. Bound to another interface, evic cannot
+know its own names and takes any `Host`.
 
 ## Mock
 

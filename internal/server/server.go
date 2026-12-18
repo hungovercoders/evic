@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"sync/atomic"
 	"time"
 
@@ -182,6 +183,10 @@ func fromQuery(raw string) (request, *problem) {
 
 func (s *Server) answer(w http.ResponseWriter, r *http.Request, req request) {
 	q := store.Query{Type: req.Type, Since: req.Since}
+	if len(req.Where) > MaxWhere {
+		fail(w, http.StatusBadRequest, "bad-where", "where", "there are "+strconv.Itoa(len(req.Where))+" conditions, and a question may carry "+strconv.Itoa(MaxWhere))
+		return
+	}
 	for _, text := range req.Where {
 		cond, err := filter.Parse(text)
 		if err != nil {

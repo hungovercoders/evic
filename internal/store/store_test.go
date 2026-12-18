@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -237,4 +238,52 @@ func TestAbsentDoesNotHoldAcrossAGap(t *testing.T) {
 	if len(got) != 1 || len(gaps) != 1 || held {
 		t.Errorf("got %d events, gaps %+v, held %v; want the event and the gap", len(got), gaps, held)
 	}
+}
+
+// The buffer counts events, and an event can be a megabyte that decodes
+// to many more: the store also keeps to a size, the newest event first.
+func TestTheStoreKeepsToASize(t *testing.T) {
+	s := New(1000)
+	s.limit = 1 << 20
+	big := "[" + strings.Repeat("0,", 5_000) + "0]" // 10 kB, and far more decoded
+	for range 40 {
+		s.Add(event("Big", big), nil, nil)
+	}
+	if s.held > s.limit {
+		t.Errorf("the store holds %d bytes, over its %d", s.held, s.limit)
+	}
+	if n := s.Len(); n < 1 || n >= 40 {
+		t.Errorf("%d events held", n)
+	}
+	// One event over the size on its own is still kept.
+	one := New(10)
+	one.limit = 1 << 10
+	one.Add(event("Small", `{}`), nil, nil)
+	rec := one.Add(event("Huge", big), nil, nil)
+	got, _, _, _ := one.Find(Query{})
+	if len(got) != 1 || got[0].ID != rec.ID {
+		t.Errorf("held %d events", len(got))
+	}
+}
+
+// A question is answered from the events as they were when it was
+// asked, without holding up what arrives meanwhile.
+func TestFindDoesNotHoldTheStore(t *testing.T) {
+	s := New(4)
+	for range 4 {
+		s.Add(event("A", `{"n":1}`), nil, nil)
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for range 2000 {
+			s.Add(event("A", `{"n":1}`), nil, nil)
+		}
+	}()
+	for range 2000 {
+		if got, _, _, _ := s.Find(Query{Where: where(t, "data.n:1")}); len(got) == 0 || len(got) > 4 {
+			t.Fatalf("%d events", len(got))
+		}
+	}
+	<-done
 }
