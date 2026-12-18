@@ -5,9 +5,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"io"
 	"net"
 	"strings"
 	"testing"
+	"time"
 )
 
 // method is one method frame on channel 0.
@@ -56,6 +58,10 @@ func TestABrokersFrameSizeIsNotBelieved(t *testing.T) {
 		}
 		agreed <- binary.BigEndian.Uint32(ok.payload[6:])
 		_, _ = conn.Write([]byte{1, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF})
+		// Closing with evic's next frame unread resets the connection on
+		// Windows before evic has read the header, so read until it hangs up.
+		_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+		_, _ = io.Copy(io.Discard, br)
 	}()
 	a, err := New(Options{URL: ln.Addr().String(), Exchanges: []string{"x"}, Env: func(string) string { return "" }})
 	if err != nil {

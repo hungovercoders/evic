@@ -19,6 +19,7 @@ What changed in each release of evic, newest first. A release's notes on GitHub 
 
 ### Fixed
 
+- A release is signed as a Sigstore bundle, `checksums.txt.sigstore.json`, in place of a separate signature and certificate, which the cosign the release installs no longer writes: the first release would have stopped at its signing step. [Verifying a release](https://hungovercoders.github.io/evic/verifying/) is a new page on checking a download against it.
 - Closing the terminal stops evic as Ctrl-C does, so the EventBridge rule and SQS queue, or the SNS subscription, that it created are removed, where they used to be left behind.
 - A web page in a browser on the same machine can no longer reach evic. A request the browser marks as coming from another site is refused with `403` and the new code `forbidden`, so a page cannot plant an event; and on a loopback address evic answers only to an IP address, `localhost` or a name under `.localhost` or `.internal`, so a page whose name is made to resolve to `127.0.0.1` cannot read what evic heard. curl, apic and other clients are not affected.
 - What evic holds is bounded by size as well as by count: the buffer drops its oldest events once they come to more than about 256 MiB, a request may carry at most 64 `where` conditions (`bad-where` beyond that), and a question no longer holds up `/v1/health` or new events while it is answered. `POST /v1/ingest` answers `503` with `Retry-After` when evic is behind on what it was already sent, and a request sent too slowly, or a connection left idle, is closed.

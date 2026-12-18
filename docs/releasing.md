@@ -27,7 +27,10 @@ MCP registry cannot list a private image, so the first stable release's
 
 3. `release.yml` runs on the tag: it takes the version's section of
    `CHANGELOG.md` as the release notes (`task notes -- 0.1.0` prints it,
-   and fails when it is empty), then runs goreleaser.
+   and fails when it is empty), then runs goreleaser. It asks with
+   `scripts/notes.sh --release`, which also refuses a tag whose section
+   is not the changelog's newest, has no date, or is lower than a
+   version already tagged.
 
 ## What a release contains
 
@@ -37,8 +40,11 @@ MCP registry cannot list a private image, so the first stable release's
   pages. **The archive
   names are a contract**: `install.sh` and `install.ps1` build them from
   the version, the OS and the architecture.
-- `checksums.txt`, naming every archive with its SHA-256, and its keyless
-  cosign signature and certificate. One signature covers the release:
+- `checksums.txt`, naming every archive with its SHA-256, and
+  `checksums.txt.sigstore.json`, its keyless cosign signature as a
+  Sigstore bundle (the signature, the certificate and the transparency
+  log's proof in one file, which is what cosign 3 writes). The site's
+  `verifying.md` is how a user checks it. One signature covers the release:
   verify it, then verify an archive against the file it vouches for. The
   certificate's identity is `release.yml` at the tag's ref, which is why a
   release is always built from a tag and never from `main`.
