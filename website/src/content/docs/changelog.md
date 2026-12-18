@@ -10,6 +10,11 @@ What changed in each release of evic, newest first. A release's notes on GitHub 
 
 ## Unreleased
 
+### Security
+
+- A broker is no longer believed about how much evic should hold. A RabbitMQ broker that proposed a frame size of four gigabytes could crash evic before it had logged in, and a NATS server that claimed an absurd `max_payload` could do the same with one message: evic now agrees no more than its own frame size, and caps the payload at the 64 MiB a NATS server can be configured to. A Kafka response is read as it arrives and no larger than 64 MiB, one fetch hands over at most 100,000 records before it asks again, and an event's payload no longer keeps the whole batch it came in.
+- The AWS client does not follow a redirect, which would have carried the session token to wherever it pointed, refuses a region that is not a region's name, and says so when an answer is larger than the 32 MiB it reads, where it used to cut the answer at 8 MiB and fail to read it.
+
 ## 0.1.0-rc.1 - 2026-12-16
 
 ### Added

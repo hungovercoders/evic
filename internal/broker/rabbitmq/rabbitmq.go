@@ -303,7 +303,9 @@ func (a *Adapter) login() error {
 		return err
 	}
 	channels, frames, beat := r.short(), r.long(), r.short()
-	if frames == 0 {
+	// The broker proposes and a client may only go lower: evic never
+	// takes more than it would have asked for, whatever is proposed.
+	if frames == 0 || frames > defaultFrames {
 		frames = defaultFrames
 	}
 	if beat == 0 || beat > heartbeat {

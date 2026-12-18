@@ -32,6 +32,9 @@ const (
 	queued = 1024
 	// batch is the most Receive hands over at once.
 	batch = 100
+	// largestPayload is the most a NATS server can be configured to
+	// carry in one message; a server that claims more is not believed.
+	largestPayload = 64 << 20
 )
 
 // Options says where the server is and what to listen to.
@@ -261,10 +264,9 @@ func (a *Adapter) greet() (*bufio.Reader, int64, error) {
 		return nil, 0, err
 	}
 	_ = a.conn.SetDeadline(time.Time{})
-	limit := in.MaxPayload
-	if limit < 1<<20 {
-		limit = 1 << 20
-	}
+	// The server says how large a payload may be, and is believed only
+	// within the range a NATS server can be configured to.
+	limit := min(max(in.MaxPayload, 1<<20), largestPayload)
 	return br, 2 * limit, nil // headers travel on top of the payload
 }
 

@@ -36,8 +36,8 @@ var versions = map[int16]int16{
 }
 
 // frameLimit is the largest response evic will read: a fetch is asked
-// for far less, and a first batch larger than that still fits.
-const frameLimit = 256 << 20
+// for a quarter of it, and a first batch larger than that still fits.
+const frameLimit = 64 << 20
 
 var errShort = errors.New("the broker's answer is shorter than it says")
 
@@ -181,9 +181,14 @@ func (c *conn) call(api int16, body []byte, wait time.Duration) (*reader, error)
 	if size < 4 || size > frameLimit {
 		return nil, fmt.Errorf("the broker sent a response of %d bytes, which evic will not take", size)
 	}
-	raw := make([]byte, size)
-	if _, err := io.ReadFull(c.br, raw); err != nil {
+	// Read as it arrives: the size is the broker's word, and not one to
+	// allocate on before the bytes are there.
+	raw, err := io.ReadAll(io.LimitReader(c.br, int64(size)))
+	if err != nil {
 		return nil, err
+	}
+	if len(raw) != int(size) {
+		return nil, io.ErrUnexpectedEOF
 	}
 	r := &reader{b: raw}
 	if got := r.int32(); got != c.corr {

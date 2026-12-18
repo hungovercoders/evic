@@ -60,6 +60,10 @@ func Resolve(getenv func(string) string) (Settings, error) {
 	if s.Region == "" {
 		return Settings{}, errors.New("no AWS region: set AWS_REGION")
 	}
+	// The region becomes part of a hostname requests are signed for.
+	if strings.Trim(s.Region, "abcdefghijklmnopqrstuvwxyz0123456789-") != "" {
+		return Settings{}, errors.New("the AWS region is not a region's name: letters, digits and hyphens only")
+	}
 	everything := first(getenv("AWS_ENDPOINT_URL"), config["endpoint_url"])
 	endpoint := func(variable, service string) string {
 		return strings.TrimRight(first(getenv(variable), everything, regional(service, s.Region)), "/")
@@ -78,9 +82,14 @@ func regional(service, region string) string {
 }
 
 // httpClient trusts the CA bundle, if there is one, beside the system's
-// roots. The timeout outlasts the longest long poll.
+// roots. The timeout outlasts the longest long poll. A redirect is not
+// followed: AWS answers these calls where they are sent, and following
+// one would carry the session token to wherever it pointed.
 func (s Settings) httpClient() (*http.Client, error) {
-	client := &http.Client{Timeout: 2 * MaxWait * time.Second}
+	client := &http.Client{
+		Timeout:       2 * MaxWait * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
 	if s.CABundle == "" {
 		return client, nil
 	}
