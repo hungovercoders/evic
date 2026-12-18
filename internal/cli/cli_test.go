@@ -327,3 +327,52 @@ func TestAnEmptyBusFlagIsRefused(t *testing.T) {
 		}
 	}
 }
+
+// An event's type and id are its sender's words, and the log is a
+// terminal: neither may clear it or forge a line in it.
+func TestServeLogsAnEventsTextPlainly(t *testing.T) {
+	var out bytes.Buffer
+	a := New()
+	a.Stderr = &out
+	no := false
+	a.logEvent(store.Record{Event: envelope.Event{ID: "a\rb\nevic: forged", Type: "x\x1b]0;PWNED\x07\x1b[2J", Time: "t\x1b[0m"}, Valid: &no,
+		Errors: []contracts.Problem{{Path: "data\x1b[31m", Message: "bad\u009b0m"}}})
+	got := out.String()
+	if strings.ContainsAny(got, "\x1b\r\a\u009b") || strings.Count(got, "\n") != 1 {
+		t.Errorf("the log line: %q", got)
+	}
+}
+
+// A project someone else wrote can hold a link named events.http: init
+// does not write to wherever it points, forced or not.
+func TestInitDoesNotWriteThroughALink(t *testing.T) {
+	dir, elsewhere := t.TempDir(), filepath.Join(t.TempDir(), "victim")
+	link := filepath.Join(dir, EventsFile)
+	if err := os.Symlink(elsewhere, link); err != nil {
+		t.Skip("no symbolic links here:", err)
+	}
+	if code, _, stderr := run(t, "init", "--apic", "-C", dir); code != exitUsage || !strings.Contains(stderr, "already exists") {
+		t.Errorf("exit %d: %s", code, stderr)
+	}
+	if code, _, stderr := run(t, "init", "--apic", "-C", dir, "--force"); code != exitOK {
+		t.Errorf("--force: exit %d: %s", code, stderr)
+	}
+	if _, err := os.Stat(elsewhere); err == nil {
+		t.Error("the link's target was written")
+	}
+	if info, err := os.Lstat(link); err != nil || !info.Mode().IsRegular() {
+		t.Errorf("events.http is not a file of its own: %v", err)
+	}
+}
+
+func TestInitChecksTheURL(t *testing.T) {
+	for _, url := range []string{"http://localhost:4010\nDELETE http://example.com/", "localhost:4010", "ftp://localhost", "http://"} {
+		dir := t.TempDir()
+		if code, _, stderr := run(t, "init", "--apic", "-C", dir, "--url", url); code != exitUsage || !strings.Contains(stderr, "E") {
+			t.Errorf("%q: exit %d: %s", url, code, stderr)
+		}
+		if _, err := os.Stat(filepath.Join(dir, EventsFile)); err == nil {
+			t.Errorf("%q: the file was written", url)
+		}
+	}
+}

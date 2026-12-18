@@ -290,3 +290,24 @@ func TestLoopDrawsEventsAndKeys(t *testing.T) {
 		t.Fatal("the context did not end the loop")
 	}
 }
+
+// An event's own text cannot move the cursor, clear the screen or add a
+// line: the frame is as tall as the terminal whatever was heard.
+func TestAnEventsTextCannotDriveTheTerminal(t *testing.T) {
+	m := New(Info{URL: "http://127.0.0.1:4010"})
+	no := false
+	rec := record("a\rb\nevic: forged", "x\x1b]52;c;aGk=\x07\x1b[2J", `not json \x1b[2J`, &no,
+		contracts.Problem{Path: "data\x1b[31m", Message: "bad\u009b0m"})
+	rec.Source = "s\u202ecrs"
+	rec.Data = []byte("raw\x1b[2J\nsecond")
+	m.Update(Heard{Record: rec})
+	frame := m.View()
+	for _, r := range frame {
+		if r == '\x1b' || r == '\r' || r == '\a' || r == '\u009b' || r == '\u202e' {
+			t.Fatalf("the frame holds %q:\n%q", r, frame)
+		}
+	}
+	if got := strings.Count(frame, "\n") + 1; got != 24 {
+		t.Errorf("the frame is %d lines, want 24", got)
+	}
+}

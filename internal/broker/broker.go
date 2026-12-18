@@ -6,6 +6,8 @@ package broker
 
 import (
 	"context"
+	"net"
+	"strings"
 	"time"
 )
 
@@ -43,4 +45,37 @@ type Adapter interface {
 	// its own context, because the run's context is already cancelled
 	// when Ctrl-C arrives.
 	Close(ctx context.Context) error
+}
+
+// Cautioner is an adapter that may have something to say before it
+// listens: a way it was asked to connect that the user may not have
+// meant. The caution is one sentence, or "" when there is none.
+type Cautioner interface {
+	Caution() string
+}
+
+// Exposed reports whether what is sent to any of the hosts without TLS
+// could be read on the way: that is, whether one of them is another
+// machine. Each host may carry a port.
+func Exposed(hosts ...string) bool {
+	for _, host := range hosts {
+		if name, _, err := net.SplitHostPort(host); err == nil {
+			host = name
+		}
+		host = strings.Trim(host, "[]")
+		if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+			continue
+		}
+		if strings.EqualFold(host, "localhost") {
+			continue
+		}
+		return true
+	}
+	return false
+}
+
+// PlaintextCaution is the caution for credentials about to cross a
+// network unencrypted, and how to encrypt them.
+func PlaintextCaution(what, secure string) string {
+	return what + " will cross the network unencrypted, readable by anyone on the way: use " + secure
 }

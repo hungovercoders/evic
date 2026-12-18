@@ -108,7 +108,7 @@ func built(t *testing.T, schema string) string {
 		t.Fatal(err)
 	}
 	defs, _ := node["$defs"].(map[string]any)
-	out, err := json.Marshal(builder{defs: defs, within: map[string]bool{}}.build(node, depth))
+	out, err := json.Marshal(builder{defs: defs, within: map[string]bool{}, built: new(int)}.build(node, depth))
 	if err != nil {
 		t.Fatal(err)
 	}

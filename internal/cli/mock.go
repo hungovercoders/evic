@@ -12,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/hungovercoders/evic/internal/mock"
+	"github.com/hungovercoders/evic/internal/safetext"
 	"github.com/hungovercoders/evic/internal/store"
 )
 
@@ -156,5 +157,5 @@ func (a *App) mockTold(p mock.Published, err error) {
 		_ = json.NewEncoder(a.Stderr).Encode(map[string]any{"mock": "undelivered", "reason": problem})
 		return
 	}
-	fmt.Fprintf(a.Stderr, "%s %s\n", a.paint(red, "mock:"), strings.TrimSpace(problem))
+	fmt.Fprintf(a.Stderr, "%s %s\n", a.paint(red, "mock:"), safetext.Text(strings.TrimSpace(problem)))
 }

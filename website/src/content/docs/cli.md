@@ -195,6 +195,12 @@ wildcards.
 | CA certificate | `NATS_CA`: a PEM file, for a server whose certificate your machine does not already trust |
 
 TLS is used when the address says `tls://` or the server requires it.
+With `nats://` it is the server that says whether it does, before
+anything is encrypted, so someone between evic and the server can have
+the credentials sent in the clear: evic warns when credentials are about
+to go to another machine that way, and `tls://` refuses a server that
+does not encrypt. It warns likewise of a password sent to Kafka with
+`PLAIN` and no `tls://`, and to RabbitMQ over `amqp://`.
 evic never prints the address, so a password in it stays out of the logs.
 
 What a message becomes:

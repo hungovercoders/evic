@@ -60,7 +60,7 @@ func (s *Set) Example(eventType string, n int) (data json.RawMessage, ok bool) {
 		payload = given[((n%len(given))+len(given))%len(given)]
 	} else {
 		defs, _ := schema["$defs"].(map[string]any)
-		payload = builder{defs: defs, within: map[string]bool{}}.build(schema, depth)
+		payload = builder{defs: defs, within: map[string]bool{}, built: new(int)}.build(schema, depth)
 	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
@@ -75,12 +75,27 @@ type builder struct {
 	// within holds the references being built, so one that comes round
 	// to itself is seen.
 	within map[string]bool
+	// built counts the values made so far. A document is someone else's
+	// as often as not, and one whose schema asks for a million items,
+	// or holds itself through allOf, is not built past mostValues.
+	built *int
 }
+
+const (
+	// mostValues is how many values one payload is made of at the outside.
+	mostValues = 10_000
+	// longest is the longest array or string built to meet a minimum.
+	// A payload that needs more is reported as one evic cannot build.
+	longest = 1_000
+)
 
 func (b builder) build(node any, left int) any {
 	schema, ok := node.(map[string]any)
 	if !ok {
 		return map[string]any{} // true, or nothing: anything will do
+	}
+	if *b.built++; *b.built > mostValues {
+		return nil
 	}
 	schema, refs := b.resolve(schema)
 	if schema == nil {
@@ -280,7 +295,7 @@ func (b builder) object(schema map[string]any, left int) any {
 func (b builder) array(schema map[string]any, left int) any {
 	n := 1
 	if least, ok := float(schema["minItems"]); ok && least > 1 {
-		n = int(least)
+		n = int(min(least, longest))
 	}
 	if left <= 1 {
 		if least, _ := float(schema["minItems"]); least == 0 {
@@ -292,6 +307,9 @@ func (b builder) array(schema map[string]any, left int) any {
 	}
 	out := make([]any, 0, n)
 	for range n {
+		if *b.built > mostValues {
+			break
+		}
 		out = append(out, b.build(schema["items"], left-1))
 	}
 	return out
@@ -312,8 +330,8 @@ func text(schema map[string]any) string {
 		return formats[format]
 	}
 	out := "string"
-	if least, ok := float(schema["minLength"]); ok && int(least) > len(out) {
-		out += strings.Repeat("x", int(least)-len(out))
+	if least, ok := float(schema["minLength"]); ok && least > float64(len(out)) {
+		out += strings.Repeat("x", int(min(least, longest))-len(out))
 	}
 	if most, ok := float(schema["maxLength"]); ok && int(most) >= 0 && int(most) < len(out) {
 		out = out[:int(most)]

@@ -307,6 +307,16 @@ func (a *Adapter) read(br *bufio.Reader, limit int64) {
 	}
 }
 
+// Caution implements broker.Cautioner. On nats:// the server decides
+// whether the connection is encrypted, and says so before it is: the
+// user's credentials follow whatever answer comes back.
+func (a *Adapter) Caution() string {
+	if a.secure || (a.user == "" && a.pass == "" && a.token == "") || !broker.Exposed(a.host) {
+		return ""
+	}
+	return broker.PlaintextCaution("the NATS credentials", "tls://, which refuses a server that does not encrypt")
+}
+
 func (a *Adapter) write(s string) error {
 	a.writing.Lock()
 	defer a.writing.Unlock()

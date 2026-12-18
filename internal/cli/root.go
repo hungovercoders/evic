@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/hungovercoders/evic/internal/safetext"
 	"io"
 	"os"
 	"os/signal"
@@ -108,7 +109,7 @@ func (a *App) Run(args []string) int {
 			"code": entry.Code, "hint": entry.Hint, "docs": entry.Code.URL(),
 		})
 	} else {
-		fmt.Fprintln(a.Stderr, "evic: "+err.Error())
+		fmt.Fprintln(a.Stderr, "evic: "+safetext.Lines(err.Error()))
 		fmt.Fprintf(a.Stderr, "  %s (%s: %s)\n", entry.Hint, entry.Code, entry.Code.URL())
 	}
 	return entry.Exit
@@ -125,13 +126,14 @@ func isCobraUsage(err error) bool {
 	return false
 }
 
-// context is cancelled by Ctrl-C or SIGTERM, which is how a listening
-// command is asked to clean up and stop.
+// context is cancelled by Ctrl-C, SIGTERM or the terminal closing
+// (SIGHUP), which is how a listening command is asked to clean up and
+// stop.
 func (a *App) context() (context.Context, context.CancelFunc) {
 	if a.Context != nil {
 		return context.WithCancel(a.Context)
 	}
-	return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 }
 
 func (a *App) writeJSON(v any) error {

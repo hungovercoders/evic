@@ -24,6 +24,7 @@ import (
 	"github.com/hungovercoders/evic/internal/broker/webhook"
 	"github.com/hungovercoders/evic/internal/contracts"
 	"github.com/hungovercoders/evic/internal/envelope"
+	"github.com/hungovercoders/evic/internal/safetext"
 	"github.com/hungovercoders/evic/internal/server"
 	"github.com/hungovercoders/evic/internal/store"
 	"github.com/spf13/cobra"
@@ -172,7 +173,7 @@ func (a *App) sayLost(adapter string, err error) {
 		_ = json.NewEncoder(a.Stderr).Encode(map[string]any{"reconnecting": true, "adapter": adapter, "reason": err.Error()})
 		return
 	}
-	fmt.Fprintf(a.Stderr, "evic: %s: %v; reconnecting\n", adapter, err)
+	fmt.Fprintf(a.Stderr, "evic: %s: %s; reconnecting\n", adapter, safetext.Text(err.Error()))
 }
 
 func (a *App) sayBack(adapter string, away time.Duration, resumed bool) {
@@ -194,7 +195,7 @@ func (a *App) closeAdapter(adapter broker.Adapter) {
 	ctx, cancel := context.WithTimeout(context.Background(), closeTimeout)
 	defer cancel()
 	if err := adapter.Close(ctx); err != nil {
-		fmt.Fprintf(a.Stderr, "evic: cleaning up %s: %v\n", adapter.Name(), err)
+		fmt.Fprintf(a.Stderr, "evic: cleaning up %s: %s\n", adapter.Name(), safetext.Text(err.Error()))
 	}
 }
 
@@ -425,6 +426,13 @@ func (l listening) reconnectable() error {
 	return nil
 }
 
+// caution says what an adapter has to say before it listens.
+func (a *App) caution(adapter broker.Adapter) {
+	if c, ok := adapter.(broker.Cautioner); ok && c.Caution() != "" {
+		fmt.Fprintf(a.Stderr, "evic: warning: %s\n", c.Caution())
+	}
+}
+
 // listen opens the adapter, serves HTTP and pumps events until the
 // context ends (Ctrl-C) or something fails, then cleans up.
 func (a *App) listen(l listening) error {
@@ -435,13 +443,14 @@ func (a *App) listen(l listening) error {
 	if err != nil {
 		return err
 	}
+	a.caution(adapter)
 	ctx, stop := a.context()
 	defer stop()
 	if l.ctx != nil {
 		defer context.AfterFunc(l.ctx, stop)()
 	}
 	if l.skipped == nil {
-		l.skipped = func(err error) { fmt.Fprintf(a.Stderr, "skipped a message: %v\n", err) }
+		l.skipped = func(err error) { fmt.Fprintf(a.Stderr, "skipped a message: %s\n", safetext.Text(err.Error())) }
 	}
 	if l.lost == nil {
 		l.lost, l.back = a.sayLost, a.sayBack

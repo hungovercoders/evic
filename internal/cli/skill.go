@@ -82,7 +82,7 @@ unless --force is given: nothing is written if either directory has it.`,
 			var targets []string
 			for _, base := range SkillDirs {
 				target := filepath.Join(dir, base, name)
-				if _, err := os.Stat(target); err == nil && !force {
+				if _, err := os.Lstat(target); err == nil && !force {
 					return usagef(CodeSkill, "%s already exists: --force replaces it", target)
 				}
 				targets = append(targets, target)
@@ -94,7 +94,7 @@ unless --force is given: nothing is written if either directory has it.`,
 					if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil { //nolint:gosec // project directories, read by editors and agents
 						return failf(CodeWrite, "%w", err)
 					}
-					if err := os.WriteFile(file, []byte(skills.Files(name)[path]), 0o644); err != nil { //nolint:gosec // project files, read by editors and agents
+					if err := writeNew(file, []byte(skills.Files(name)[path]), true); err != nil {
 						return failf(CodeWrite, "%w", err)
 					}
 					written = append(written, file)
