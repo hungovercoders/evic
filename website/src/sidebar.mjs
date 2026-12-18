@@ -8,6 +8,7 @@ export const sidebar = [
 		label: 'Start',
 		items: [
 			{ label: 'Getting started', slug: 'getting-started' },
+			{ label: 'Terminal UI', slug: 'tui' },
 			{ label: 'Cheat sheet', slug: 'cheatsheet' },
 		],
 	},
@@ -44,6 +45,7 @@ export const sidebar = [
 			{ label: 'Changelog', slug: 'changelog' },
 			{ label: 'Questions', slug: 'faq' },
 			{ label: 'evic and the alternatives', slug: 'comparison' },
+			{ label: 'Licence', slug: 'licence' },
 			{ label: 'Privacy', slug: 'privacy' },
 			{
 				label: 'Architecture',
