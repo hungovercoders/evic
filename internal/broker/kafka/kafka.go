@@ -136,6 +136,17 @@ func New(o Options) (*Adapter, error) {
 }
 
 // seeds reads the list of brokers. One scheme holds for all of them.
+// Caution implements broker.Cautioner.
+func (a *Adapter) Caution() string {
+	if a.secure || a.mechanism == "" || !broker.Exposed(a.seeds...) {
+		return ""
+	}
+	if a.mechanism == plain {
+		return broker.PlaintextCaution("the Kafka password", "tls://host:port")
+	}
+	return ""
+}
+
 func seeds(list string) (addrs []string, secure bool, err error) {
 	schemes := map[string]bool{}
 	for _, entry := range strings.Split(list, ",") {

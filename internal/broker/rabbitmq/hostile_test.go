@@ -86,3 +86,21 @@ func FuzzReadFrame(f *testing.F) {
 		}
 	})
 }
+
+func TestCaution(t *testing.T) {
+	none := func(string) string { return "" }
+	for url, want := range map[string]bool{
+		"amqp://evic:secret@rabbit.example.com":  true,
+		"amqps://evic:secret@rabbit.example.com": false,
+		"amqp://evic:secret@127.0.0.1":           false,
+		"amqp://rabbit.example.com":              false, // guest, which is no secret
+	} {
+		a, err := New(Options{URL: url, Exchanges: []string{"x"}, Env: none})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := a.Caution() != ""; got != want {
+			t.Errorf("%s: caution %q", url, a.Caution())
+		}
+	}
+}

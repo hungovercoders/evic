@@ -273,6 +273,15 @@ func (a *Adapter) greet() error {
 
 // login is the connection's own handshake: who evic is, what the two
 // sides agree about frames and heartbeats, and the virtual host.
+// Caution implements broker.Cautioner. The broker's own guest account
+// is no secret; a password the user gave is.
+func (a *Adapter) Caution() string {
+	if a.secure || a.pass == "" || (a.user == "guest" && a.pass == "guest") || !broker.Exposed(a.host) {
+		return ""
+	}
+	return broker.PlaintextCaution("the RabbitMQ password", "amqps://")
+}
+
 func (a *Adapter) login() error {
 	if _, err := a.conn.Write([]byte(greeting)); err != nil {
 		return err

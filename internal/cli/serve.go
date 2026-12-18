@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/hungovercoders/evic/internal/safetext"
 	"github.com/hungovercoders/evic/internal/server"
 	"github.com/hungovercoders/evic/internal/store"
 )
@@ -141,10 +142,10 @@ func (a *App) logEvent(rec store.Record) {
 		if !*rec.Valid {
 			reasons := ""
 			for _, p := range rec.Errors {
-				reasons += fmt.Sprintf(" (%s: %s)", p.Path, p.Message)
+				reasons += fmt.Sprintf(" (%s: %s)", safetext.Text(p.Path), safetext.Text(p.Message))
 			}
 			verdict = a.paint(faint, " · ") + a.paint(red, "INVALID") + reasons
 		}
 	}
-	fmt.Fprintf(a.Stderr, "%s  %s  %s%s\n", a.paint(faint, rec.Time), a.paint(cyan, rec.Type), rec.ID, verdict)
+	fmt.Fprintf(a.Stderr, "%s  %s  %s%s\n", a.paint(faint, safetext.Text(rec.Time)), a.paint(cyan, safetext.Text(rec.Type)), safetext.Text(rec.ID), verdict)
 }

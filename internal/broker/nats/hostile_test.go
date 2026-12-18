@@ -58,3 +58,22 @@ func FuzzReadMessage(f *testing.F) {
 		}
 	})
 }
+
+func TestCaution(t *testing.T) {
+	none := func(string) string { return "" }
+	for url, want := range map[string]bool{
+		"nats://evic:secret@nats.example.com": true,
+		"nats://token@nats.example.com":       true,
+		"tls://evic:secret@nats.example.com":  false,
+		"nats://evic:secret@localhost":        false,
+		"nats://nats.example.com":             false,
+	} {
+		a, err := New(Options{URL: url, Env: none})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := a.Caution() != ""; got != want {
+			t.Errorf("%s: caution %q", url, a.Caution())
+		}
+	}
+}

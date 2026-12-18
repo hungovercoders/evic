@@ -106,3 +106,31 @@ func FuzzLZ4(f *testing.F) {
 		}
 	})
 }
+
+func TestCaution(t *testing.T) {
+	login := func(mechanism string) func(string) string {
+		return func(name string) string {
+			return map[string]string{"KAFKA_USERNAME": "evic", "KAFKA_PASSWORD": "secret", "KAFKA_SASL_MECHANISM": mechanism}[name]
+		}
+	}
+	for _, c := range []struct {
+		brokers string
+		env     func(string) string
+		want    bool
+	}{
+		{"kafka.example.com:9092", login("PLAIN"), true},
+		{"localhost:9092,kafka-2:9092", login(""), true}, // PLAIN is what a user with no mechanism gets
+		{"tls://kafka.example.com:9093", login("PLAIN"), false},
+		{"localhost:9092", login("PLAIN"), false},
+		{"kafka.example.com:9092", login("SCRAM-SHA-256"), false}, // the password is not sent
+		{"kafka.example.com:9092", noEnv, false},
+	} {
+		a, err := New(Options{Brokers: c.brokers, Topics: []string{"payments"}, Env: c.env})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := a.Caution() != ""; got != c.want {
+			t.Errorf("%s: caution %q", c.brokers, a.Caution())
+		}
+	}
+}

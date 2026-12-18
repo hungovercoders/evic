@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/hungovercoders/evic/internal/safetext"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -39,6 +40,9 @@ func fit(s string, w int) string {
 	if w <= 0 {
 		return ""
 	}
+	// Everything drawn passes through here, and much of it is an
+	// event's own text: nothing in it may move the cursor.
+	s = safetext.Text(s)
 	n := utf8.RuneCountInString(s)
 	if n <= w {
 		return s + strings.Repeat(" ", w-n)

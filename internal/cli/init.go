@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	neturl "net/url"
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode"
 
 	"github.com/spf13/cobra"
 )
@@ -51,13 +53,13 @@ phrases in your own words beside the ones it starts with.`,
 			if !apic {
 				return usagef(CodeInit, "say what to write: --apic writes events.http for an apic project")
 			}
-			path := filepath.Join(dir, EventsFile)
-			if _, err := os.Stat(path); err == nil && !force {
-				return usagef(CodeInit, "%s already exists: --force overwrites it", path)
-			} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
-				return failf(CodeWrite, "%w", err)
+			if err := checkURL(url); err != nil {
+				return err
 			}
-			if err := os.WriteFile(path, []byte(EventsHTTP(url)), 0o644); err != nil { //nolint:gosec // a project file, read by editors and apic
+			path := filepath.Join(dir, EventsFile)
+			if err := writeNew(path, []byte(EventsHTTP(url)), force); errors.Is(err, fs.ErrExist) {
+				return usagef(CodeInit, "%s already exists: --force overwrites it", path)
+			} else if err != nil {
 				return failf(CodeWrite, "%w", err)
 			}
 			if a.json {
@@ -73,4 +75,37 @@ phrases in your own words beside the ones it starts with.`,
 	cmd.Flags().StringVar(&url, "url", "http://"+DefaultAddr, "where evic serve listens, for the file's evicUrl")
 	cmd.Flags().BoolVar(&force, "force", false, "overwrite an existing events.http")
 	return cmd
+}
+
+// checkURL refuses a --url that is not the address of an evic: it is
+// written into a file of requests, where a line break would start
+// another request.
+func checkURL(raw string) error {
+	u, err := neturl.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" ||
+		strings.ContainsFunc(raw, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) {
+		return usagef(CodeInit, "--url: %q is not an http(s) address", raw)
+	}
+	return nil
+}
+
+// writeNew writes a project file that must not be there already, or
+// with force replaces whatever is. It does not write through a
+// symbolic link: a link named events.http in a project someone else
+// wrote would otherwise choose where the file went.
+func writeNew(path string, data []byte, force bool) error {
+	if force {
+		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644) //nolint:gosec // a project file, read by editors and apic
+	if err != nil {
+		return err
+	}
+	if _, err := f.Write(data); err != nil {
+		_ = f.Close()
+		return err
+	}
+	return f.Close()
 }
