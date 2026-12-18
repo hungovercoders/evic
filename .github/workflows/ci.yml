@@ -204,7 +204,7 @@ jobs:
           man -w evic-serve
           test -f /usr/share/bash-completion/completions/evic
           sudo dpkg -r evic
-          ! command -v evic
+          test ! -e /usr/bin/evic
       - name: rpm on Fedora
         run: |
           docker run --rm -v "$PWD/dist:/dist:ro" fedora:41 sh -c \
