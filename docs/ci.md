@@ -42,6 +42,16 @@ integration job.
   image from `examples/payments/compose.yaml`, which downloads AWS's
   package (some 300 MB). The script uses an `aws-emulator` on PATH in
   preference to Docker; `EVIC_EMULATOR` picks one.
+- The **image** job builds the release's `Dockerfile` for amd64 and
+  checks the image: it reports its version, runs as a user who is not
+  root, carries the TLS roots and the licences, and its default command
+  answers `/v1/health` on the published port.
+- The **packages** job runs the release's GoReleaser config as a
+  snapshot (nothing signed or published; `task snapshot` is the local
+  equivalent), then installs the deb on Ubuntu, the rpm on Fedora and
+  the apk on Alpine, and checks that all six packages are in the
+  checksums and that the Homebrew cask renders and installs only what
+  its archive contains. Both jobs pull base images from Docker Hub.
 - Actions are pinned to a commit, with the version beside it. The one
   exception is `hungovercoders/apic/setup-apic@v0` in the integration
   job: apic's own moving tag, so the test runs against its latest v0.

@@ -144,3 +144,84 @@ jobs:
       - run: go run ./scripts/integration
         env:
           EVIC_EMULATOR: compose
+
+  # The image release.yml publishes, built the same way from the same
+  # Dockerfile, so a broken image is found here and not on a tag.
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: |
+          mkdir -p ctx/linux/amd64
+          cp Dockerfile LICENSE ctx/
+          sh scripts/notices.sh ctx/THIRD_PARTY_NOTICES.md
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags "-s -w -X github.com/hungovercoders/evic/internal/cli.Version=ci" -o ctx/linux/amd64/evic ./cmd/evic
+          docker buildx build --load --platform linux/amd64 -t evic:ci ctx
+          docker run --rm evic:ci version | grep -F "evic ci"
+          # Not root, and the TLS roots and the licences are there.
+          test "$(docker inspect -f '{{.Config.User}}' evic:ci)" = "65534:65534"
+          docker create --name probe evic:ci >/dev/null
+          docker export probe | tar -t > files.txt
+          grep -x 'etc/ssl/certs/ca-certificates.crt' files.txt
+          for f in LICENSE THIRD_PARTY_NOTICES.md CA-CERTIFICATES.md; do grep -x "usr/share/doc/evic/$f" files.txt; done
+      # The default command is the server: it answers on the published port.
+      - run: |
+          docker run -d --name serve -p 4010:4010 evic:ci
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:4010/v1/health; then exit 0; fi
+            sleep 1
+          done
+          docker logs serve
+          exit 1
+
+  # The deb, rpm and apk, the archives and the Homebrew cask, built by the
+  # GoReleaser config a release uses and installed where each one belongs.
+  packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: "~> v2"
+          args: release --snapshot --clean --skip=sign,sbom,docker
+        env:
+          # The cask's template reads it; a snapshot pushes nothing.
+          HOMEBREW_TAP_GITHUB_TOKEN: ""
+      - name: deb on Ubuntu
+        run: |
+          sudo dpkg -i dist/evic_*_linux_amd64.deb
+          evic version
+          for f in LICENSE THIRD_PARTY_NOTICES.md README.md; do test -f "/usr/share/doc/evic/$f"; done
+          man -w evic
+          man -w evic-serve
+          test -f /usr/share/bash-completion/completions/evic
+          sudo dpkg -r evic
+          test ! -e /usr/bin/evic
+      - name: rpm on Fedora
+        run: |
+          docker run --rm -v "$PWD/dist:/dist:ro" fedora:41 sh -c \
+            'rpm -i /dist/evic_*_linux_amd64.rpm && evic version && rpm -ql evic | grep -q man1/evic.1'
+      - name: apk on Alpine
+        run: |
+          docker run --rm -v "$PWD/dist:/dist:ro" alpine:3.22 sh -c \
+            'apk add --no-network --allow-untrusted /dist/evic_*_linux_amd64.apk && evic version'
+      - name: Every package is in the checksums
+        run: test "$(grep -cE '\.(deb|rpm|apk)$' dist/checksums.txt)" -eq 6
+      - name: The Homebrew cask renders
+        run: |
+          ruby -c dist/homebrew/Casks/evic.rb
+          grep -q 'on_macos do' dist/homebrew/Casks/evic.rb
+          grep -q 'on_linux do' dist/homebrew/Casks/evic.rb
+          grep -q 'manpage "man/evic.1"' dist/homebrew/Casks/evic.rb
+          grep -q 'zsh_completion "completions/evic.zsh"' dist/homebrew/Casks/evic.rb
+          # What the cask installs is in the archive it downloads.
+          tar -tzf dist/evic_*_linux_amd64.tar.gz > archive.txt
+          for f in evic man/evic.1 completions/evic.zsh LICENSE THIRD_PARTY_NOTICES.md; do grep -x "$f" archive.txt; done
