@@ -17,6 +17,15 @@ updates:
       interval: weekly
     commit-message:
       prefix: "chore"
+  # The quality suite's browser tooling (Playwright, Lighthouse CI, axe)
+  # in the root package.json.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore"
   - package-ecosystem: npm
     directory: /website
     schedule:

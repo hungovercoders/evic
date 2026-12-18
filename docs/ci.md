@@ -64,6 +64,11 @@ integration job.
   [docs-site.md](docs-site.md).
 - `action-test.yml` runs `setup-evic` on each OS when a release is
   published.
+- `installers.yml` runs when `install.sh` or `install.ps1` changes: it
+  serves a build of the commit from a local mirror, installs from it
+  with each script, then tampers with the checksum and checks that the
+  script refuses and writes nothing. It needs no release, which
+  `action-test.yml` does.
 - Workflows declare `permissions: contents: read` at the top and widen
   only where a job needs it (`codeql.yml` for security-events,
   `release.yml` for the release upload and the signing identity).

@@ -45,6 +45,7 @@ export const sidebar = [
 			{ label: 'Changelog', slug: 'changelog' },
 			{ label: 'Questions', slug: 'faq' },
 			{ label: 'evic and the alternatives', slug: 'comparison' },
+			{ label: 'Verifying a release', slug: 'verifying' },
 			{ label: 'Licence', slug: 'licence' },
 			{ label: 'Privacy', slug: 'privacy' },
 			{

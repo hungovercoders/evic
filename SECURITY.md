@@ -22,6 +22,12 @@ You should get an acknowledgement within a week. evic is maintained by one
 person in their own time, so please read that as a genuine best effort
 rather than a service-level commitment.
 
+## Verifying a release
+
+Every release is signed, and each archive ships an SBOM. Checking a
+download before you trust it is documented in
+[verifying a release](https://hungovercoders.github.io/evic/verifying/).
+
 ## Scope
 
 In scope, and the areas most worth looking at:

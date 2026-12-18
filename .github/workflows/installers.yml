@@ -1,0 +1,96 @@
+name: installers
+# install.sh and install.ps1 against a mirror serving a build of this
+# commit, so a change to either is tested before a release exists; then
+# with a tampered checksum, which must refuse and install nothing.
+# action-test.yml covers the released archives, once there is a release.
+on:
+  pull_request:
+    paths: [install.sh, install.ps1, .github/workflows/installers.yml]
+  push:
+    branches: [main]
+    paths: [install.sh, install.ps1, .github/workflows/installers.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  install-sh-mirror:
+    runs-on: ubuntu-latest
+    env:
+      EVIC_DOWNLOAD_BASE: http://127.0.0.1:8765
+      EVIC_VERSION: v0.0.0-ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: A release, laid out as <base>/<tag>/<file>
+        run: |
+          rel=mirror/v0.0.0-ci
+          mkdir -p "$rel" stage
+          go build -ldflags "-X github.com/hungovercoders/evic/internal/cli.Version=0.0.0-ci" -o stage/evic ./cmd/evic
+          cp README.md LICENSE stage/
+          tar -czf "$rel/evic_0.0.0-ci_linux_amd64.tar.gz" -C stage evic README.md LICENSE
+          (cd "$rel" && sha256sum evic_0.0.0-ci_linux_amd64.tar.gz > checksums.txt)
+          (cd mirror && python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
+          sleep 2
+      - name: Installs and runs
+        run: |
+          EVIC_INSTALL_DIR="$RUNNER_TEMP/good" sh install.sh
+          "$RUNNER_TEMP/good/evic" version | grep -F "evic 0.0.0-ci"
+      - name: Refuses a tampered checksum
+        run: |
+          printf '%064d  evic_0.0.0-ci_linux_amd64.tar.gz\n' 0 > mirror/v0.0.0-ci/checksums.txt
+          if EVIC_INSTALL_DIR="$RUNNER_TEMP/bad" sh install.sh; then
+            echo "::error::installed despite a checksum mismatch"; exit 1
+          fi
+          test ! -e "$RUNNER_TEMP/bad/evic"
+      - name: Refuses when the checksums name no such archive
+        run: |
+          : > mirror/v0.0.0-ci/checksums.txt
+          if EVIC_INSTALL_DIR="$RUNNER_TEMP/none" sh install.sh; then
+            echo "::error::installed with no checksum to check against"; exit 1
+          fi
+          test ! -e "$RUNNER_TEMP/none/evic"
+
+  install-ps1-mirror:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: A release, laid out as <base>/<tag>/<file>
+        run: |
+          $rel = New-Item -ItemType Directory -Force mirror\v0.0.0-ci
+          go build -ldflags "-X github.com/hungovercoders/evic/internal/cli.Version=0.0.0-ci" -o evic.exe ./cmd/evic
+          Compress-Archive -Path evic.exe, README.md, LICENSE -DestinationPath "$rel\evic_0.0.0-ci_windows_amd64.zip"
+          $hash = (Get-FileHash -Algorithm SHA256 "$rel\evic_0.0.0-ci_windows_amd64.zip").Hash.ToLower()
+          Set-Content -LiteralPath "$rel\checksums.txt" -Value "$hash  evic_0.0.0-ci_windows_amd64.zip" -NoNewline
+          Start-Process python -ArgumentList '-m', 'http.server', '8765', '--bind', '127.0.0.1' -WorkingDirectory mirror
+          Start-Sleep -Seconds 2
+      - name: Installs and runs
+        env:
+          EVIC_DOWNLOAD_BASE: http://127.0.0.1:8765
+          EVIC_VERSION: 0.0.0-ci
+          EVIC_NO_MODIFY_PATH: "1"
+        run: |
+          $env:EVIC_INSTALL_DIR = "$env:RUNNER_TEMP\good"
+          .\install.ps1
+          $out = (& "$env:EVIC_INSTALL_DIR\evic.exe" version) -join "`n"
+          if ($out -notmatch 'evic 0\.0\.0-ci') { throw "wrong version installed: $out" }
+      - name: Refuses a tampered checksum
+        env:
+          EVIC_DOWNLOAD_BASE: http://127.0.0.1:8765
+          EVIC_VERSION: v0.0.0-ci
+          EVIC_NO_MODIFY_PATH: "1"
+        run: |
+          Set-Content -LiteralPath mirror\v0.0.0-ci\checksums.txt -Value ("0" * 64 + "  evic_0.0.0-ci_windows_amd64.zip") -NoNewline
+          $env:EVIC_INSTALL_DIR = "$env:RUNNER_TEMP\bad"
+          $failed = $false
+          try { .\install.ps1 } catch { $failed = $true; Write-Host "refused: $_" }
+          if (-not $failed) { throw 'installed despite a checksum mismatch' }
+          if (Test-Path "$env:EVIC_INSTALL_DIR\evic.exe") { throw 'evic.exe was written anyway' }
