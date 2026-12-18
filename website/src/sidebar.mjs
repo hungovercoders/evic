@@ -8,14 +8,12 @@ export const sidebar = [
 		label: 'Start',
 		items: [
 			{ label: 'Getting started', slug: 'getting-started' },
-			{ label: 'Cookbook', slug: 'cookbook' },
 			{ label: 'Cheat sheet', slug: 'cheatsheet' },
-			{ label: 'Questions', slug: 'faq' },
-			{ label: 'evic and the alternatives', slug: 'comparison' },
 		],
 	},
 	{
 		label: 'Learn',
+		collapsed: true,
 		items: [
 			{ label: 'From zero to evic', slug: 'learn' },
 			{ label: '1. What evic is', slug: 'learn/01-what-is-evic' },
@@ -29,15 +27,23 @@ export const sidebar = [
 		],
 	},
 	{
-		label: 'Reference',
+		label: 'Guides',
 		items: [
 			{ label: 'The HTTP API', slug: 'http-api' },
 			{ label: 'The where syntax', slug: 'where' },
 			{ label: 'Validation', slug: 'validation' },
+			{ label: 'Cookbook', slug: 'cookbook' },
+			{ label: 'For agents and scripts', slug: 'agents' },
+		],
+	},
+	{
+		label: 'Reference',
+		items: [
 			{ label: 'Commands', slug: 'cli' },
 			{ label: 'Errors', slug: 'errors' },
-			{ label: 'For agents and scripts', slug: 'agents' },
 			{ label: 'Changelog', slug: 'changelog' },
+			{ label: 'Questions', slug: 'faq' },
+			{ label: 'evic and the alternatives', slug: 'comparison' },
 			{ label: 'Privacy', slug: 'privacy' },
 			{
 				label: 'Architecture',
