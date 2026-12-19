@@ -47,6 +47,7 @@ major version a change here may only add.
 | `evic skill install [name] --json` | `{"name": "evic", "skills": ["evic", "event-design", "event-security"], "written": ["…"]}`: `skills` is what was installed, every skill or the one named | nothing |
 | `evic version --json` | `{"version": "…"}` | nothing |
 | `evic mcp` | The protocol, which is JSON already | nothing |
+| `evic mcp --http … --json` | `{"listening": "http://…/mcp", "auth": "none"}` once it is listening; `auth` is `bearer` when a token is wanted. The protocol itself is on that address | nothing |
 | `evic mcp install --json` | `{"written": ["…/.mcp.json"], "unchanged": []}` | nothing |
 
 `adapter` is `webhook`, `eventbridge`, `sns`, `nats`, `kafka` or `rabbitmq`.
@@ -111,6 +112,11 @@ tool error carrying evic's own error body, so the agent can correct it
 and call again. [The commands](cli.md#evic-mcp) has the tools' arguments.
 `evic mcp install` adds the server to `.mcp.json`, where Claude Code and
 other clients find it, and keeps the other servers there.
+
+For an agent that is not on this machine, `evic mcp --http host:port`
+serves the same tools over HTTP at `/mcp`. Off a loopback address it
+must be given a bearer token, in `--token` or `EVIC_MCP_TOKEN`;
+[the commands](cli.md#over-http) has the rest.
 
 A client that installs servers from a catalogue finds evic in the
 [MCP registry](https://registry.modelcontextprotocol.io/) as

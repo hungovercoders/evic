@@ -35,6 +35,7 @@ evic init --apic                             # write events.http into an apic pr
 evic init --agents                           # the Agent Skills and .mcp.json, for AI agents
 evic mcp                                     # the same questions, as tools for an AI agent
 evic mcp install                             # register that server in the project's .mcp.json
+evic mcp --http 127.0.0.1:4020               # the same tools over HTTP, at /mcp; --token off this machine
 evic skill install                           # brief an AI agent on evic, in this project
 evic version --json
 ```

@@ -10,7 +10,7 @@ contracts a change is checked against.
 | --- | --- | --- |
 | `cmd/evic` | `main`: calls `cli.Main` | `cli` |
 | `internal/cli` | The commands, flags, exit codes, the error catalogue (`errors.go`) and what is printed; the listen loop `serve` and `tail` share (`listen.go`) | everything below |
-| `internal/mcp` | A Model Context Protocol server over stdio: `initialize`, `tools/list`, `tools/call`. No SDK | nothing of evic's |
+| `internal/mcp` | A Model Context Protocol server over stdio or streamable HTTP: `initialize`, `tools/list`, `tools/call`. No SDK | nothing of evic's |
 | `skills` | The Agent Skills `evic skill` prints and installs, embedded: `evic`, `event-design` and `event-security` | nothing of evic's |
 | `internal/demo` | `evic demo`: a made-up payments service's contract, and the publisher that posts its story to the running evic's own `/v1/ingest` | `contracts` |
 | `internal/mock` | `evic mock`: an event for each message of the contracts (`contracts.Example`), posted to the running evic's own `/v1/ingest` and to a consumer, and the `/v1/mock` route that asks for one | `contracts`, `server` |
