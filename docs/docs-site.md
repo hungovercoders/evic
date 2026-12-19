@@ -37,8 +37,9 @@ that depend on it, and how it is built and published.
   renders them; `plugins/remark-doc-links.mjs` turns that into the URL
   the site serves. `scripts/skilldocs` relies on the `.md` form. A link
   to anything outside the site is a full URL.
-- `robots.txt` and `llms.txt` are generated under `src/pages/`, so
-  neither can drift from the pages.
+- `robots.txt`, `llms.txt` and `llms-full.txt` (every page in one
+  Markdown document) are generated under `src/pages/`, the last two
+  from `src/llms.ts`, so none can drift from the pages.
 - `starlight-links-validator` fails the build on a broken internal link
   or anchor.
 - `src/routeData.ts` adds the share tags Starlight does not write

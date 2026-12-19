@@ -150,7 +150,22 @@ the two answers of `/v1/mock`. They are
 generated from the types evic serialises, and a test fails when they
 drift.
 
-## `llms.txt`
+## Reading these docs as an agent
 
-[`llms.txt`](https://hungovercoders.github.io/evic/llms.txt) is a map of
-this site for an assistant, generated from the pages themselves.
+Every page here is also served as plain text, generated from the pages
+themselves, so an agent can read the documentation without parsing HTML:
+
+- [`llms.txt`](https://hungovercoders.github.io/evic/llms.txt) lists
+  every page with a one-line summary, in reading order. Fetch it first
+  and follow only the links the task needs.
+- [`llms-full.txt`](https://hungovercoders.github.io/evic/llms-full.txt)
+  is every page in one Markdown document, for an agent that would
+  rather load the whole manual once.
+
+Inside a project, `evic skill` prints the same briefing the Agent Skill
+installs, and `evic <command> --help` is always right for the binary on
+the machine, whichever version of the docs the agent read. `evic
+version --json` names that binary's release, and the
+[changelog](changelog.md) says what each release added or changed, so
+an agent can tell whether a command the docs describe is in the binary
+it has.
