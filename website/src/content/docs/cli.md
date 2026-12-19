@@ -780,6 +780,7 @@ of it, and the names of the skills evic carries:
 | --- | --- |
 | `evic` (when no name is given) | Working with events through evic: the mark, act, ask loop and what the answers mean |
 | `event-design` | Designing events and their AsyncAPI document, each decision with the evic check that proves it |
+| `event-security` | Securing events: what must not be in a payload, who may publish and subscribe, signed webhooks, replays, poison messages and keeping evic off production |
 
 `install` writes every skill, or the one named, into
 `.claude/skills/<name>` and `.agents/skills/<name>` of the project,
@@ -917,7 +918,7 @@ evic serve [flags]
 
 ### `evic skill`
 
-Print an Agent Skill that briefs an AI agent on evic or on designing events.
+Print an Agent Skill that briefs an AI agent on evic, or on designing or securing events.
 
 ```sh
 evic skill [name]

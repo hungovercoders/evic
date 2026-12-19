@@ -13,7 +13,7 @@
 // Each project is a temporary directory outside the repository, so the
 // agent sees no AGENTS.md, CLAUDE.md or skills/ of evic's own and the
 // baseline is a true one. For the evic skill the baseline has no skill at
-// all; for event-design it has the evic skill, so the lift measured is
+// all; for the others it has the evic skill, so the lift measured is
 // the knowledge skill's own rather than knowing how to run evic. The
 // transcript, the score and the verify output are copied to
 // bin/agent-eval/<eval>-<variant>-<run>/ and the scores to

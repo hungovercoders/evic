@@ -43,8 +43,8 @@ major version a change here may only add.
 | `evic check --format sarif` | A SARIF 2.1.0 log: `runs[0].results`, each with `ruleId`, `level`, `message.text` and a location, and `runs[0].tool.driver.rules` | The error as text when not `ok` |
 | `evic init --apic --json` | `{"written": ["…/events.http"], "skipped": []}` | nothing |
 | `evic init --agents --json` | `{"written": ["…"], "skipped": ["…"]}`: the files written, and the installed skills and unchanged `.mcp.json` it kept | nothing |
-| `evic skill [name] --json` | `{"name": "evic", "files": {"SKILL.md": "…", "references/cheatsheet.md": "…"}, "skills": ["evic", "event-design"]}`: the files of the skill named (`evic` when none is), and every skill evic carries | nothing |
-| `evic skill install [name] --json` | `{"name": "evic", "skills": ["evic", "event-design"], "written": ["…"]}`: `skills` is what was installed, every skill or the one named | nothing |
+| `evic skill [name] --json` | `{"name": "evic", "files": {"SKILL.md": "…", "references/cheatsheet.md": "…"}, "skills": ["evic", "event-design", "event-security"]}`: the files of the skill named (`evic` when none is), and every skill evic carries | nothing |
+| `evic skill install [name] --json` | `{"name": "evic", "skills": ["evic", "event-design", "event-security"], "written": ["…"]}`: `skills` is what was installed, every skill or the one named | nothing |
 | `evic version --json` | `{"version": "…"}` | nothing |
 | `evic mcp` | The protocol, which is JSON already | nothing |
 | `evic mcp install --json` | `{"written": ["…/.mcp.json"], "unchanged": []}` | nothing |
@@ -121,20 +121,21 @@ asks the `evic serve` on the machine Docker runs on.
 ## The Agent Skills
 
 ```sh
-evic init --agents                 # both skills and the MCP server, in one command
-evic skill install                 # both, into .claude/skills and .agents/skills
+evic init --agents                 # the skills and the MCP server, in one command
+evic skill install                 # all of them, into .claude/skills and .agents/skills
 evic skill install event-design    # or one of them
 ```
 
-evic carries two [Agent Skills](https://agentskills.io/), compiled into
+evic carries three [Agent Skills](https://agentskills.io/), compiled into
 the binary so they match the evic that printed them:
 
 | Skill | Briefs an agent on |
 | --- | --- |
 | `evic` | Asking evic about events: the mark, act, ask loop, what `count` of `0` means straight after an action, why `valid: null` is not a pass, and how to get events to evic |
 | `event-design` | Designing the events themselves: names and types, thin and full payloads, the envelope, duplicates and order, breaking changes, and the AsyncAPI document, each with the `evic check`, `evic mock` or question that proves it |
+| `event-security` | Securing them: what must never be in a payload and how the contract refuses it, who may publish and subscribe, signed webhooks, replays and duplicates as attacks, poison messages and dead-letter queues, and keeping a test tool such as evic away from production |
 
-`evic skill` prints the first and `evic skill event-design` the second.
+`evic skill` prints the first and `evic skill <name>` the others.
 Each has tasks an agent is set with and without it, to measure what the
 briefing changes; they are in
 [`skills/`](https://github.com/hungovercoders/evic/tree/main/skills)

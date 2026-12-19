@@ -19,20 +19,22 @@ var SkillDirs = []string{filepath.Join(".claude", "skills"), filepath.Join(".age
 func (a *App) skillCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "skill [name]",
-		Short: "Print an Agent Skill that briefs an AI agent on evic or on designing events",
+		Short: "Print an Agent Skill that briefs an AI agent on evic, or on designing or securing events",
 		Long: `skill prints SKILL.md of the evic skill, the briefing an AI agent reads
 before working with events: the mark, act, ask loop, what count, absent and
 valid mean, where events come from, the phrases events.http gives a feature
-and the error codes to branch on. "evic skill event-design" prints the
-other skill of the pack: how to name, shape and version events and write
-the AsyncAPI document evic checks them against. Both are compiled into the
-binary.
+and the error codes to branch on. The pack has two more, printed by name:
+event-design, on how to name, shape and version events and write the
+AsyncAPI document evic checks them against, and event-security, on what
+must not be in an event and who may publish, read and replay one. All are
+compiled into the binary.
 
 An agent that can run commands can read one with "evic skill"; "evic skill
 install" writes the pack into the project so agents that load skills find
 it on their own.`,
 		Example: `  evic skill                  # print SKILL.md of the evic skill
   evic skill event-design     # print the event design skill
+  evic skill event-security   # and the event security skill
   evic skill --json           # every file of the skill, and the names of the pack
   evic skill install          # the pack, into .claude/skills and .agents/skills of this directory
   evic skill install evic     # one skill of it
