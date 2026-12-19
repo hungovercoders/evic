@@ -26,6 +26,7 @@ const (
 	CodeTerminal  Code = "E109"
 	CodeRabbitMQ  Code = "E110"
 	CodeSNS       Code = "E111"
+	CodeMCP       Code = "E112"
 	CodeFailure   Code = "E200"
 	CodeAWS       Code = "E201"
 	CodeOpen      Code = "E202"
@@ -77,11 +78,14 @@ var Catalogue = []Entry{
 		"Give --pattern a file holding one JSON object, an EventBridge event pattern, together with --bus (or the bus's name, to evic tail).",
 		"`--pattern` was given without a bus to filter, names a file that cannot be read, or the file is not a JSON object. evic checks no more than that before it starts; whether EventBridge accepts the pattern is [E202](#e202)."},
 	{CodeInit, exitUsage, "nothing written",
-		"Say what to write (evic init --apic), and pass --force to replace a file that is already there.",
+		"Say what to write (evic init --apic, or evic init --agents), and pass --force to replace a file that is already there.",
 		"`evic init` was given nothing to write, or the file it would write already exists. evic never overwrites a file unless told to: `events.http` is yours to edit once written."},
 	{CodeSkill, exitUsage, "skill cannot be installed",
 		"evic skill --json lists the skills evic carries; pass --force to replace an installed one.",
 		"`evic skill` or `evic skill install` was asked for a skill evic does not carry, or the skill is already installed in the directory and `--force` was not given."},
+	{CodeMCP, exitUsage, "MCP configuration cannot be written",
+		"Mend or move the file the message names, or name another under the project with --to.",
+		"`evic mcp install`, or `evic init`, found an MCP configuration it will not rewrite: the file is not a JSON object, its `mcpServers` is not one, it is a symbolic link, or `--to` names a file outside the project. evic keeps the other servers in the file, so it has to be able to read them."},
 	{CodeNATS, exitUsage, "NATS server or subject cannot be used",
 		"Give --nats an address such as nats://localhost:4222, and --subject a NATS subject such as payments.> with it.",
 		"`--nats` is not an address evic can use (`nats://host:port` or `tls://host:port`, with an optional `user:password@` or `token@` before the host), `--subject` is not a NATS subject or was given without `--nats`, `--nats` was given together with a bus, or the file `NATS_CA` names cannot be read. Nothing has been connected to when this is reported; a server that cannot be reached or refuses evic is [E202](#e202). See [listening on NATS](cli.md#listening-on-nats)."},

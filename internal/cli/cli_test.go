@@ -221,9 +221,133 @@ func TestInitApic(t *testing.T) {
 		t.Errorf("a second init: exit %d %s, want 2 and a mention of --force", code, stderr)
 	}
 	code, stdout, _ = run(t, "init", "--apic", "-C", dir, "--force", "--json")
-	var out struct{ Written []string }
-	if code != exitOK || json.Unmarshal([]byte(stdout), &out) != nil || len(out.Written) != 1 || out.Written[0] != path {
+	var out struct {
+		Written []string
+		Skipped []string
+	}
+	if code != exitOK || json.Unmarshal([]byte(stdout), &out) != nil || len(out.Written) != 1 || out.Written[0] != path || out.Skipped == nil {
 		t.Errorf("--force --json: exit %d %s", code, stdout)
+	}
+	// --apic writes that one file: the agents' part is asked for.
+	for _, name := range []string{".claude", ".agents", MCPConfigFile} {
+		if _, err := os.Lstat(filepath.Join(dir, name)); err == nil {
+			t.Errorf("init --apic wrote %s", name)
+		}
+	}
+}
+
+// init --agents is skill install and mcp install in one, and gentler
+// than either: what is there already is kept, not refused.
+func TestInitAgents(t *testing.T) {
+	dir := t.TempDir()
+	mine := filepath.Join(dir, ".claude", "skills", "evic", "SKILL.md")
+	if err := os.MkdirAll(filepath.Dir(mine), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.WriteFile(mine, []byte("edited"), 0o600)
+	_ = os.WriteFile(filepath.Join(dir, MCPConfigFile), []byte(`{"mcpServers": {"other": {"command": "x"}}, "note": 1}`), 0o600)
+
+	code, stdout, stderr := run(t, "init", "--agents", "-C", dir, "--url", "http://127.0.0.1:4011", "--json")
+	var out struct{ Written, Skipped []string }
+	if code != exitOK || json.Unmarshal([]byte(stdout), &out) != nil {
+		t.Fatalf("exit %d %s %s", code, stdout, stderr)
+	}
+	if got, _ := os.ReadFile(mine); string(got) != "edited" {
+		t.Error("init --agents overwrote an installed skill")
+	}
+	if len(out.Skipped) != 2 || !strings.Contains(strings.Join(out.Skipped, " "), filepath.Join(".agents", "skills", "evic")) {
+		t.Errorf("skipped: %v", out.Skipped)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".agents", "skills", "event-design", "SKILL.md")); err != nil {
+		t.Errorf("the other skill: %v", err)
+	}
+	var config struct {
+		Note       int
+		McpServers map[string]struct {
+			Command string
+			Args    []string
+		}
+	}
+	raw, _ := os.ReadFile(filepath.Join(dir, MCPConfigFile))
+	if err := json.Unmarshal(raw, &config); err != nil {
+		t.Fatal(err)
+	}
+	if config.Note != 1 || config.McpServers["other"].Command != "x" || strings.Join(config.McpServers["evic"].Args, " ") != "mcp --url http://127.0.0.1:4011" {
+		t.Errorf(".mcp.json: %s", raw)
+	}
+	if _, err := os.Lstat(filepath.Join(dir, EventsFile)); err == nil {
+		t.Error("init --agents wrote events.http")
+	}
+
+	// Each half can be left out, and --force replaces a skill.
+	only := t.TempDir()
+	if code, _, stderr := run(t, "init", "--agents", "--no-mcp", "-C", only); code != exitOK {
+		t.Fatalf("--no-mcp: exit %d %s", code, stderr)
+	}
+	if _, err := os.Lstat(filepath.Join(only, MCPConfigFile)); err == nil {
+		t.Error("--no-mcp wrote .mcp.json")
+	}
+	if code, _, _ := run(t, "init", "--agents", "--no-skill", "-C", only); code != exitOK {
+		t.Fatal("--no-skill")
+	}
+	if code, _, _ := run(t, "init", "--agents", "--force", "-C", dir); code != exitOK {
+		t.Fatal("--force")
+	}
+	if got, _ := os.ReadFile(mine); string(got) == "edited" {
+		t.Error("--force did not replace the skill")
+	}
+}
+
+func TestMCPInstall(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, MCPConfigFile)
+	code, stdout, stderr := run(t, "mcp", "install", dir)
+	if code != exitOK || !strings.Contains(stdout, "wrote "+path) {
+		t.Fatalf("exit %d %s %s", code, stdout, stderr)
+	}
+	raw, _ := os.ReadFile(path)
+	if !strings.Contains(string(raw), `"command": "evic"`) || strings.Contains(string(raw), "--url") {
+		t.Errorf("the default entry: %s", raw)
+	}
+	// The same again changes nothing; another address replaces the entry.
+	code, stdout, _ = run(t, "mcp", "install", dir, "--json")
+	var out struct{ Written, Unchanged []string }
+	if code != exitOK || json.Unmarshal([]byte(stdout), &out) != nil || len(out.Written) != 0 || len(out.Unchanged) != 1 || out.Written == nil {
+		t.Errorf("a second install: exit %d %s", code, stdout)
+	}
+	if code, _, _ := run(t, "mcp", "install", dir, "--url", "http://127.0.0.1:4011", "--to", MCPConfigFile, "--to", filepath.Join(".cursor", "mcp.json")); code != exitOK {
+		t.Fatal("--to")
+	}
+	for _, f := range []string{path, filepath.Join(dir, ".cursor", "mcp.json")} {
+		if raw, _ := os.ReadFile(f); !strings.Contains(string(raw), "http://127.0.0.1:4011") {
+			t.Errorf("%s: %s", f, raw)
+		}
+	}
+	// What it will not rewrite: a file that is not an object, one outside
+	// the project, a link, and an address that is not one.
+	_ = os.WriteFile(filepath.Join(dir, "list.json"), []byte("[]"), 0o600)
+	_ = os.WriteFile(filepath.Join(dir, "servers.json"), []byte(`{"mcpServers": []}`), 0o600)
+	for name, args := range map[string][]string{
+		"not an object":      {"mcp", "install", dir, "--to", "list.json"},
+		"servers not object": {"mcp", "install", dir, "--to", "servers.json"},
+		"outside":            {"mcp", "install", dir, "--to", filepath.Join("..", "x.json")},
+		"a bad address":      {"mcp", "install", dir, "--url", "nope"},
+	} {
+		if code, _, stderr := run(t, args...); code != exitUsage {
+			t.Errorf("%s: exit %d %s", name, code, stderr)
+		}
+	}
+	outside := filepath.Join(t.TempDir(), "theirs.json")
+	_ = os.WriteFile(outside, []byte("{}"), 0o600)
+	link := filepath.Join(dir, "link.json")
+	if err := os.Symlink(outside, link); err != nil {
+		t.Skipf("this system does not allow symlinks: %v", err)
+	}
+	if code, _, stderr := run(t, "mcp", "install", dir, "--to", "link.json"); code != exitUsage || !strings.Contains(stderr, "link") {
+		t.Errorf("a link: exit %d %s", code, stderr)
+	}
+	if got, _ := os.ReadFile(outside); string(got) != "{}" {
+		t.Error("install wrote through a link")
 	}
 }
 

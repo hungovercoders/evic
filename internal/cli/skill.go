@@ -93,18 +93,9 @@ written if any of the directories is there already.`,
 			if err != nil {
 				return err
 			}
-			var written []string
-			for _, t := range targets {
-				for _, path := range skills.Paths(t.skill) {
-					file := filepath.Join(t.dir, filepath.FromSlash(path))
-					if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil { //nolint:gosec // project directories, read by editors and agents
-						return failf(CodeWrite, "%w", err)
-					}
-					if err := writeNew(file, []byte(skills.Files(t.skill)[path]), true); err != nil {
-						return failf(CodeWrite, "%w", err)
-					}
-					written = append(written, file)
-				}
+			written, err := writeSkills(targets)
+			if err != nil {
+				return err
 			}
 			if a.json {
 				return a.writeJSON(map[string]any{"name": name, "skills": install, "written": written})
@@ -138,4 +129,23 @@ func skillTargets(dir string, names []string, force bool) ([]skillTarget, error)
 		}
 	}
 	return targets, nil
+}
+
+// writeSkills writes each target's skill into its directory and lists
+// the files.
+func writeSkills(targets []skillTarget) ([]string, error) {
+	var written []string
+	for _, t := range targets {
+		for _, path := range skills.Paths(t.skill) {
+			file := filepath.Join(t.dir, filepath.FromSlash(path))
+			if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil { //nolint:gosec // project directories, read by editors and agents
+				return nil, failf(CodeWrite, "%w", err)
+			}
+			if err := writeNew(file, []byte(skills.Files(t.skill)[path]), true); err != nil {
+				return nil, failf(CodeWrite, "%w", err)
+			}
+			written = append(written, file)
+		}
+	}
+	return written, nil
 }

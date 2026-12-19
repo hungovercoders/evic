@@ -12,6 +12,8 @@ What changed in each release of evic, newest first. A release's notes on GitHub 
 
 ### Added
 
+- `evic mcp install` registers evic's MCP server in a project's `.mcp.json`, where Claude Code and other clients read it, keeping every other server there. `--url` says which `evic serve` it asks, and `--to` names another file of the same shape, such as `.cursor/mcp.json`. A file it cannot safely rewrite is refused with the new code `E112`.
+- `evic init --agents` sets a project up for AI agents in one command: the Agent Skills and the MCP server. It leaves an installed skill and the other servers in `.mcp.json` alone, so it can be run again. `evic init --apic --json` gained `skipped`, which is always empty for it.
 - A second Agent Skill, `event-design`: how to name, shape and version events and write the AsyncAPI document for them, each decision with the `evic check`, `evic mock` or question to `evic serve` that proves it. `evic skill event-design` prints it.
 - `evic skill install` writes every skill evic carries, and `evic skill install <name>` one of them. With `--json` it says which under `skills`. An install that finds any of them there already still writes nothing without `--force`.
 
