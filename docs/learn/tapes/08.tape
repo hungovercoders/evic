@@ -17,7 +17,7 @@ Type "curl -s http://127.0.0.1:4011/v1/mock | jq -c '.types[]'" Enter Sleep 4s
 Type `curl -s -d '{"type":"OrderPlaced","data":{"orderId":"o-77"}}' http://127.0.0.1:4011/v1/mock | jq -c .event.data` Enter Sleep 4s
 Type "curl -s 'http://127.0.0.1:4011/v1/events?type=OrderPlaced&where=data.orderId:o-77' | jq -c '{count, valid: .events[0].valid}'" Enter Sleep 4s
 Type "clear" Enter
-Type "mkdir -p project && evic skill install -C project --force" Enter Sleep 4s
+Type "mkdir -p project && evic init --agents -C project --force" Enter Sleep 4s
 Type "evic mock --json 2>&1 | jq -c '{code, exit}'" Enter Sleep 4s
 Type "clear" Enter
 Type `curl -s -d '{"type":"OrderPlaced","data":{"total":"free"}}' http://127.0.0.1:4011/v1/mock | jq .event.valid` Enter Sleep 3s

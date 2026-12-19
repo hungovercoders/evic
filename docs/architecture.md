@@ -180,7 +180,10 @@ command tree, for the release archives.
 
 `evic mcp` (`cli/mcp.go` on `internal/mcp`) serves two read-only tools,
 `events` and `health`, and `mock`, which publishes through an `evic
-mock`. All three ask a running evic over the HTTP
+mock`, over stdio or, with `--http`, the streamable HTTP transport
+behind `server.Guard` and a bearer token (`cli/mcp_http.go`). `evic mcp
+install` and `evic init --agents` write the project's MCP entry that
+starts it. All three ask a running evic over the HTTP
 API: it is a client of the contract, not a second way in, so it cannot
 drift from what `events.http` sees. `skills/` holds the Agent Skills, a directory each: `evic` on asking
 evic about events, `event-design` on designing them and
