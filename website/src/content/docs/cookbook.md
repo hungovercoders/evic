@@ -269,8 +269,9 @@ encoding gets in the way.
 ## Give an AI agent the events
 
 ```sh
-claude mcp add evic -- evic mcp     # tools: events, health and mock
-evic skill install                  # the briefing, into the project
+evic init --agents                  # the Agent Skills and .mcp.json, into the project
+claude mcp add evic -- evic mcp     # or the tools alone: events, health and mock
+evic mcp --http 127.0.0.1:4020      # or over HTTP, for an agent elsewhere
 ```
 
 See [For agents and scripts](agents.md).

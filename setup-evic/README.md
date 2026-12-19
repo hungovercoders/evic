@@ -38,4 +38,6 @@ queue: a step that ends with `kill %1; wait` does.
 An AI agent running in the job gets the same tool: every evic command
 takes `--json`, exits 0, 1 or 2 by outcome and never prompts. `evic
 skill` prints the briefing it should read first, and `evic mcp` serves
-what evic heard as MCP tools when the agent speaks MCP.
+what evic heard as MCP tools when the agent speaks MCP. `evic check
+--format github` shows what is wrong with the contracts on the pull
+request.

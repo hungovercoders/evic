@@ -8,7 +8,8 @@ description: Check which events a service published, with evic, the command-line
 evic listens for events, keeps what it heard in memory and answers
 questions about them over a small HTTP API. A test can then say "this
 call caused that event" with whatever HTTP client it already has: apic,
-curl, or the `events` tool of `evic mcp`. Run `evic version` to check it
+curl, or the `events` tool of `evic mcp` (`evic mcp install` registers
+it in the project's `.mcp.json`). Run `evic version` to check it
 is installed.
 
 ## The loop

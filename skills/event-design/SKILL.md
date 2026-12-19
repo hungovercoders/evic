@@ -7,7 +7,8 @@ description: Design or review the events a service publishes, with evic as the p
 
 Design the contract before the code, then prove the code against the
 contract with evic. The `evic` skill beside this one covers the commands
-and the questions; this one covers the decisions, each with the check
+and the questions, and `event-security` what must not be in an event and
+who may send one; this one covers the decisions, each with the check
 that holds it. [references/asyncapi.md](references/asyncapi.md) has a
 contract skeleton evic reads and the review checklist;
 [references/envelopes.md](references/envelopes.md) the CloudEvents and
@@ -30,7 +31,8 @@ consumer.
    not `null`, for every type the document has.
 5. `evic check --contracts ./asyncapi -C . --strict` in CI, so a test
    that asks about a type or a field the contract lacks fails there and
-   not by timing out.
+   not by timing out. `--format github` shows each finding on the
+   pull request, at its line.
 
 Edit the document when an event reveals a gap, never only the publisher:
 the document is the contract, and consumers read it, not the code.

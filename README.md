@@ -36,7 +36,7 @@ go install github.com/hungovercoders/evic/cmd/evic@latest         # Go 1.26+
   payload under `data`.
 - **Contracts.** `--contracts <dir>` checks payloads against AsyncAPI 3.
 - **`evic ui`** adds a screen, **`evic tail`** prints JSON lines, **`evic demo`** needs no setup, **`evic mock`** publishes from your contracts.
-- **For agents**: `evic mcp`, `evic skill install`, a code on every error.
+- **For agents**: `evic init --agents` (skills, MCP), a code on every error.
 
 ## With apic
 

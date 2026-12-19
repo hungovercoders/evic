@@ -1,6 +1,6 @@
 ---
 title: "Lesson 8: Mock a publisher, and work with agents"
-description: "Lesson 8: publish events made from an AsyncAPI contract with evic mock, and give an AI agent evic through MCP, the Agent Skill and errors it can read."
+description: "Lesson 8: publish events made from an AsyncAPI contract with evic mock, and give an AI agent evic through MCP, the Agent Skills and errors it can read."
 ---
 **Goal.** Publish the events a service *will* publish, before it exists,
 and hand evic to an AI agent.
@@ -112,22 +112,31 @@ printf '%s\n' \
 ### 5. Brief the agent
 
 A tool is no use to an agent that does not know when to reach for it.
-`evic skill install` writes an Agent Skill into a project: a short brief
-on what evic is for and how to ask it, which the agent reads when the
-task calls for it.
+`evic init --agents` sets a project up in one command. It writes the
+Agent Skills into it, short briefs the agent reads when the task calls
+for one: `evic` on what evic is for and how to ask it, `event-design` on
+designing events and `event-security` on securing them. And it
+registers the MCP server in `.mcp.json`, so every agent that opens the
+project gets the tools without being told the command:
 
 <!-- learn -->
 ```sh
 mkdir -p project
-evic skill install -C project --force --json | jq -r '.written[]' | sed 's|.*project/||'
+evic init --agents -C project --url http://127.0.0.1:4011 >/dev/null
+ls project/.claude/skills
+jq -c .mcpServers.evic project/.mcp.json
 ```
 
 ```
-.claude/skills/evic/SKILL.md
-.claude/skills/evic/references/cheatsheet.md
-.agents/skills/evic/SKILL.md
-.agents/skills/evic/references/cheatsheet.md
+event-design
+event-security
+evic
+{"args":["mcp","--url","http://127.0.0.1:4011"],"command":"evic"}
 ```
+
+Run it again and nothing is overwritten: a skill you have edited and
+the other servers in `.mcp.json` are kept. `evic skill install` and
+`evic mcp install` are its two halves, for when you want only one.
 
 ### 6. Errors a script can act on
 

@@ -44,7 +44,7 @@ ask it.
 | 5 | [Check events against their contracts](05-contracts.md) | AsyncAPI, `--contracts`, `valid` and `errors` |
 | 6 | [Listen on a real bus](06-buses.md) | EventBridge, SNS, Kafka, NATS and RabbitMQ; what evic creates and removes |
 | 7 | [Assert on events from apic](07-apic.md) | `evic init --apic`, the phrases, a feature that passes |
-| 8 | [Mock a publisher, and work with agents](08-mock-and-agents.md) | `evic mock`, `evic mcp`, the Agent Skill, errors a script can read |
+| 8 | [Mock a publisher, and work with agents](08-mock-and-agents.md) | `evic mock`, `evic mcp`, `evic init --agents` and the Agent Skills, errors a script can read |
 
 Start with [lesson 1](01-what-is-evic.md).
 

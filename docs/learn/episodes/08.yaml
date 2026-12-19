@@ -89,10 +89,11 @@ shots:
     clip: skill
     tape: |
       Type "mkdir -p project" Enter Sleep 1s
-      Type "evic skill install -C project" Enter Sleep 5s
+      Type "evic init --agents -C project" Enter Sleep 5s
     say:
       - A tool is no use to an agent that does not know when to reach for it.
-      - "evic skill install writes an Agent Skill into a project: a short brief on what evic is for and how to ask it, which the agent reads when the task calls for it."
+      - "evic init agents sets a project up in one command. It writes the Agent Skills into it, short briefs on asking evic, designing events and securing them, which the agent reads when the task calls for one."
+      - It also registers the MCP server in dot mcp dot json, so every agent that opens the project gets the tools.
 
   - chapter: Errors a script can act on
     clip: errors
