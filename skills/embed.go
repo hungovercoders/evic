@@ -2,8 +2,9 @@
 // installs: the directories under skills/ in this repository, compiled
 // into the binary so a project gets them without the repository or a
 // network. The pack is evic (how to ask evic which events a service
-// published) and event-design (how to design the events and the AsyncAPI
-// document evic checks them against). Each SKILL.md is hand-written;
+// published), event-design (how to design the events and the AsyncAPI
+// document evic checks them against) and event-security (what must not
+// be in an event, and who may publish, read and replay one). Each SKILL.md is hand-written;
 // evic's references/cheatsheet.md is generated from
 // website/src/content/docs/cheatsheet.md by `task skill`, and a test in
 // scripts/skilldocs keeps it current and checks every skill's front
@@ -18,7 +19,7 @@ import (
 	"sort"
 )
 
-//go:embed evic/SKILL.md evic/references event-design/SKILL.md event-design/references
+//go:embed evic/SKILL.md evic/references event-design/SKILL.md event-design/references event-security/SKILL.md event-security/references
 var files embed.FS
 
 // Name is the primary skill's directory name, the one `evic skill` prints

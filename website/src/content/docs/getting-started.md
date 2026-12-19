@@ -174,8 +174,9 @@ is all of this in one directory.
 
 Every command bar `evic ui` takes `--json`, exits `0`, `1` or `2` by
 outcome and never prompts, and every error carries a stable code ([errors](errors.md)).
-`evic skill install` writes the Agent Skills into a project (one on
-using evic, one on designing events), and
+`evic skill install` writes the Agent Skills into a project (on using
+evic, on designing events and on securing them), `evic init --agents`
+does that and registers the MCP server, and
 `evic mcp` serves what evic heard as Model Context Protocol tools.
 [For agents and scripts](agents.md) is the whole contract, and the
 [cheat sheet](cheatsheet.md) is evic on one page.

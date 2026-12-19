@@ -158,6 +158,8 @@ func TestInstalledIsolatesTheSkill(t *testing.T) {
 		{evic, "without", ""},
 		{design, "with", "evic event-design"},
 		{design, "without", "evic"},
+		{Eval{Skill: "event-security"}, "with", "evic event-security"},
+		{Eval{Skill: "event-security"}, "without", "evic"},
 	} {
 		if got := strings.Join(installed(c.e, c.variant), " "); got != c.want {
 			t.Errorf("%s %s: %q, want %q", c.e.Skill, c.variant, got, c.want)

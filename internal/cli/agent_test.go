@@ -136,7 +136,7 @@ func TestSkill(t *testing.T) {
 		Files  map[string]string
 		Skills []string
 	}
-	if code != exitOK || json.Unmarshal([]byte(stdout), &out) != nil || out.Name != "evic" || strings.Join(out.Skills, " ") != "evic event-design" ||
+	if code != exitOK || json.Unmarshal([]byte(stdout), &out) != nil || out.Name != "evic" || strings.Join(out.Skills, " ") != "evic event-design event-security" ||
 		out.Files["SKILL.md"] == "" || !strings.Contains(out.Files["references/cheatsheet.md"], "# Cheat sheet") {
 		t.Errorf("skill --json: exit %d %.200s", code, stdout)
 	}
@@ -186,7 +186,7 @@ func TestSkill(t *testing.T) {
 		Skills  []string
 		Written []string
 	}
-	if code != exitOK || json.Unmarshal([]byte(stdout), &installed) != nil || installed.Name != "evic" || len(installed.Skills) != 2 || len(installed.Written) != 10 {
+	if code != exitOK || json.Unmarshal([]byte(stdout), &installed) != nil || installed.Name != "evic" || len(installed.Skills) != 3 || len(installed.Written) != 16 {
 		t.Errorf("install --force --json: exit %d %s", code, stdout)
 	}
 	if got, _ := os.ReadFile(mine); string(got) == "edited" {

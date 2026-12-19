@@ -73,8 +73,8 @@ integration job.
   is `scripts/agenteval`. For each task in `skills/*/evals/evals.json`
   it starts `evic demo`, makes a fresh project outside the repository,
   and has the Claude Code CLI do the task there, once with the skill
-  installed and once without (for `event-design` the baseline has the
-  `evic` skill, so the difference is the design knowledge). It scores
+  installed and once without (for `event-design` and `event-security` the baseline has
+  the `evic` skill, so the difference is what the skill knows). It scores
   what the agent did: whether the eval's `verify` command exits 0 and
   prints what it should, which files changed, how often evic was run or
   asked and how often it refused. A with-skill run that fails turns the
