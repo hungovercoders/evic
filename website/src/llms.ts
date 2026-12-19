@@ -38,13 +38,18 @@ export async function docSections(): Promise<Array<{ heading: string; pages: Doc
 /** The address the site serves a page at. */
 export const pageURL = (id: string) => (id === 'index' ? root : `${root}${id}/`);
 
+/** The address of the same page as Markdown (src/pages/[...page].md.ts). */
+export const markdownURL = (id: string) => `${root}${id}.md`;
+
 /**
  * A page's source as plain Markdown. Pages link to each other as
  * `cli.md#anchor`, relative to their own file; each becomes the address
- * the site serves, and so does a picture under `assets/`. The landing
- * page is MDX: its components become the Markdown they stand for.
+ * the site serves (or what `link` makes of the page's id, which is how a
+ * page served as Markdown links to its neighbours as Markdown), and so
+ * does a picture under `assets/`. The landing page is MDX: its
+ * components become the Markdown they stand for.
  */
-export function pageMarkdown(page: Doc): string {
+export function pageMarkdown(page: Doc, link: (id: string) => string = pageURL): string {
 	const file = page.filePath ?? page.id;
 	let body = page.body ?? '';
 	if (file.endsWith('.mdx')) body = mdxToMarkdown(body);
@@ -56,7 +61,7 @@ export function pageMarkdown(page: Doc): string {
 			const id = resolve(target)
 				.replace(/\.mdx?$/, '')
 				.replace(/(^|\/)index$/, '');
-			return `](${pageURL(id === '' ? 'index' : id)}${hash})`;
+			return `](${link(id === '' ? 'index' : id)}${hash})`;
 		})
 		.replace(/\]\(((?:\.\.\/)*assets\/[^)\s]+)\)/g, (_, target: string) => `](${root}${resolve(target)})`)
 		.trim();

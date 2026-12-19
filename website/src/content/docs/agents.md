@@ -168,6 +168,12 @@ themselves, so an agent can read the documentation without parsing HTML:
 - [`llms-full.txt`](https://hungovercoders.github.io/evic/llms-full.txt)
   is every page in one Markdown document, for an agent that would
   rather load the whole manual once.
+- Every page is served as Markdown at its own address with `.md` on the
+  end:
+  [`cli.md`](https://hungovercoders.github.io/evic/cli.md) for
+  [the commands](cli.md), and `index.md` for the landing page. The links
+  in `llms.txt` go to these, and each page names its own in a
+  `<link rel="alternate" type="text/markdown">`.
 
 Inside a project, `evic skill` prints the same briefing the Agent Skill
 installs, and `evic <command> --help` is always right for the binary on
