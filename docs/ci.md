@@ -69,6 +69,18 @@ integration job.
   with each script, then tampers with the checksum and checks that the
   script refuses and writes nothing. It needs no release, which
   `action-test.yml` does.
+- `agent-eval.yml` runs monthly and on demand: `task agent:eval`, which
+  is `scripts/agenteval`. For each task in `skills/*/evals/evals.json`
+  it starts `evic demo`, makes a fresh project outside the repository,
+  and has the Claude Code CLI do the task there, once with the skill
+  installed and once without (for `event-design` the baseline has the
+  `evic` skill, so the difference is the design knowledge). It scores
+  what the agent did: whether the eval's `verify` command exits 0 and
+  prints what it should, which files changed, how often evic was run or
+  asked and how often it refused. A with-skill run that fails turns the
+  job red. It makes real model calls, so it is not part of `task check`,
+  and it does nothing without the `ANTHROPIC_API_KEY` secret. Run it by
+  hand after changing a `SKILL.md` or an agent-facing output.
 - Workflows declare `permissions: contents: read` at the top and widen
   only where a job needs it (`codeql.yml` for security-events,
   `release.yml` for the release upload and the signing identity).

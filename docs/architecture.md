@@ -11,7 +11,7 @@ contracts a change is checked against.
 | `cmd/evic` | `main`: calls `cli.Main` | `cli` |
 | `internal/cli` | The commands, flags, exit codes, the error catalogue (`errors.go`) and what is printed; the listen loop `serve` and `tail` share (`listen.go`) | everything below |
 | `internal/mcp` | A Model Context Protocol server over stdio: `initialize`, `tools/list`, `tools/call`. No SDK | nothing of evic's |
-| `skills` | The Agent Skill `evic skill` prints and installs, embedded | nothing of evic's |
+| `skills` | The Agent Skills `evic skill` prints and installs, embedded: `evic` and `event-design` | nothing of evic's |
 | `internal/demo` | `evic demo`: a made-up payments service's contract, and the publisher that posts its story to the running evic's own `/v1/ingest` | `contracts` |
 | `internal/mock` | `evic mock`: an event for each message of the contracts (`contracts.Example`), posted to the running evic's own `/v1/ingest` and to a consumer, and the `/v1/mock` route that asks for one | `contracts`, `server` |
 | `internal/check` | `evic check -C`: its own readers of the requests to evic in a project's `.http` files and of the `.feature` steps that fill them in, and the comparison of what they ask with the contracts | `contracts`, `filter` |
@@ -182,6 +182,10 @@ command tree, for the release archives.
 `events` and `health`, and `mock`, which publishes through an `evic
 mock`. All three ask a running evic over the HTTP
 API: it is a client of the contract, not a second way in, so it cannot
-drift from what `events.http` sees. `skills/evic` is the Agent Skill;
-`SKILL.md` is hand-written and a test checks every command it shows
-exists.
+drift from what `events.http` sees. `skills/` holds the Agent Skills, a directory each: `evic` on asking
+evic about events and `event-design` on designing them. Each `SKILL.md`
+is hand-written; a test checks every command one shows exists, and
+another that the binary carries every directory there. A skill's
+`evals/evals.json` holds tasks for an agent, each with a command that
+says whether it was done; `scripts/agenteval` runs them
+([ci.md](ci.md#the-workflows)) and they are not compiled in.

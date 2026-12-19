@@ -165,6 +165,11 @@ tasks:
     cmds:
       - go run ./scripts/skilldocs
 
+  agent:eval:
+    desc: Run every skill's evals (skills/*/evals) through the Claude Code CLI beside a running evic demo, with and without the skill (needs `claude` on PATH and credentials; makes real model calls); results in bin/agent-eval
+    cmds:
+      - go run ./scripts/agenteval
+
   man:
     desc: Write the man pages into man/ (not committed; goreleaser ships them)
     cmds:

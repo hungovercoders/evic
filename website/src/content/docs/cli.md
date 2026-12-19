@@ -710,17 +710,26 @@ instead.
 ## `evic skill`
 
 ```sh
-evic skill [--json]
-evic skill install [-C dir] [--force]
+evic skill [name] [--json]
+evic skill install [name] [-C dir] [--force]
 ```
 
-Prints `SKILL.md` of the evic [Agent Skill](https://agentskills.io/),
-the briefing an AI agent reads before working with events; `--json`
-gives every file of it. `install` writes it into `.claude/skills/evic`
-and `.agents/skills/evic` of the project, where agents that load skills
-find it, and leaves an installed copy alone unless `--force` is given.
-The skill is `skills/evic` of this repository, compiled into the binary;
-its `references/cheatsheet.md` is [the cheat sheet](cheatsheet.md).
+Prints `SKILL.md` of an [Agent Skill](https://agentskills.io/), a
+briefing an AI agent reads before it starts; `--json` gives every file
+of it, and the names of the skills evic carries:
+
+| Name | Briefs an agent on |
+| --- | --- |
+| `evic` (when no name is given) | Working with events through evic: the mark, act, ask loop and what the answers mean |
+| `event-design` | Designing events and their AsyncAPI document, each decision with the evic check that proves it |
+
+`install` writes every skill, or the one named, into
+`.claude/skills/<name>` and `.agents/skills/<name>` of the project,
+where agents that load skills find them. It leaves an installed copy
+alone unless `--force` is given, and then writes nothing at all. The
+skills are the directories under `skills/` of this repository, compiled
+into the binary; the `references/cheatsheet.md` of `evic` is
+[the cheat sheet](cheatsheet.md).
 
 ## Commands and flags
 
@@ -833,7 +842,7 @@ evic serve [flags]
 
 ### `evic skill`
 
-Print the Agent Skill that briefs an AI agent on evic.
+Print an Agent Skill that briefs an AI agent on evic or on designing events.
 
 ```sh
 evic skill [name]
@@ -841,7 +850,7 @@ evic skill [name]
 
 ### `evic skill install`
 
-Write the skill into a project, where agents that load skills find it.
+Write the skills into a project, where agents that load skills find them.
 
 ```sh
 evic skill install [name] [flags]

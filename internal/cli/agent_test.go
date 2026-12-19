@@ -136,19 +136,37 @@ func TestSkill(t *testing.T) {
 		Files  map[string]string
 		Skills []string
 	}
-	if code != exitOK || json.Unmarshal([]byte(stdout), &out) != nil || out.Name != "evic" || len(out.Skills) != 1 ||
+	if code != exitOK || json.Unmarshal([]byte(stdout), &out) != nil || out.Name != "evic" || strings.Join(out.Skills, " ") != "evic event-design" ||
 		out.Files["SKILL.md"] == "" || !strings.Contains(out.Files["references/cheatsheet.md"], "# Cheat sheet") {
 		t.Errorf("skill --json: exit %d %.200s", code, stdout)
 	}
 
+	code, stdout, _ = run(t, "skill", "event-design")
+	if code != exitOK || !strings.HasPrefix(stdout, "---\nname: event-design\n") {
+		t.Errorf("skill event-design: exit %d %.60q", code, stdout)
+	}
+
+	// Naming a skill installs that one and no other.
+	one := t.TempDir()
+	if code, _, stderr := run(t, "skill", "install", "event-design", "-C", one); code != exitOK {
+		t.Fatalf("install event-design: exit %d %s", code, stderr)
+	}
+	if _, err := os.Stat(filepath.Join(one, ".claude", "skills", "evic")); err == nil {
+		t.Error("installing one skill wrote another")
+	}
+	if _, err := os.Stat(filepath.Join(one, ".agents", "skills", "event-design", "references", "asyncapi.md")); err != nil {
+		t.Errorf("install event-design: %v", err)
+	}
+
+	// With no name it is the whole pack.
 	dir := t.TempDir()
 	code, stdout, stderr := run(t, "skill", "install", "-C", dir)
-	if code != exitOK || !strings.Contains(stdout, filepath.Join(dir, ".claude", "skills", "evic")) {
+	if code != exitOK || !strings.Contains(stdout, filepath.Join(dir, ".claude", "skills", "evic")) || !strings.Contains(stdout, filepath.Join(dir, ".agents", "skills", "event-design")) {
 		t.Fatalf("install: exit %d %s %s", code, stdout, stderr)
 	}
 	for _, base := range SkillDirs {
-		for _, file := range []string{"SKILL.md", filepath.Join("references", "cheatsheet.md")} {
-			if _, err := os.Stat(filepath.Join(dir, base, "evic", file)); err != nil {
+		for _, file := range []string{filepath.Join("evic", "SKILL.md"), filepath.Join("evic", "references", "cheatsheet.md"), filepath.Join("event-design", "SKILL.md"), filepath.Join("event-design", "references", "envelopes.md")} {
+			if _, err := os.Stat(filepath.Join(dir, base, file)); err != nil {
 				t.Errorf("install did not write %s under %s", file, base)
 			}
 		}
@@ -163,8 +181,12 @@ func TestSkill(t *testing.T) {
 		t.Error("a refused install overwrote the skill")
 	}
 	code, stdout, _ = run(t, "skill", "install", "-C", dir, "--force", "--json")
-	var installed struct{ Written []string }
-	if code != exitOK || json.Unmarshal([]byte(stdout), &installed) != nil || len(installed.Written) != 4 {
+	var installed struct {
+		Name    string
+		Skills  []string
+		Written []string
+	}
+	if code != exitOK || json.Unmarshal([]byte(stdout), &installed) != nil || installed.Name != "evic" || len(installed.Skills) != 2 || len(installed.Written) != 10 {
 		t.Errorf("install --force --json: exit %d %s", code, stdout)
 	}
 	if got, _ := os.ReadFile(mine); string(got) == "edited" {
