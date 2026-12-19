@@ -40,8 +40,8 @@ major version a change here may only add.
 | `evic tail` | One event per line, with or without `--json` | A line saying what it is tailing |
 | `evic check --json` | `{"ok": false, "errors": 1, "warnings": 0, "documents": 1, "messages": ["…"], "requests": 5, "steps": 11, "findings": [{"file": "…", "line": 24, "severity": "error", "rule": "bad-example", "message": "…"}]}`; `requests` and `steps` only with `-C`. `ok` is what the exit code says | nothing when `ok`; otherwise the [E206](errors.md#e206) error object |
 | `evic init --apic --json` | `{"written": ["…/events.http"]}` | nothing |
-| `evic skill --json` | `{"name": "evic", "files": {"SKILL.md": "…", "references/cheatsheet.md": "…"}, "skills": ["evic"]}` | nothing |
-| `evic skill install --json` | `{"name": "evic", "written": ["…"]}` | nothing |
+| `evic skill [name] --json` | `{"name": "evic", "files": {"SKILL.md": "…", "references/cheatsheet.md": "…"}, "skills": ["evic", "event-design"]}`: the files of the skill named (`evic` when none is), and every skill evic carries | nothing |
+| `evic skill install [name] --json` | `{"name": "evic", "skills": ["evic", "event-design"], "written": ["…"]}`: `skills` is what was installed, every skill or the one named | nothing |
 | `evic version --json` | `{"version": "…"}` | nothing |
 | `evic mcp` | The protocol, which is JSON already | nothing |
 
@@ -88,7 +88,7 @@ kill "$pid"; wait "$pid"     # SIGTERM: evic cleans up and exits 0
 - Stop it with `SIGTERM` or Ctrl-C, never `SIGKILL`: with `--bus` evic
   has a rule and a queue on the bus to remove.
 
-Then ask the way [the skill](#the-agent-skill) describes: take a
+Then ask the way [the skill](#the-agent-skills) describes: take a
 `cursor`, do the thing, and ask with `since`.
 
 ## MCP
@@ -111,17 +111,26 @@ A client that installs servers from a catalogue finds evic in the
 image running `evic mcp --url http://host.docker.internal:4010`, which
 asks the `evic serve` on the machine Docker runs on.
 
-## The Agent Skill
+## The Agent Skills
 
 ```sh
-evic skill install     # into .claude/skills/evic and .agents/skills/evic
+evic skill install                 # both, into .claude/skills and .agents/skills
+evic skill install event-design    # or one of them
 ```
 
-The [Agent Skill](https://agentskills.io/) is the briefing an agent
-reads before working with events: the mark, act, ask loop, what `count`
-of `0` means straight after an action, why `valid: null` is not a pass,
-and how to get events to evic. It is compiled into the binary, so it
-matches the evic that printed it.
+evic carries two [Agent Skills](https://agentskills.io/), compiled into
+the binary so they match the evic that printed them:
+
+| Skill | Briefs an agent on |
+| --- | --- |
+| `evic` | Asking evic about events: the mark, act, ask loop, what `count` of `0` means straight after an action, why `valid: null` is not a pass, and how to get events to evic |
+| `event-design` | Designing the events themselves: names and types, thin and full payloads, the envelope, duplicates and order, breaking changes, and the AsyncAPI document, each with the `evic check`, `evic mock` or question that proves it |
+
+`evic skill` prints the first and `evic skill event-design` the second.
+Each has tasks an agent is set with and without it, to measure what the
+briefing changes; they are in
+[`skills/`](https://github.com/hungovercoders/evic/tree/main/skills)
+beside the skill.
 
 ## JSON Schemas
 

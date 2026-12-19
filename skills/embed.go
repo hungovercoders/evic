@@ -1,28 +1,52 @@
-// Package skills carries the Agent Skill that `evic skill` prints and
+// Package skills carries the Agent Skills that `evic skill` prints and
 // installs: the directories under skills/ in this repository, compiled
-// into the binary so a project gets one without the repository or a
-// network. SKILL.md is hand-written; references/cheatsheet.md is
-// generated from website/src/content/docs/cheatsheet.md by `task skill`, and a test in
-// scripts/skilldocs keeps it current.
+// into the binary so a project gets them without the repository or a
+// network. The pack is evic (how to ask evic which events a service
+// published) and event-design (how to design the events and the AsyncAPI
+// document evic checks them against). Each SKILL.md is hand-written;
+// evic's references/cheatsheet.md is generated from
+// website/src/content/docs/cheatsheet.md by `task skill`, and a test in
+// scripts/skilldocs keeps it current and checks every skill's front
+// matter and the commands it names. A skill's evals/ is for
+// scripts/agenteval and is not compiled in.
 package skills
 
 import (
 	"embed"
 	"io/fs"
+	"slices"
 	"sort"
 )
 
-//go:embed evic/SKILL.md evic/references
+//go:embed evic/SKILL.md evic/references event-design/SKILL.md event-design/references
 var files embed.FS
 
-// Name is the skill `evic skill` prints when it is given no name.
+// Name is the primary skill's directory name, the one `evic skill` prints
+// when it is given no name. Every skill is installed under its own name.
 const Name = "evic"
 
-// Names lists the skills carried, Name first.
-func Names() []string { return []string{Name} }
+// names is the pack, listed once from the embedded tree: Name first and
+// the rest sorted.
+var names = func() []string {
+	entries, err := fs.ReadDir(files, ".")
+	if err != nil {
+		return []string{Name}
+	}
+	var rest []string
+	for _, e := range entries {
+		if e.IsDir() && e.Name() != Name {
+			rest = append(rest, e.Name())
+		}
+	}
+	sort.Strings(rest)
+	return append([]string{Name}, rest...)
+}()
+
+// Names lists the skills carried, Name first and the rest sorted.
+func Names() []string { return slices.Clone(names) }
 
 // Has reports whether name is a skill evic carries.
-func Has(name string) bool { return name == Name }
+func Has(name string) bool { return slices.Contains(names, name) }
 
 // Files returns the named skill's files by path relative to its
 // directory (SKILL.md, references/…), or nil for a name evic lacks.
