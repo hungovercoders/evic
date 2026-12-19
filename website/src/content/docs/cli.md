@@ -653,6 +653,23 @@ the window or the retry to suit. `--url` sets the file's `evicUrl`, which
 an environment in `http-client.env.json` can override. An existing
 `events.http` is left alone unless `--force` is given.
 
+## `evic init --agents`
+
+```sh
+evic init --agents [-C dir] [--url http://127.0.0.1:4010] [--no-skill] [--no-mcp] [--force]
+```
+
+Sets a project up for AI agents in one command: it installs
+[the Agent Skills](#evic-skill) as `evic skill install` does, and
+registers the MCP server in `.mcp.json` as
+[`evic mcp install`](#evic-mcp-install) does. It can be run again: a
+skill that is installed already is kept as it is (`--force` replaces
+it), and the other servers in `.mcp.json` are left alone. `--no-skill`
+and `--no-mcp` leave either half out, and `--url` is the `evic serve`
+the MCP server will ask. Given with `--apic`, both are done. It prints
+`wrote` for each file it wrote and `kept` for what it left as it found
+it.
+
 ## `evic version`
 
 Prints `evic <version>`, or `{"version": "..."}` with `--json`.
@@ -694,6 +711,36 @@ it; when evic cannot be reached the error carries the code
 [E205](errors.md#e205), and `evic mcp` keeps running, so start `evic
 serve` and call again. `--json` changes nothing: the protocol is JSON
 already. evic speaks the protocol itself rather than through an SDK.
+
+### `evic mcp install`
+
+```sh
+evic mcp install [dir] [--to file]... [--url http://127.0.0.1:4010]
+```
+
+Registers the server with the agents of a project, by adding an `evic`
+entry under `mcpServers` in `.mcp.json` of `dir` (the current directory
+when none is given), the file Claude Code and other clients read:
+
+```json
+{
+  "mcpServers": {
+    "evic": {
+      "command": "evic",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Every other server in the file, and anything else it holds, is kept. A
+`--url` other than the default is written into `args`, and `--to`,
+which can be repeated, names another file of the same shape beneath the
+project, such as `.cursor/mcp.json`. Running it again replaces the
+`evic` entry and nothing else, and says `unchanged` when there was
+nothing to replace. A file that is not a JSON object, one outside the
+project and a symbolic link are refused with
+[E112](errors.md#e112).
 
 A client that installs servers from a catalogue finds evic in the
 [MCP registry](https://registry.modelcontextprotocol.io/) as
@@ -771,7 +818,7 @@ evic demo [flags]
 
 ### `evic init`
 
-Write events.http into an apic project.
+Set a project up for evic: events.http for apic, the skills and MCP server for agents.
 
 ```sh
 evic init [flags]
@@ -779,10 +826,13 @@ evic init [flags]
 
 | Flag | Default | Means |
 | --- | --- | --- |
+| `--agents` |  | install the Agent Skills and register the MCP server in .mcp.json |
 | `--apic` |  | write events.http for an apic project |
-| `-C, --dir` | `.` | the apic project's directory |
-| `--force` |  | overwrite an existing events.http |
-| `--url` | `http://127.0.0.1:4010` | where evic serve listens, for the file's evicUrl |
+| `-C, --dir` | `.` | the project's directory |
+| `--force` |  | overwrite an existing events.http and installed skills |
+| `--no-mcp` |  | with --agents, do not register the MCP server |
+| `--no-skill` |  | with --agents, do not install the Agent Skills |
+| `--url` | `http://127.0.0.1:4010` | where evic serve listens, for the file's evicUrl and the MCP server |
 
 ### `evic mcp`
 
@@ -795,6 +845,19 @@ evic mcp [flags]
 | Flag | Default | Means |
 | --- | --- | --- |
 | `--url` | `http://127.0.0.1:4010` | where evic serve is listening |
+
+### `evic mcp install`
+
+Register the server in the project's .mcp.json for the agents that read it.
+
+```sh
+evic mcp install [dir] [flags]
+```
+
+| Flag | Default | Means |
+| --- | --- | --- |
+| `--to` | `[]` | file under dir to write instead of .mcp.json (repeatable) |
+| `--url` | `http://127.0.0.1:4010` | where evic serve is listening, written into the entry when it is not the default |
 
 ### `evic mock`
 

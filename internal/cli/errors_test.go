@@ -33,6 +33,7 @@ func errorCases(t *testing.T) map[Code][]string {
 		CodePattern:   {"serve", "--bus", "b", "--pattern", notJSON},
 		CodeInit:      {"init"},
 		CodeSkill:     {"skill", "nope"},
+		CodeMCP:       {"mcp", "install", dir, "--to", "pattern.json"},
 		CodeKafka:     {"serve", "--kafka", "localhost:9092"},
 		CodeTerminal:  {"ui"},
 		CodeRabbitMQ:  {"serve", "--rabbitmq", "amqp://localhost"},

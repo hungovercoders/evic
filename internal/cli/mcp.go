@@ -39,10 +39,13 @@ later; a tool says when it cannot reach it).
 
   events   the events evic heard, filtered by type, where, since and absent
   health   whether evic is listening, with which adapter and how many it holds
+  mock     publish an event through an evic mock, or list what it can publish
 
-Both only read. --json changes nothing: the protocol is JSON already.`,
+The first two only read. "evic mcp install" registers the server in a
+project's .mcp.json. --json changes nothing: the protocol is JSON already.`,
 		Example: `  evic mcp
   evic mcp --url http://127.0.0.1:4011
+  evic mcp install                        # into .mcp.json, for every clone
   claude mcp add evic -- evic mcp`,
 		Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
@@ -61,6 +64,7 @@ Both only read. --json changes nothing: the protocol is JSON already.`,
 		},
 	}
 	cmd.Flags().StringVar(&url, "url", "http://"+DefaultAddr, "where evic serve is listening")
+	cmd.AddCommand(a.mcpInstallCmd())
 	return cmd
 }
 
