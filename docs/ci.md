@@ -29,7 +29,8 @@ integration job.
   that uses it ([docs-site.md](docs-site.md#the-course)).
 - The **tapes** job is `task tapes:check` and `task episodes:check`: it
   installs vhs and validates the course's tapes and its episodes' shot
-  lists, recording nothing
+  lists, recording nothing, and fails on an episode whose shot list or
+  lesson changed since its last build wrote `learn/episodes/recorded.json`
   ([docs-site.md](docs-site.md#the-recordings)).
 - The **integration** job is `task test:integration`: it installs apic
   with apic's `setup-apic` action, then `scripts/integration` starts the
