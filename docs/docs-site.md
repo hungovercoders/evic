@@ -99,7 +99,9 @@ Nothing they produce is committed: both write under `dist/`.
 - `task tapes:check` and `task episodes:check` validate the tapes and
   shot lists with vhs alone and record nothing; CI's `tapes` job runs
   both. Tests in each script hold every lesson to having a tape and an
-  episode, and every setup step to blocks its lesson really has.
+  episode, and every setup step to blocks its lesson really has, and
+  every episode to the fingerprint its last build left in
+  `learn/episodes/recorded.json`, so a stale video fails CI.
 
 Both read the lessons' marked blocks through `scripts/internal/lessons`,
 as `learncheck` does, and share `scripts/internal/record`. As root, in a

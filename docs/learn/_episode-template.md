@@ -94,6 +94,16 @@ version difference.
   VOICE=<file>` muxes the take onto both cuts, padded to the picture.
   Keep recordings out of the repository; a directory called voice at the
   root is ignored by git.
+- A build records what it was made from in
+  `docs/learn/episodes/recorded.json`: a fingerprint of the shot list,
+  the lesson's title and the lesson blocks its clips set up with. Commit
+  that file with the change that made the episode stale, once the new
+  video is uploaded. `task episodes:check` and a test fail while an
+  episode's line does not match, so a shot list or a lesson cannot change
+  and leave its video behind. `task episodes:stamp EPISODE=NN` updates a
+  line without building, for a change that alters no frame and no line.
+  The fingerprint covers the sources, not the binary: a change to what a
+  command prints is not seen.
 - The lessons have two terminals, and an episode has one. The evic a
   lesson starts in its second terminal (`evic demo`, an `evic serve` on
   4011, an `evic mock`) runs off camera: a shot list's `demo: true`
