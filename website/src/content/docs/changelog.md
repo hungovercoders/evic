@@ -12,6 +12,7 @@ What changed in each release of evic, newest first. A release's notes on GitHub 
 
 ### Added
 
+- `evic mcp --http <host:port>` serves the MCP tools over the protocol's streamable HTTP transport at `/mcp`, for an agent on another machine or in a container. On a loopback address it needs no token and refuses a web page as `evic serve` does; on any other it must be given a bearer token, with `--token` or in `EVIC_MCP_TOKEN`.
 - A third Agent Skill, `event-security`: what must never be in a payload and how the AsyncAPI document refuses it, who may publish and subscribe, signed webhooks, replays, poison messages and dead-letter queues, each with the evic check that proves the publisher's side. `evic skill event-security` prints it, and `evic skill install` and `evic init --agents` install it with the others.
 - `evic check --format github` prints each finding as a workflow command, which GitHub Actions shows on the pull request at its line, and `--format sarif` a SARIF 2.1.0 log for a code scanning upload. `--format json` is `--json`, and the exit codes are unchanged.
 - `evic mcp install` registers evic's MCP server in a project's `.mcp.json`, where Claude Code and other clients read it, keeping every other server there. `--url` says which `evic serve` it asks, and `--to` names another file of the same shape, such as `.cursor/mcp.json`. A file it cannot safely rewrite is refused with the new code `E112`.

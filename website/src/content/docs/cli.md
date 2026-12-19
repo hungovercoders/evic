@@ -698,7 +698,7 @@ the bash, zsh and fish scripts ready-made.
 ## `evic mcp`
 
 ```sh
-evic mcp [--url http://127.0.0.1:4010]
+evic mcp [--url http://127.0.0.1:4010] [--http host:port [--token token]]
 claude mcp add evic -- evic mcp
 ```
 
@@ -722,6 +722,40 @@ it; when evic cannot be reached the error carries the code
 [E205](errors.md#e205), and `evic mcp` keeps running, so start `evic
 serve` and call again. `--json` changes nothing: the protocol is JSON
 already. evic speaks the protocol itself rather than through an SDK.
+
+### Over HTTP
+
+```sh
+evic mcp --http 127.0.0.1:4020
+EVIC_MCP_TOKEN=... evic mcp --http 0.0.0.0:4020
+```
+
+`--http` serves the same tools over the protocol's
+[streamable HTTP transport](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports#streamable-http)
+at `/mcp` of that address, for an agent on another machine or in a
+container, and runs until interrupted. A client posts a message and is
+answered with JSON; evic keeps no session and opens no stream, so `GET`
+and `DELETE` are `405`.
+
+| Flag | Default | Means |
+| --- | --- | --- |
+| `--http` | none: stdin and stdout | The `host:port` to serve at. Port `0` picks a free one |
+| `--token` | `$EVIC_MCP_TOKEN` | The bearer token a client must send, as `Authorization: Bearer <token>`; `401` without it |
+
+On a loopback address no token is needed, and a web page in a browser
+is refused as [`evic serve`](http-api.md) refuses one: by `Origin`,
+`Sec-Fetch-Site` and the name it asked for. On any other address a
+token is required, and `evic mcp` exits `2` with
+[E101](errors.md#e101) without one: whoever can call the tools can
+read every event evic holds, and publish through an `evic mock`. The
+token is compared in constant time, and travels in clear text unless
+something in front of evic terminates TLS, so off this machine put it
+behind a proxy that does. Prefer the environment variable to the flag,
+which other users of the machine can see in the process list.
+
+It prints the address it is listening on, or with `--json` one object,
+`{"listening": "http://127.0.0.1:4020/mcp", "auth": "none"}`, where
+`auth` is `bearer` when a token is wanted.
 
 ### `evic mcp install`
 
@@ -857,6 +891,8 @@ evic mcp [flags]
 
 | Flag | Default | Means |
 | --- | --- | --- |
+| `--http` |  | serve the streamable HTTP transport at /mcp of this host:port, in place of stdin and stdout |
+| `--token` |  | with --http, the bearer token a client must send (default $EVIC_MCP_TOKEN); required off the loopback interface |
 | `--url` | `http://127.0.0.1:4010` | where evic serve is listening |
 
 ### `evic mcp install`

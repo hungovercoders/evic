@@ -28,7 +28,7 @@ Each event has valid: true or false against its AsyncAPI contract, null when no 
 When the service that should publish is not there, evic may be running as "evic mock", which makes events from AsyncAPI contracts: call mock with no arguments for the types it can publish, and with a type (and data to lay over the payload) to publish one, which events then finds like any other.`
 
 func (a *App) mcpCmd() *cobra.Command {
-	var url string
+	var url, httpAddr, token string
 	cmd := &cobra.Command{
 		Use:   "mcp",
 		Short: "Serve evic's events to an AI agent as Model Context Protocol tools",
@@ -42,15 +42,34 @@ later; a tool says when it cannot reach it).
   mock     publish an event through an evic mock, or list what it can publish
 
 The first two only read. "evic mcp install" registers the server in a
-project's .mcp.json. --json changes nothing: the protocol is JSON already.`,
+project's .mcp.json. --json changes nothing: the protocol is JSON already.
+
+--http serves the same tools over the protocol's streamable HTTP
+transport, at /mcp of that address, for an agent on another machine or in
+a container. On a loopback address it needs no token; on any other it
+must be given one, with --token or in EVIC_MCP_TOKEN, which a client then
+sends as a bearer token: whoever can call the tools can read every event
+evic holds. It runs until interrupted.`,
 		Example: `  evic mcp
   evic mcp --url http://127.0.0.1:4011
   evic mcp install                        # into .mcp.json, for every clone
+  evic mcp --http 127.0.0.1:4020          # over HTTP, on this machine
+  EVIC_MCP_TOKEN=... evic mcp --http 0.0.0.0:4020
   claude mcp add evic -- evic mcp`,
 		Args: cobra.NoArgs,
-		RunE: func(*cobra.Command, []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx, stop := a.context()
 			defer stop()
+			if token == "" {
+				token = os.Getenv("EVIC_MCP_TOKEN")
+			}
+			if httpAddr != "" {
+				client := &evicClient{base: strings.TrimRight(url, "/"), http: &http.Client{Timeout: 6 * time.Minute}}
+				return a.mcpHTTP(ctx, &mcp.Server{Name: "evic", Version: Version, Instructions: mcpInstructions, Tools: client.tools()}, httpAddr, token)
+			}
+			if cmd.Flags().Changed("token") {
+				return usagef(CodeFlag, "--token guards --http, and stdio has nobody else on it: give --http as well")
+			}
 			in := a.Stdin
 			if in == nil {
 				in = os.Stdin
@@ -64,6 +83,8 @@ project's .mcp.json. --json changes nothing: the protocol is JSON already.`,
 		},
 	}
 	cmd.Flags().StringVar(&url, "url", "http://"+DefaultAddr, "where evic serve is listening")
+	cmd.Flags().StringVar(&httpAddr, "http", "", "serve the streamable HTTP transport at /mcp of this host:port, in place of stdin and stdout")
+	cmd.Flags().StringVar(&token, "token", "", "with --http, the bearer token a client must send (default $EVIC_MCP_TOKEN); required off the loopback interface")
 	cmd.AddCommand(a.mcpInstallCmd())
 	return cmd
 }
