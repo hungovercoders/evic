@@ -1,11 +1,14 @@
-// Starlight route middleware, for two things front matter and Starlight
-// leave undone.
+// Starlight route middleware, for three things front matter and
+// Starlight leave undone.
 //
 // The share tags: Starlight writes og:title, og:description and
 // twitter:card for every page; the Twitter title and description, and the
 // site-wide image (public/og-image.png, 1200×630), are added here so a
 // link to any page unfurls the same way everywhere. slopstopper's SEO
 // check asserts all four on every page it audits.
+//
+// The Markdown alternate: every page is also served as Markdown
+// (src/pages/[...page].md.ts), and its head says where.
 //
 // The landing page's hero buttons: they are front matter, which cannot
 // read site.mjs, so their links are written for the published base path,
@@ -29,6 +32,13 @@ export const onRequest = defineRouteMiddleware((context) => {
 		{ tag: 'meta', attrs: { name: 'twitter:description', content: description } },
 		{ tag: 'meta', attrs: { name: 'twitter:image', content: image } },
 	);
+
+	// The page as Markdown, for an agent that would rather not parse HTML.
+	// The landing page's id is empty, and the 404 page has no Markdown.
+	if (entry.id !== '404') {
+		const href = `${base}${entry.id || 'index'}.md`;
+		head.push({ tag: 'link', attrs: { rel: 'alternate', type: 'text/markdown', title: 'This page as Markdown', href } });
+	}
 
 	if (base === published) return;
 	for (const action of entry.data.hero?.actions ?? []) {

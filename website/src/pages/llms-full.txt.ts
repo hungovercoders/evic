@@ -6,7 +6,7 @@
 // is the page's source as plain Markdown, with the links pages write to
 // each other rewritten to the addresses the site serves.
 import type { APIRoute } from 'astro';
-import { SUMMARY, docSections, pageMarkdown, pageURL } from '../llms';
+import { SUMMARY, docSections, markdownURL, pageMarkdown, pageURL } from '../llms';
 import { root } from '../../site.mjs';
 
 export const GET: APIRoute = async () => {
@@ -20,7 +20,7 @@ export const GET: APIRoute = async () => {
 	];
 	for (const { pages } of await docSections()) {
 		for (const page of pages) {
-			lines.push('---', '', `# ${page.data.title}`, '', `URL: ${pageURL(page.id)}`);
+			lines.push('---', '', `# ${page.data.title}`, '', `URL: ${pageURL(page.id)}`, `Markdown: ${markdownURL(page.id)}`);
 			if (page.data.description) lines.push('', page.data.description);
 			lines.push('', pageMarkdown(page), '');
 		}
