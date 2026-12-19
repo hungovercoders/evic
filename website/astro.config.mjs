@@ -33,6 +33,7 @@ export default defineConfig({
 			favicon: '/favicon.svg',
 			head: [
 				{ tag: 'link', attrs: { rel: 'alternate', type: 'text/plain', title: 'llms.txt', href: base + 'llms.txt' } },
+				{ tag: 'link', attrs: { rel: 'alternate', type: 'text/plain', title: 'llms-full.txt', href: base + 'llms-full.txt' } },
 				// The colour a phone's browser paints its own bar: Starlight's header
 				// background in each scheme, so the bar does not sit as a pale strip
 				// above a dark header.
