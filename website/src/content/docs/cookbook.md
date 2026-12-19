@@ -197,6 +197,23 @@ checksums, and puts it on `PATH`; `with: version:` pins one. With
 `--bus`, end the step that started evic with `kill %1; wait` so that it
 is stopped with `SIGTERM` and removes its rule and queue.
 
+To have the contracts, and what the tests ask of evic, checked before
+anything runs, with each finding shown on the pull request:
+
+```yaml
+- run: evic check --contracts ./asyncapi -C . --strict --format github
+```
+
+Or as a code scanning upload, which needs `security-events: write`:
+
+```yaml
+- run: evic check --contracts ./asyncapi -C . --format sarif > evic.sarif
+  continue-on-error: true
+- uses: github/codeql-action/upload-sarif@v4
+  with:
+    sarif_file: evic.sarif
+```
+
 ## Deliver an event by hand
 
 With no bus, anything can post to `/v1/ingest`. A structured CloudEvent:

@@ -557,7 +557,7 @@ on stderr and does not stop the mock.
 ## `evic check`
 
 ```sh
-evic check --contracts dir [-C dir] [--strict]
+evic check --contracts dir [-C dir] [--strict] [--format text|json|github|sarif]
 ```
 
 `check` says what is wrong before anything runs. It listens to nothing
@@ -575,6 +575,7 @@ checked 1 document, 2 messages, 5 requests, 11 steps: 1 error and 1 warning
 | `--contracts` | none; required | The AsyncAPI 3 documents to check |
 | `-C`, `--dir` | none | Also check the `.http` and `.feature` files of the project in this directory against the contracts |
 | `--strict` | off | Exit `1` when there are warnings, not only errors |
+| `-f`, `--format` | `text` | How the findings are printed: `text`, `json` (the same as `--json`), `github` or `sarif` |
 
 It exits `0` when there are no errors, and `1` with
 [E206](errors.md#e206) when there are. With `--json` the report is one
@@ -582,6 +583,16 @@ object on stdout: `ok`, `errors`, `warnings`, `documents`, `messages`
 (the event types the contracts cover), `requests` and `steps` when `-C`
 was given, and `findings`, each with `file`, `line`, `severity`, `rule`
 and `message`. The rule names are stable; the messages are for a person.
+
+`--format github` prints each finding as a
+[workflow command](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands),
+which GitHub Actions shows on the pull request at the line it is about,
+and the summary line after them. `--format sarif` prints a
+[SARIF](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) 2.1.0 log, with a rule for
+each one a finding was reported under, for a code scanning upload. Both
+give a file beneath the working directory as a path relative to it, so
+run `check` from the root of the repository. Neither changes the exit
+code, and `--json` cannot be given with either.
 
 ### The contracts
 
@@ -800,6 +811,7 @@ evic check [flags]
 | --- | --- | --- |
 | `--contracts` |  | directory of AsyncAPI 3 documents to check |
 | `-C, --dir` |  | also check the .http and .feature files of the project in this directory against the contracts |
+| `-f, --format` | `text` | how the findings are printed: text, json, github or sarif |
 | `--strict` |  | exit 1 when there are warnings, not only errors |
 
 ### `evic demo`
