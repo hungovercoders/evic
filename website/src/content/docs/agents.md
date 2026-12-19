@@ -39,6 +39,8 @@ major version a change here may only add.
 | `evic mock --json` | nothing | The same as `serve --json`, and `{"mock": "invalid", "types": […]}` when a payload it built breaks its own contract, `{"mock": "undelivered", "reason": "…"}` when an event could not be delivered |
 | `evic tail` | One event per line, with or without `--json` | A line saying what it is tailing |
 | `evic check --json` | `{"ok": false, "errors": 1, "warnings": 0, "documents": 1, "messages": ["…"], "requests": 5, "steps": 11, "findings": [{"file": "…", "line": 24, "severity": "error", "rule": "bad-example", "message": "…"}]}`; `requests` and `steps` only with `-C`. `ok` is what the exit code says | nothing when `ok`; otherwise the [E206](errors.md#e206) error object |
+| `evic check --format github` | One `::error file=…,line=…,title=…::message` or `::warning …` line per finding, then the summary line of the text report | The error as text when not `ok` |
+| `evic check --format sarif` | A SARIF 2.1.0 log: `runs[0].results`, each with `ruleId`, `level`, `message.text` and a location, and `runs[0].tool.driver.rules` | The error as text when not `ok` |
 | `evic init --apic --json` | `{"written": ["…/events.http"], "skipped": []}` | nothing |
 | `evic init --agents --json` | `{"written": ["…"], "skipped": ["…"]}`: the files written, and the installed skills and unchanged `.mcp.json` it kept | nothing |
 | `evic skill [name] --json` | `{"name": "evic", "files": {"SKILL.md": "…", "references/cheatsheet.md": "…"}, "skills": ["evic", "event-design"]}`: the files of the skill named (`evic` when none is), and every skill evic carries | nothing |
