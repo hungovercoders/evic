@@ -10,7 +10,7 @@ that depend on it, and how it is built and published.
 ## Layout
 
 - Astro with Starlight. Pages are Markdown in `src/content/docs/`
-  (`index.mdx` is MDX for its link cards), the sidebar is
+  (`index.mdx` is MDX for its link cards, `getting-started.mdx` for its install tabs), the sidebar is
   `src/sidebar.mjs`, which `llms.txt` reads too. The look is apic.sh's in
   another colour: `src/styles/custom.css` puts one flat teal on
   Starlight's palette, sets headings and code in IBM Plex Mono (from
