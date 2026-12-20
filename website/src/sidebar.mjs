@@ -24,7 +24,8 @@ export const sidebar = [
 			{ label: '5. Contracts', slug: 'learn/05-contracts' },
 			{ label: '6. A real bus', slug: 'learn/06-buses' },
 			{ label: '7. From apic', slug: 'learn/07-apic' },
-			{ label: '8. Mocks and agents', slug: 'learn/08-mock-and-agents' },
+			{ label: '8. Mock a publisher', slug: 'learn/08-mock' },
+			{ label: '9. Work with agents', slug: 'learn/09-agents' },
 		],
 	},
 	{

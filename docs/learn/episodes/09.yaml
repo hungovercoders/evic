@@ -1,0 +1,123 @@
+# Lesson 9's episode. It asks the demo on 4010, which is running before
+# the first shot. The requests each MCP clip pipes in are written to a
+# file as setup, so the clip can show them and then send them.
+lesson: 9
+summary: Give an AI agent evic through MCP, brief it with the Agent Skills, and read the errors it can act on.
+thumbnail:
+  words: "Work with\nagents"
+  clip: mcp
+
+shots:
+  - chapter: Give an agent the tools
+    card:
+      series: From zero to evic · lesson 9
+      title: "Work with\nagents"
+      text: "$ `evic mcp`"
+    say:
+      - This is the last lesson of From zero to evic. Everything so far, you asked with curl. An AI agent can ask the same evic the same questions, once it has the tools and knows when to reach for them.
+
+  - chapter: Give an agent the tools
+    card:
+      heading: evic mcp
+      commands:
+        - label: An MCP client starts it for you
+          command: claude mcp add evic -- evic mcp
+        - label: Three tools
+          command: events · health · mock
+      foot: The tools ask a running evic over the same HTTP API
+    say:
+      - evic mcp is a Model Context Protocol server. It gives an AI agent three tools, events, health and mock, which ask a running evic over the same HTTP API.
+
+  - chapter: Give an agent the tools
+    clip: mcp
+    setup:
+      - sh: |
+          cat > ask.jsonl <<'JSON'
+          {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}
+          {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"events","arguments":{"type":"PaymentSettled"}}}
+          {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"events","arguments":{"type":"PaymentFailed","absent":"2s"}}}
+          JSON
+    tape: |
+      Type "cat ask.jsonl" Enter Sleep 4s
+      Type "evic mcp < ask.jsonl | jq -c 'select(.id > 1) | .result.structuredContent | {heard: (.count > 0), absent}'" Enter Sleep 6s
+    say:
+      - It speaks JSON on its input and output, so you can see exactly what an agent sees. Three messages. Initialise, ask which payments settled, then ask that no payment fails in the next two seconds.
+      - Payments were heard. And no failure, with held true. The arguments are the parameters of the HTTP API, and the answer is the one curl got.
+
+  - chapter: A tool's refusal
+    clip: refusal
+    setup:
+      - sh: |
+          cat > mock.jsonl <<'JSON'
+          {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}
+          {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"mock","arguments":{"type":"OrderPlaced"}}}
+          JSON
+    tape: |
+      Type "evic mcp < mock.jsonl | jq 'select(.id == 2) | .result | {isError, error: .structuredContent.error}'" Enter Sleep 6s
+    say:
+      - "The third tool, mock, publishes an event from a contract. The demo is not a mock, so ask it anyway. A tool error, not a crash: is error true, a code to branch on, and a message that says what to do next."
+
+  - chapter: Brief the agent
+    clip: skill
+    tape: |
+      Type "mkdir -p project" Enter Sleep 1s
+      Type "evic init --agents -C project" Enter Sleep 5s
+    say:
+      - A tool is no use to an agent that does not know when to reach for it.
+      - "evic init agents sets a project up in one command. It writes the Agent Skills into it, short briefs on asking evic, designing events and securing them, which the agent reads when the task calls for one."
+      - It also registers the MCP server in dot mcp dot json, so every agent that opens the project gets the tools.
+
+  - chapter: Errors a script can act on
+    clip: errors
+    tape: |
+      Type "evic mock --json 2>&1 | jq -c '{code, exit}'" Enter Sleep 4s
+    say:
+      - Every command but the full-screen UI takes dash dash json, and every error carries a stable code, a hint and a link.
+
+  - chapter: Errors a script can act on
+    card:
+      heading: Exit codes
+      table:
+        - ["0", "Success"]
+        - ["1", "evic failed at what it was asked"]
+        - ["2", "A mistake in how evic was asked"]
+      foot: Branch on the code, not on the wording · `evic.sh/agents/`
+    say:
+      - Exit two is a mistake in how evic was asked. One is evic failing at what it was asked. Zero is success.
+      - An agent or a pipeline branches on the code, not on the wording of a message.
+
+  - chapter: Checkpoint and exercise
+    clip: checkpoint
+    setup:
+      - sh: |
+          cat > health.jsonl <<'JSON'
+          {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}
+          {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"health","arguments":{}}}
+          JSON
+    tape: |
+      Type "evic mcp < health.jsonl | jq -c 'select(.id == 2) | .result.structuredContent.status'" Enter Sleep 4s
+    say:
+      - The checkpoint. The health tool reaches the demo through the server an agent would use, and it answers ok.
+
+  - chapter: Checkpoint and exercise
+    card:
+      heading: Exercise
+      text: |-
+        Another agent on the team uses Cursor, which reads `.cursor/mcp.json`.
+
+        Register evic's server there too, without touching `.mcp.json`.
+      foot: Solution on the lesson page · `evic.sh/learn/09-agents/`
+    say:
+      - Your exercise. Another agent on the team uses Cursor, which reads its own file. Register evic's server there too, without touching dot mcp dot json.
+
+  - chapter: Checkpoint and exercise
+    card:
+      series: From zero to evic
+      title: "That is\nthe course"
+      text: |-
+        Recipes: `evic.sh/cookbook/`
+        For agents and scripts: `evic.sh/agents/`
+        evic on one page: `evic.sh/cheatsheet/`
+    say:
+      - That is the course. You can catch events, ask which were published and which were not, check them against their contracts, mock a publisher, and hand all of it to an agent.
+      - The cookbook has recipes, and the cheat sheet is evic on one page. Thank you for watching.
