@@ -8,7 +8,30 @@
 # version must also be the changelog's newest section, with its date, and
 # no higher version may already be tagged: a tag pushed for an old
 # section, or before the section was dated, is refused.
+#   scripts/notes.sh --latest
+# prints the newest version with a section of its own, or nothing when
+# Unreleased is all there is.
+#   scripts/notes.sh --dated-at 0.1.0
+# prints the commit on this branch's first-parent line that wrote the
+# version's heading, which is the commit a release of it is tagged at.
 set -eu
+newest() {
+  awk '/^## / && $2 != "Unreleased" { gsub(/[\[\]]/, "", $2); print $2, $4; exit }' CHANGELOG.md
+}
+if [ "${1:-}" = "--latest" ]; then
+  latest=$(newest)
+  printf '%s\n' "${latest%% *}"
+  exit 0
+fi
+if [ "${1:-}" = "--dated-at" ]; then
+  [ -n "${2:-}" ] || { echo "--dated-at needs a version" >&2; exit 2; }
+  version="${2#v}"
+  pattern="^## \\[?$(printf '%s' "$version" | sed 's/[.+]/\\&/g')\\]? - "
+  commit=$(git log --first-parent --reverse --format=%H -G"$pattern" -- CHANGELOG.md | sed -n 1p)
+  [ -n "$commit" ] || { echo "no commit on this branch dated $version in CHANGELOG.md" >&2; exit 1; }
+  printf '%s\n' "$commit"
+  exit 0
+fi
 release=""
 if [ "${1:-}" = "--release" ]; then
   release=1
@@ -29,7 +52,7 @@ notes=$(awk -v want="$want" '
 ' CHANGELOG.md | sed -e '/./,$!d')
 [ -n "$notes" ] || { echo "CHANGELOG.md has no notes for $want" >&2; exit 1; }
 if [ -n "$release" ]; then
-  newest=$(awk '/^## / && $2 != "Unreleased" { gsub(/[\[\]]/, "", $2); print $2, $4; exit }' CHANGELOG.md)
+  newest=$(newest)
   [ "${newest%% *}" = "$want" ] || { echo "$want is not the changelog's newest section, which is ${newest%% *}" >&2; exit 1; }
   case "${newest#* }" in
     [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;;
