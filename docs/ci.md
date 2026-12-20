@@ -58,7 +58,9 @@ integration job.
   job: apic's own moving tag, so the test runs against its latest v0.
 - CodeQL runs weekly and per pull request. Dependabot watches `gomod`,
   `github-actions` and the site's `npm` weekly.
-- `release.yml` runs on a version tag; see [releasing.md](releasing.md).
+- `release.yml` tags a release when a dated section of `CHANGELOG.md`
+  reaches `main`, and releases on the version tag; see
+  [releasing.md](releasing.md).
 - `docs.yml` runs Vale over the prose and, on pull requests, lychee over
   the external links, then builds the documentation site, which checks
   its internal links, and publishes it from `main`; see
