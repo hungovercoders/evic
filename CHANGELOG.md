@@ -4,6 +4,10 @@ What changed in each release of evic, newest first. A release's notes on GitHub 
 
 ## Unreleased
 
+### Added
+
+- `evic --version` prints the version, as `evic version` does. It was an unknown flag.
+
 ## 0.1.0 - 2026-12-20
 
 ### Added

@@ -684,6 +684,7 @@ it.
 ## `evic version`
 
 Prints `evic <version>`, or `{"version": "..."}` with `--json`.
+`evic --version` does the same.
 
 ## `evic completion`
 
