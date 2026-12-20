@@ -33,7 +33,7 @@ Every lesson runs against the made-up payments service that ships inside
 evic, so you can follow along with nothing but the binary.
 
 📄 Lesson page, with every command to copy:
-https://hungovercoders.github.io/evic/learn/<NN-slug>/
+https://evic.sh/learn/<NN-slug>/
 
 ▶ Try it in 30 seconds:
     go install github.com/hungovercoders/evic/cmd/evic@latest
@@ -48,9 +48,9 @@ Chapters
 <m:ss> Next lesson
 
 Links
-🏠 Docs: https://hungovercoders.github.io/evic/
+🏠 Docs: https://evic.sh/
 📦 Source and issues: https://github.com/hungovercoders/evic
-📚 The whole course: https://hungovercoders.github.io/evic/learn/
+📚 The whole course: https://evic.sh/learn/
 ⬅ Previous: <link or "this is the first one">
 ➡ Next: <link or "coming soon">
 

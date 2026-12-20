@@ -63,7 +63,7 @@ integration job.
   [releasing.md](releasing.md).
 - `docs.yml` runs Vale over the prose and, on pull requests, lychee over
   the external links, then builds the documentation site, which checks
-  its internal links, and publishes it from `main`; see
+  its internal links. Cloudflare publishes it; see
   [docs-site.md](docs-site.md).
 - `action-test.yml` runs `setup-evic` on each OS when a release is
   published.
@@ -109,13 +109,14 @@ installer put in place, so a deliberately deleted one does not come back.
 - On a pull request and a push the browser checks build the site with
   the root `package.json`'s `build` script and serve `website/dist`
   (`SERVE_ROOT` in `mise.toml`) at `localhost:8080`. On a schedule and
-  after a deploy they audit `urls.production`, the GitHub Pages address
-  with its `/evic` sub-path.
-- GitHub Pages sends no headers of the site's choosing. The
-  Content-Security-Policy is a `<meta>` tag (`headers.format: meta`),
-  `.zap/rules.tsv` accepts the three DAST alerts only a header can
-  answer, and the smoke test does not assert the share image's
-  `Cross-Origin-Resource-Policy`.
+  after a deploy they audit the deployed site: `urls.production`
+  (`https://evic.sh`) for `main`, and a pull request's Cloudflare
+  preview. Workers Builds raises no GitHub deployment, so
+  `ss-cloudflare-deployed.yml` starts them when Cloudflare's check run
+  succeeds.
+- The local server sends `website/dist/_headers` as Cloudflare does, so
+  the checks see the same Content-Security-Policy and the share image's
+  `Cross-Origin-Resource-Policy` on a pull request as on the live site.
 - The doc-updater workflows are deleted and listed under
   `workflows.disabled`: they need a `COPILOT_GITHUB_TOKEN` secret, and
   without one the weekly run fails on `main`.

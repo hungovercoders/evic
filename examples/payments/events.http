@@ -1,6 +1,6 @@
 # Requests for the events evic heard (https://github.com/hungovercoders/evic).
 # Written by `evic init --apic`; yours to edit. The API is documented in
-# https://hungovercoders.github.io/evic/http-api/
+# https://evic.sh/http-api/
 #
 # evicUrl is where `evic serve` listens: override it per environment in
 # http-client.env.json. evicCursor is "start", every event evic holds, until

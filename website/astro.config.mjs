@@ -6,7 +6,7 @@ import { unified } from '@astrojs/markdown-remark';
 import remarkDocLinks from './plugins/remark-doc-links.mjs';
 import rehypeRecordings from './plugins/rehype-recordings.mjs';
 import focusable from './plugins/ec-focusable.mjs';
-import metaCSP from './plugins/meta-csp.mjs';
+import securityHeaders from './plugins/security-headers.mjs';
 import { sidebar } from './src/sidebar.mjs';
 import { site, base } from './site.mjs';
 
@@ -50,14 +50,15 @@ export default defineConfig({
 			// Starlight's footer plus the privacy line (src/components/Footer.astro).
 			components: { Footer: './src/components/Footer.astro' },
 			// Internal links and anchors are checked at build time. The hero's
-			// links are written for /evic/ and moved by src/routeData.ts in a
-			// build with another base, where the validator cannot follow them.
-			plugins: [starlightLinksValidator({ exclude: base === '/evic/' ? [] : ['/evic/**'] })],
+			// links are written for the root and moved by src/routeData.ts in a
+			// build under a base path, where the validator cannot follow them.
+			plugins: [starlightLinksValidator({ exclude: base === '/' ? [] : ['/getting-started/', '/http-api/'] })],
 			routeMiddleware: './src/routeData.ts',
 			// src/sidebar.mjs, which llms.txt also reads.
 			sidebar,
 		}),
-		// Last, so it hashes the scripts of the pages as they are published.
-		metaCSP(),
+		// Last, so it hashes the scripts of the pages as they are published
+		// and writes dist/_headers from public/_headers.
+		securityHeaders(),
 	],
 });

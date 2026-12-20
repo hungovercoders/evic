@@ -16,10 +16,10 @@
 # browser checks; library deploys nothing and drops every URL-driven check.
 # `install.sh --profile api` writes this; re-run install.sh after changing it.
 # evic is a Go CLI, but website/ is its documentation site, a Starlight
-# site published to GitHub Pages by docs.yml, so the browser checks
-# apply: `ui`. The root package.json's `build` script builds website/ for
-# them, and mise.toml exports SERVE_ROOT=website/dist for the bundled
-# static server.
+# site served at evic.sh by a Cloudflare Worker (website/wrangler.jsonc),
+# so the browser checks apply: `ui`. The root package.json's `build`
+# script builds website/ for them, and mise.toml exports
+# SERVE_ROOT=website/dist for the bundled static server.
 profile: ui
 
 # Where the deployed app lives. production is what scheduled and post-deploy
@@ -27,11 +27,11 @@ profile: ui
 # PRs deploy. The browser checks build and serve the repo on PRs and pushes;
 # the API checks and DAST's API mode (api.openapi.spec) hit preview on a PR,
 # and skip there without it. Leave it blank if you have no preview.
-# The site lives under /evic/ on GitHub Pages; every check joins its
-# paths onto this address, so the page lists below stay relative to the
-# site's root. Pages has no preview deploys.
+# Workers Builds gives every pull request a preview URL, which
+# ss-cloudflare-deployed.yml reads from Cloudflare's comment on the pull
+# request, so `preview` stays blank.
 urls:
-  production: https://hungovercoders.github.io/evic
+  production: https://evic.sh
   preview:
 
 # Paths each browser check audits, comma-separated. `/` is the default.
@@ -44,34 +44,21 @@ pages:
   seo:           /,/getting-started/,/comparison/
   broken_links:  /,/getting-started/,/cheatsheet/,/cookbook/
 
-# The site-wide share image the smoke test asserts. '' skips the assertion,
-# which wants a Cross-Origin-Resource-Policy header on the image: GitHub
-# Pages sends no headers of the site's choosing. The image is there all
-# the same (website/public/og-image.png), and the SEO check asserts the
-# tags that point at it.
+# The site-wide share image the smoke test asserts, with the
+# Cross-Origin-Resource-Policy header website/public/_headers gives it.
 smoke:
-  og_image_path: ''
-
-# The privacy statement (website/src/content/docs/privacy.md) must name
-# the host. The check knows Cloudflare, Netlify and Vercel from their
-# config files; GitHub Pages has none, so it is named here.
-privacy:
-  hosts: [GitHub]
+  og_image_path: /og-image.png
 
 # Astro's sitemap integration writes an index, not sitemap.xml.
 reliability:
   sitemap:
     sitemap_path: /sitemap-index.xml
 
-# Your security-headers file, for the CSP-drift check: public/_headers
-# (Cloudflare Pages / Netlify), worker/headers.json, or on a host that can't
-# send headers the built HTML root (e.g. dist) with `format: meta`, which
-# reads each page's <meta> CSP. null skips the check. GitHub Pages sends
-# no headers of the site's choosing, so website/plugins/meta-csp.mjs
-# writes the policy into every built page.
+# The security-headers file, for the CSP-drift check: the template
+# website/plugins/security-headers.mjs fills in at build time.
 headers:
-  source: website/dist
-  format: meta
+  source: website/public/_headers
+  format: cloudflare-text
 
 # If you serve an API, copy the `api:` block from the schema reference
 # above. Under `ui` the four API checks are installed once the repo shows an

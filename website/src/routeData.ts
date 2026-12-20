@@ -12,12 +12,11 @@
 //
 // The landing page's hero buttons: they are front matter, which cannot
 // read site.mjs, so their links are written for the published base path,
-// /evic/. A build served elsewhere (SITE_BASE, as the browser checks'
-// local build is) has them moved here.
+// the root. A build served under a path (SITE_BASE) has them moved here.
 import { defineRouteMiddleware } from '@astrojs/starlight/route-data';
 import { base, root } from '../site.mjs';
 
-const published = '/evic/';
+const published = '/';
 
 export const onRequest = defineRouteMiddleware((context) => {
 	const { head, entry } = context.locals.starlightRoute;
