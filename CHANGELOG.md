@@ -4,6 +4,8 @@ What changed in each release of evic, newest first. A release's notes on GitHub 
 
 ## Unreleased
 
+## 0.1.0-rc.1 - 2026-12-20
+
 ### Added
 
 - `evic mcp --http <host:port>` serves the MCP tools over the protocol's streamable HTTP transport at `/mcp`, for an agent on another machine or in a container. On a loopback address it needs no token and refuses a web page as `evic serve` does; on any other it must be given a bearer token, with `--token` or in `EVIC_MCP_TOKEN`.
