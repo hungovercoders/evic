@@ -11,11 +11,15 @@ that depend on it, and how it is built and published.
 
 - Astro with Starlight. Pages are Markdown in `src/content/docs/`
   (`index.mdx` is MDX for its link cards), the sidebar is
-  `src/sidebar.mjs`, which `llms.txt` reads too. The look is apic.sh's:
-  `src/styles/custom.css` puts the purple-to-pink identity on
-  Starlight's palette, and `src/assets/logo.svg` is the mark in the
-  header and the landing page's hero, with `public/favicon.svg` a copy
-  of it.
+  `src/sidebar.mjs`, which `llms.txt` reads too. The look is apic.sh's in
+  another colour: `src/styles/custom.css` puts one flat teal on
+  Starlight's palette, sets headings and code in IBM Plex Mono (from
+  `@fontsource/ibm-plex-mono`) and puts the logo's `<` before each
+  section heading. The landing page's hero is a terminal written as
+  HTML under the hero's image in `index.mdx`. `src/assets/logo.svg` is
+  the mark in the header and the README, with `public/favicon.svg` a
+  copy of it; `scripts/shot/svg.go` holds the same window colours for
+  the recordings.
 - `public/assets/evic-demo.svg` is the animated terminal recording on
   the landing page and the README, with `evic-demo-poster.svg` its last
   frame. `task shots` (`scripts/shot`) writes both from a real `evic

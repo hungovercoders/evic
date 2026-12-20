@@ -5,8 +5,20 @@ hero:
   title: Catch events, ask about them over HTTP
   tagline: evic listens on Amazon EventBridge and SNS, Kafka, NATS, RabbitMQ or a webhook, keeps what it heard and answers questions about it, so a test can say "this command caused that event" with any HTTP client.
   image:
-    file: ../../assets/logo.svg
-    alt: ''
+    html: |
+      <div class="term" aria-hidden="true"><div class="term-bar">evic demo</div><pre><span class="p">$</span> evic demo
+      <span class="dim">listening on http://127.0.0.1:4010</span>
+      <span class="dim">11:32:57</span>  PaymentRequested  <span class="ok">valid</span>
+      <span class="dim">11:32:58</span>  PaymentSettled    <span class="ok">valid</span>
+      <span class="dim">11:33:00</span>  ReceiptEmailed
+      <span class="dim">11:33:01</span>  PaymentSettled    <span class="bad">invalid</span>
+
+      <span class="p">GET</span> /v1/events?type=PaymentSettled
+      {"count":2,"events":[ … ]}
+
+      <span class="p">GET</span> /v1/events?type=PaymentFailed
+          &amp;absent=3s
+      {"count":0,"absent":{"held":true}}</pre></div>
   actions:
     - text: Get started
       link: /evic/getting-started/

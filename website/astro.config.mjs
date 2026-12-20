@@ -37,8 +37,8 @@ export default defineConfig({
 				// The colour a phone's browser paints its own bar: Starlight's header
 				// background in each scheme, so the bar does not sit as a pale strip
 				// above a dark header.
-				{ tag: 'meta', attrs: { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#f6f7f9' } },
-				{ tag: 'meta', attrs: { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#23262f' } },
+				{ tag: 'meta', attrs: { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#eef4f4' } },
+				{ tag: 'meta', attrs: { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#161b1c' } },
 			],
 			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/hungovercoders/evic' }],
 			editLink: {
