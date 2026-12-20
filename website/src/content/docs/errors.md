@@ -16,7 +16,7 @@ The first digit groups them: **E1xx** is the command line, and exits 2;
 exits 1. With `--json` an error is one object on stderr:
 
 ```json
-{"error": "unknown flag: --nope", "exit": 2, "code": "E101", "hint": "Check the command's flags with evic <command> --help.", "docs": "https://hungovercoders.github.io/evic/errors/#e101"}
+{"error": "unknown flag: --nope", "exit": 2, "code": "E101", "hint": "Check the command's flags with evic <command> --help.", "docs": "https://evic.sh/errors/#e101"}
 ```
 
 These are the commands' errors. The HTTP API's own, such as
@@ -32,6 +32,7 @@ and are listed with [the API](http-api.md#errors).
 | [E104](#e104) | 2 | event pattern cannot be used |
 | [E105](#e105) | 2 | nothing written |
 | [E106](#e106) | 2 | skill cannot be installed |
+| [E112](#e112) | 2 | MCP configuration cannot be written |
 | [E107](#e107) | 2 | NATS server or subject cannot be used |
 | [E108](#e108) | 2 | Kafka cluster or topic cannot be used |
 | [E109](#e109) | 2 | not a terminal |
@@ -91,7 +92,7 @@ The command line could not be read: an unknown command or flag, a flag given a v
 
 `evic init` was given nothing to write, or the file it would write already exists. evic never overwrites a file unless told to: `events.http` is yours to edit once written.
 
-*What to do:* Say what to write (evic init --apic), and pass --force to replace a file that is already there.
+*What to do:* Say what to write (evic init --apic, or evic init --agents), and pass --force to replace a file that is already there.
 
 ## E106
 
@@ -100,6 +101,14 @@ The command line could not be read: an unknown command or flag, a flag given a v
 `evic skill` or `evic skill install` was asked for a skill evic does not carry, or the skill is already installed in the directory and `--force` was not given.
 
 *What to do:* evic skill --json lists the skills evic carries; pass --force to replace an installed one.
+
+## E112
+
+**MCP configuration cannot be written.** Exit 2.
+
+`evic mcp install`, or `evic init`, found an MCP configuration it will not rewrite: the file is not a JSON object, its `mcpServers` is not one, it is a symbolic link, or `--to` names a file outside the project. evic keeps the other servers in the file, so it has to be able to read them.
+
+*What to do:* Mend or move the file the message names, or name another under the project with --to.
 
 ## E107
 

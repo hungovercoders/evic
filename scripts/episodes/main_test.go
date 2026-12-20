@@ -28,6 +28,62 @@ func TestEpisodesLoad(t *testing.T) {
 	}
 }
 
+// Every episode's recording is of what the episode is now: a shot list or
+// a lesson changed without its video rebuilt fails here, and in CI.
+func TestEpisodesAreRecorded(t *testing.T) {
+	eps, err := LoadAll(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	n, err := Stale(root, eps, &out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n > 0 {
+		t.Errorf("%d stale:\n%s", n, out.String())
+	}
+}
+
+// Parts do not run together, and the hash is pinned: changing how it is
+// made would call every episode stale at once.
+func TestFingerprint(t *testing.T) {
+	if fingerprint("ab", "c") == fingerprint("a", "bc") {
+		t.Error("two splits of the same text share a fingerprint")
+	}
+	if got := fingerprint("a"); got != "4162fddd39a3e422" {
+		t.Errorf("the fingerprint of %q is %s: a change to it makes every episode stale", "a", got)
+	}
+}
+
+// Stamp records the episodes it is given and keeps the others' lines;
+// Stale names the ones that no longer match.
+func TestStampAndStale(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, EpisodesDir), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	a, b := &Episode{Name: "01", Fingerprint: "aaaa"}, &Episode{Name: "02", Fingerprint: "bbbb"}
+	var out strings.Builder
+	if n, err := Stale(dir, []*Episode{a, b}, &out); err != nil || n != 2 {
+		t.Fatalf("nothing recorded: %d stale, %v", n, err)
+	}
+	if err := Stamp(dir, []*Episode{a}); err != nil {
+		t.Fatal(err)
+	}
+	if err := Stamp(dir, []*Episode{b}); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := Stale(dir, []*Episode{a, b}, &out); err != nil || n != 0 {
+		t.Fatalf("both recorded: %d stale, %v", n, err)
+	}
+	b.Fingerprint = "cccc"
+	out.Reset()
+	if n, err := Stale(dir, []*Episode{a, b}, &out); err != nil || n != 1 || !strings.Contains(out.String(), "02: stale") {
+		t.Fatalf("one changed: %d stale, %v\n%s", n, err, out.String())
+	}
+}
+
 // Every setup step's lesson blocks exist, and its substitution names text
 // that is in them.
 func TestSetupNamesRealBlocks(t *testing.T) {
@@ -307,6 +363,92 @@ func TestRenderCard(t *testing.T) {
 	for _, want := range []string{"h &lt;b&gt;", `<span class="dim">$</span> <code class="hl">evic demo</code> &lt;x&gt;`, `<code class="hl">evic.example</code>`} {
 		if !strings.Contains(string(got), want) {
 			t.Errorf("rendered card lacks %q", want)
+		}
+	}
+}
+
+// Speak runs the command once a line, keeps a clip whose line did not
+// change, respeaks one that did, and removes a clip past the last line.
+func TestSpeak(t *testing.T) {
+	dir := t.TempDir()
+	ep := &Episode{Name: "01", Shots: []Shot{{Say: []string{"one evic", "two", "three"}}}}
+	tts := `cat > "$OUT"`
+	var out strings.Builder
+	if err := Speak(dir, []*Episode{ep}, dir, tts, &out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "spoke 3 of 3") {
+		t.Fatalf("first run: %s", out.String())
+	}
+	ep.Shots[0].Say = []string{"one evic", "second"}
+	out.Reset()
+	if err := Speak(dir, []*Episode{ep}, dir, tts, &out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "spoke 1 of 2") {
+		t.Fatalf("second run: %s", out.String())
+	}
+	if got, _ := os.ReadFile(filepath.Join(dir, "01", "002.wav")); string(got) != "second\n" {
+		t.Errorf("002 holds %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "01", "003.wav")); err == nil {
+		t.Error("003 is still there, past the last line")
+	}
+	if err := Speak(dir, []*Episode{ep}, dir, "", &out); err == nil {
+		t.Error("no -tts was accepted")
+	}
+}
+
+// A pronunciation replaces whole words only, and never part of one.
+func TestSpoken(t *testing.T) {
+	says := map[string]string{"evic": "ee vick", "jq": "jay queue"}
+	if got := Spoken("evic, not evicted: pipe it to jq.", says); got != "ee vick, not evicted: pipe it to jay queue." {
+		t.Error(got)
+	}
+}
+
+// The pronunciation file parses.
+func TestPronunciations(t *testing.T) {
+	if _, err := Pronunciations(root); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestFontFace(t *testing.T) {
+	root := t.TempDir()
+	if got := fontFace(root); got != "" {
+		t.Fatalf("with no font files the cards should fall back, got %q", got)
+	}
+	dir := filepath.Join(root, plexFiles)
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	for _, weight := range []string{"400", "600"} {
+		if err := os.WriteFile(filepath.Join(dir, "ibm-plex-mono-latin-"+weight+"-normal.woff2"), []byte("font"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := string(fontFace(root))
+	for _, want := range []string{`font-family:"IBM Plex Mono"`, "font-weight:400", "font-weight:600", "base64,Zm9udA=="} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the font face lacks %s: %s", want, got)
+		}
+	}
+}
+
+// Every typed command waits at the prompt before it runs, however the
+// tape quotes it, and a key press that is not a typed command does not.
+func TestPaced(t *testing.T) {
+	for in, want := range map[string]string{
+		`Type "evic version" Enter Sleep 3s`: `Type "evic version" ` + commandBeat + ` Enter Sleep 3s`,
+		"Type `a \"b\" 'c'` Enter":           "Type `a \"b\" 'c'` " + commandBeat + " Enter",
+		`Type@10ms 'x' Enter`:                `Type@10ms 'x' ` + commandBeat + ` Enter`,
+		"Type \"q\"\nEnter":                  "Type \"q\"\nEnter",
+		`Ctrl+C`:                             `Ctrl+C`,
+		`Down Enter`:                         `Down Enter`,
+	} {
+		if got := paced(in); got != want {
+			t.Errorf("paced(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

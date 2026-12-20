@@ -29,7 +29,8 @@ integration job.
   that uses it ([docs-site.md](docs-site.md#the-course)).
 - The **tapes** job is `task tapes:check` and `task episodes:check`: it
   installs vhs and validates the course's tapes and its episodes' shot
-  lists, recording nothing
+  lists, recording nothing, and fails on an episode whose shot list or
+  lesson changed since its last build wrote `learn/episodes/recorded.json`
   ([docs-site.md](docs-site.md#the-recordings)).
 - The **integration** job is `task test:integration`: it installs apic
   with apic's `setup-apic` action, then `scripts/integration` starts the
@@ -57,10 +58,12 @@ integration job.
   job: apic's own moving tag, so the test runs against its latest v0.
 - CodeQL runs weekly and per pull request. Dependabot watches `gomod`,
   `github-actions` and the site's `npm` weekly.
-- `release.yml` runs on a version tag; see [releasing.md](releasing.md).
+- `release.yml` tags a release when a dated section of `CHANGELOG.md`
+  reaches `main`, and releases on the version tag; see
+  [releasing.md](releasing.md).
 - `docs.yml` runs Vale over the prose and, on pull requests, lychee over
   the external links, then builds the documentation site, which checks
-  its internal links, and publishes it from `main`; see
+  its internal links. Cloudflare publishes it; see
   [docs-site.md](docs-site.md).
 - `action-test.yml` runs `setup-evic` on each OS when a release is
   published.
@@ -69,6 +72,18 @@ integration job.
   with each script, then tampers with the checksum and checks that the
   script refuses and writes nothing. It needs no release, which
   `action-test.yml` does.
+- `agent-eval.yml` runs monthly and on demand: `task agent:eval`, which
+  is `scripts/agenteval`. For each task in `skills/*/evals/evals.json`
+  it starts `evic demo`, makes a fresh project outside the repository,
+  and has the Claude Code CLI do the task there, once with the skill
+  installed and once without (for `event-design` and `event-security` the baseline has
+  the `evic` skill, so the difference is what the skill knows). It scores
+  what the agent did: whether the eval's `verify` command exits 0 and
+  prints what it should, which files changed, how often evic was run or
+  asked and how often it refused. A with-skill run that fails turns the
+  job red. It makes real model calls, so it is not part of `task check`,
+  and it does nothing without the `ANTHROPIC_API_KEY` secret. Run it by
+  hand after changing a `SKILL.md` or an agent-facing output.
 - Workflows declare `permissions: contents: read` at the top and widen
   only where a job needs it (`codeql.yml` for security-events,
   `release.yml` for the release upload and the signing identity).
@@ -94,13 +109,14 @@ installer put in place, so a deliberately deleted one does not come back.
 - On a pull request and a push the browser checks build the site with
   the root `package.json`'s `build` script and serve `website/dist`
   (`SERVE_ROOT` in `mise.toml`) at `localhost:8080`. On a schedule and
-  after a deploy they audit `urls.production`, the GitHub Pages address
-  with its `/evic` sub-path.
-- GitHub Pages sends no headers of the site's choosing. The
-  Content-Security-Policy is a `<meta>` tag (`headers.format: meta`),
-  `.zap/rules.tsv` accepts the three DAST alerts only a header can
-  answer, and the smoke test does not assert the share image's
-  `Cross-Origin-Resource-Policy`.
+  after a deploy they audit the deployed site: `urls.production`
+  (`https://evic.sh`) for `main`, and a pull request's Cloudflare
+  preview. Workers Builds raises no GitHub deployment, so
+  `ss-cloudflare-deployed.yml` starts them when Cloudflare's check run
+  succeeds.
+- The local server sends `website/dist/_headers` as Cloudflare does, so
+  the checks see the same Content-Security-Policy and the share image's
+  `Cross-Origin-Resource-Policy` on a pull request as on the live site.
 - The doc-updater workflows are deleted and listed under
   `workflows.disabled`: they need a `COPILOT_GITHUB_TOKEN` secret, and
   without one the weekly run fails on `main`.

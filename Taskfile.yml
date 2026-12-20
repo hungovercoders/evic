@@ -58,9 +58,23 @@ tasks:
       - go run ./scripts/episodes -version {{.VERSION | default "dev"}} {{if .VOICE}}-voice {{.VOICE | shellQuote}}{{end}}
 
   episodes:check:
-    desc: Validate every episode's shot list and its tapes' syntax (needs vhs), and the recorded lines under VOICE when set, recording nothing
+    desc: Validate every episode's shot list and its tapes' syntax (needs vhs), and the recorded lines under VOICE when set, recording nothing; fails on an episode changed since it was recorded
     cmds:
       - go run ./scripts/episodes -check {{if .VOICE}}-voice {{.VOICE | shellQuote}}{{end}}
+
+  episodes:speak:
+    desc: Speak every episode's narration into VOICE (default voice), one clip per line, with the text-to-speech command TTS, which reads a line on its input and writes the clip to $OUT; then task episodes VOICE=voice builds the voiced cuts
+    requires:
+      vars: [TTS]
+    cmds:
+      - go run ./scripts/episodes {{if .EPISODE}}-only {{.EPISODE | shellQuote}}{{end}} -speak {{.VOICE | default "voice" | shellQuote}} -tts {{.TTS | shellQuote}}
+
+  episodes:stamp:
+    desc: Record episode EPISODE as built from what it is now in docs/learn/episodes/recorded.json, building nothing (for a change that alters no frame and no line)
+    requires:
+      vars: [EPISODE]
+    cmds:
+      - go run ./scripts/episodes -only {{.EPISODE | shellQuote}} -stamp
 
   episodes:voice:
     desc: Mux a narration recorded in one take (VOICE, a file read to the narration script's timestamps) onto episode EPISODE's built cuts in dist/episodes (needs ffmpeg)
@@ -156,7 +170,7 @@ tasks:
       - go run ./scripts/changelogdocs
 
   schemas:
-    desc: Regenerate schemas/ from the server's response types (a test fails when it is stale)
+    desc: Regenerate website/public/schemas/ from the server's response types (a test fails when it is stale)
     cmds:
       - go run ./scripts/schemas
 
@@ -164,6 +178,11 @@ tasks:
     desc: Regenerate skills/evic/references/cheatsheet.md from website/src/content/docs/cheatsheet.md (a test fails when it is stale)
     cmds:
       - go run ./scripts/skilldocs
+
+  agent:eval:
+    desc: Run every skill's evals (skills/*/evals) through the Claude Code CLI beside a running evic demo, with and without the skill (needs `claude` on PATH and credentials; makes real model calls); results in bin/agent-eval
+    cmds:
+      - go run ./scripts/agenteval
 
   man:
     desc: Write the man pages into man/ (not committed; goreleaser ships them)

@@ -10,8 +10,8 @@ contracts a change is checked against.
 | --- | --- | --- |
 | `cmd/evic` | `main`: calls `cli.Main` | `cli` |
 | `internal/cli` | The commands, flags, exit codes, the error catalogue (`errors.go`) and what is printed; the listen loop `serve` and `tail` share (`listen.go`) | everything below |
-| `internal/mcp` | A Model Context Protocol server over stdio: `initialize`, `tools/list`, `tools/call`. No SDK | nothing of evic's |
-| `skills` | The Agent Skill `evic skill` prints and installs, embedded | nothing of evic's |
+| `internal/mcp` | A Model Context Protocol server over stdio or streamable HTTP: `initialize`, `tools/list`, `tools/call`. No SDK | nothing of evic's |
+| `skills` | The Agent Skills `evic skill` prints and installs, embedded: `evic`, `event-design` and `event-security` | nothing of evic's |
 | `internal/demo` | `evic demo`: a made-up payments service's contract, and the publisher that posts its story to the running evic's own `/v1/ingest` | `contracts` |
 | `internal/mock` | `evic mock`: an event for each message of the contracts (`contracts.Example`), posted to the running evic's own `/v1/ingest` and to a consumer, and the `/v1/mock` route that asks for one | `contracts`, `server` |
 | `internal/check` | `evic check -C`: its own readers of the requests to evic in a project's `.http` files and of the `.feature` steps that fill them in, and the comparison of what they ask with the contracts | `contracts`, `filter` |
@@ -169,7 +169,7 @@ changes meaning.
 Five things are generated, each with a test that fails when the
 committed copy is stale: `website/src/content/docs/errors.md` from the catalogue (`task
 docs:errors`), the last section of `website/src/content/docs/cli.md` from the command tree
-(`task docs:cli`), `schemas/` from the server's response types (`task
+(`task docs:cli`), `website/public/schemas/` from the server's response types (`task
 schemas`), the skill's `references/cheatsheet.md` from
 `website/src/content/docs/cheatsheet.md` (`task skill`) and
 `website/src/content/docs/changelog.md` from `CHANGELOG.md` (`task
@@ -180,8 +180,16 @@ command tree, for the release archives.
 
 `evic mcp` (`cli/mcp.go` on `internal/mcp`) serves two read-only tools,
 `events` and `health`, and `mock`, which publishes through an `evic
-mock`. All three ask a running evic over the HTTP
+mock`, over stdio or, with `--http`, the streamable HTTP transport
+behind `server.Guard` and a bearer token (`cli/mcp_http.go`). `evic mcp
+install` and `evic init --agents` write the project's MCP entry that
+starts it. All three ask a running evic over the HTTP
 API: it is a client of the contract, not a second way in, so it cannot
-drift from what `events.http` sees. `skills/evic` is the Agent Skill;
-`SKILL.md` is hand-written and a test checks every command it shows
-exists.
+drift from what `events.http` sees. `skills/` holds the Agent Skills, a directory each: `evic` on asking
+evic about events, `event-design` on designing them and
+`event-security` on securing them. Each `SKILL.md`
+is hand-written; a test checks every command one shows exists, and
+another that the binary carries every directory there. A skill's
+`evals/evals.json` holds tasks for an agent, each with a command that
+says whether it was done; `scripts/agenteval` runs them
+([ci.md](ci.md#the-workflows)) and they are not compiled in.

@@ -1,6 +1,7 @@
-// Package mcp is a Model Context Protocol server over stdio, as much of
-// it as serving a few tools takes: initialize, ping, tools/list and
-// tools/call, as JSON-RPC 2.0 messages one to a line. It is written from
+// Package mcp is a Model Context Protocol server, as much of it as
+// serving a few tools takes: initialize, ping, tools/list and
+// tools/call, as JSON-RPC 2.0 messages, one to a line over stdio (Serve)
+// or one to a request over the streamable HTTP transport (Handler). It is written from
 // the specification (modelcontextprotocol.io) rather than on an SDK, in
 // keeping with evic's short dependency list.
 package mcp

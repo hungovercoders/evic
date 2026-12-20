@@ -12,7 +12,7 @@ func TestAnimatedSVGDrawsEveryFrame(t *testing.T) {
 		{Text: prompt + "evic serve\nlistening <here> & there", Hold: 2 * time.Second, Caption: "two"},
 	}
 	svg := AnimatedSVG("evic serve", frames)
-	for _, want := range []string{`dur="3s"`, `class="frame rest"`, ">one<", ">two<", "listening &lt;here&gt; &amp; there", `fill="#ff87d7"`} {
+	for _, want := range []string{`dur="3s"`, `class="frame rest"`, ">one<", ">two<", "listening &lt;here&gt; &amp; there", `fill="#00d7af"`} {
 		if !strings.Contains(svg, want) {
 			t.Errorf("the animation lacks %s", want)
 		}

@@ -3,6 +3,8 @@ title: Getting started
 description: Install evic, deliver an event, ask what was heard, then listen on an EventBridge bus, an SNS topic, NATS, Kafka or RabbitMQ and assert on events from apic.
 ---
 
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
 evic listens for events and answers questions about them over HTTP. This
 page takes you from nothing to a test that says "this command caused that
 event". [The course](learn/index.md) covers the same ground a lesson at
@@ -10,13 +12,143 @@ a time, with exercises.
 
 ## Install
 
-There is no release yet, so for now evic is built from source, with Go
-1.26 or later:
+<Tabs>
+<TabItem label="Homebrew">
+
 
 ```sh
-go install github.com/hungovercoders/evic/cmd/evic@latest
-evic version
+brew install hungovercoders/tap/evic
 ```
+
+macOS and Linux. The tap is [hungovercoders/homebrew-tap](https://github.com/hungovercoders/homebrew-tap),
+the one apic's cask is in; the cask installs the binary, the man pages
+and shell completions, and `brew upgrade` follows releases.
+
+</TabItem>
+
+<TabItem label="Go">
+
+
+```sh
+go install github.com/hungovercoders/evic/cmd/evic@latest   # Go 1.26 or newer
+```
+
+The binary lands in `$(go env GOPATH)/bin`. The same command upgrades it;
+deleting that file removes it.
+
+</TabItem>
+
+<TabItem label="Linux / macOS">
+
+
+Without Homebrew:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/hungovercoders/evic/main/install.sh | sh
+```
+
+`| EVIC_VERSION=v1.2.3 sh` pins a version, `| EVIC_INSTALL_DIR=~/bin sh`
+chooses where it lands; the variable goes before `sh`, which runs the
+installer. The installer verifies the release checksum.
+
+Without `EVIC_INSTALL_DIR` the binary goes to `/usr/local/bin` when you can
+write there and to `~/.local/bin` when you cannot; the last line printed
+says which, and whether that directory is on your `PATH`. Running the
+installer again upgrades; `rm "$(command -v evic)"` removes it.
+`EVIC_DOWNLOAD_BASE` names a mirror of the releases, laid out as
+`<base>/<tag>/<file>`, for a network that cannot reach GitHub.
+
+</TabItem>
+
+<TabItem label="deb, rpm, apk">
+
+
+Each release has packages for Debian and Ubuntu, Fedora and RHEL, and
+Alpine, for amd64 and arm64, with the man pages and shell completions:
+
+```sh
+V=0.1.0   # the release, without the v
+A=amd64   # or arm64
+BASE=https://github.com/hungovercoders/evic/releases/download/v$V
+
+curl -fsSLO "$BASE/evic_${V}_linux_${A}.deb" && sudo dpkg -i "evic_${V}_linux_${A}.deb"   # Debian, Ubuntu
+curl -fsSLO "$BASE/evic_${V}_linux_${A}.rpm" && sudo rpm -i "evic_${V}_linux_${A}.rpm"    # Fedora, RHEL
+curl -fsSLO "$BASE/evic_${V}_linux_${A}.apk" && apk add --allow-untrusted "evic_${V}_linux_${A}.apk"   # Alpine
+```
+
+There is no apt, yum or apk repository, so upgrading means installing
+the next release's package. The packages are listed in `checksums.txt`
+with the archives; [verifying.md](verifying.md) checks them the same way.
+The apk is unsigned, hence `--allow-untrusted`: check its checksum first.
+
+</TabItem>
+
+<TabItem label="Windows">
+
+
+```powershell
+irm https://raw.githubusercontent.com/hungovercoders/evic/main/install.ps1 | iex
+```
+
+It installs `evic.exe` into `%LOCALAPPDATA%\Programs\evic`, verifies
+the release checksum, and adds the directory to your user `PATH`.
+`$env:EVIC_VERSION = "v1.2.3"` pins a version, `$env:EVIC_INSTALL_DIR`
+chooses the directory and `$env:EVIC_NO_MODIFY_PATH = "1"` leaves `PATH`
+alone. The zip is also on [GitHub Releases](https://github.com/hungovercoders/evic/releases)
+to install by hand.
+
+Running the installer again upgrades. To remove evic, delete that
+directory and take it off your user `PATH`. `$env:EVIC_DOWNLOAD_BASE`
+names a mirror of the releases, laid out as `<base>/<tag>/<file>`.
+
+</TabItem>
+
+<TabItem label="Docker">
+
+
+```sh
+docker run --rm -p 127.0.0.1:4010:4010 ghcr.io/hungovercoders/evic
+```
+
+The image is the binary on `scratch`, for amd64 and arm64. With no
+arguments it runs `evic serve --addr 0.0.0.0:4010`, so the `-p` decides
+who can reach it; give it a command to run another, such as
+`ghcr.io/hungovercoders/evic serve --addr 0.0.0.0:4010 --nats nats://nats:4222`.
+
+</TabItem>
+
+<TabItem label="GitHub Actions">
+
+
+```yaml
+- uses: hungovercoders/evic/setup-evic@v0
+```
+
+Installs a release on the runner, checked against its published
+checksums; `with: version:` pins one. [The cookbook](cookbook.md#in-github-actions)
+has the steps around it.
+
+</TabItem>
+</Tabs>
+
+Check it with `evic version`.
+
+Homebrew and the deb, rpm and apk packages install shell completion. For
+the other routes, load it from your shell's startup file:
+
+```sh
+source <(evic completion bash)                     # ~/.bashrc
+source <(evic completion zsh)                      # ~/.zshrc
+evic completion fish | source                      # ~/.config/fish/config.fish
+evic completion powershell | Out-String | iex      # $PROFILE
+```
+
+evic keeps nothing on the machine outside the directory it is installed
+in and the files `evic init`, `evic skill install` and `evic mcp install`
+write into a project: what it hears is held in memory and gone when it
+stops. `brew uninstall evic`,
+`sudo dpkg -r evic`, `sudo rpm -e evic` or `apk del evic` remove a
+packaged install.
 
 ## Try it with nothing to hand
 
@@ -174,7 +306,9 @@ is all of this in one directory.
 
 Every command bar `evic ui` takes `--json`, exits `0`, `1` or `2` by
 outcome and never prompts, and every error carries a stable code ([errors](errors.md)).
-`evic skill install` writes the evic Agent Skill into a project, and
+`evic skill install` writes the Agent Skills into a project (on using
+evic, on designing events and on securing them), `evic init --agents`
+does that and registers the MCP server, and
 `evic mcp` serves what evic heard as Model Context Protocol tools.
 [For agents and scripts](agents.md) is the whole contract, and the
 [cheat sheet](cheatsheet.md) is evic on one page.

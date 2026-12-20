@@ -11,7 +11,7 @@
       "additionalProperties": true
     }
   },
-  "$id": "https://raw.githubusercontent.com/hungovercoders/evic/main/schemas/mock.schema.json",
+  "$id": "https://evic.sh/schemas/mock.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "The body of POST /v1/mock (evic mock)",
   "required": [

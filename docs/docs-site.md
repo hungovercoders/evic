@@ -10,12 +10,16 @@ that depend on it, and how it is built and published.
 ## Layout
 
 - Astro with Starlight. Pages are Markdown in `src/content/docs/`
-  (`index.mdx` is MDX for its link cards), the sidebar is
-  `src/sidebar.mjs`, which `llms.txt` reads too. The look is apic.sh's:
-  `src/styles/custom.css` puts the purple-to-pink identity on
-  Starlight's palette, and `src/assets/logo.svg` is the mark in the
-  header and the landing page's hero, with `public/favicon.svg` a copy
-  of it.
+  (`index.mdx` is MDX for its link cards, `getting-started.mdx` for its install tabs), the sidebar is
+  `src/sidebar.mjs`, which `llms.txt` reads too. The look is apic.sh's in
+  another colour: `src/styles/custom.css` puts one flat teal on
+  Starlight's palette, sets headings and code in IBM Plex Mono (from
+  `@fontsource/ibm-plex-mono`) and puts the logo's `<` before each
+  section heading. The landing page's hero is a terminal written as
+  HTML under the hero's image in `index.mdx`. `src/assets/logo.svg` is
+  the mark in the header and the README, with `public/favicon.svg` a
+  copy of it; `scripts/shot/svg.go` holds the same window colours for
+  the recordings.
 - `public/assets/evic-demo.svg` is the animated terminal recording on
   the landing page and the README, with `evic-demo-poster.svg` its last
   frame. `task shots` (`scripts/shot`) writes both from a real `evic
@@ -37,8 +41,10 @@ that depend on it, and how it is built and published.
   renders them; `plugins/remark-doc-links.mjs` turns that into the URL
   the site serves. `scripts/skilldocs` relies on the `.md` form. A link
   to anything outside the site is a full URL.
-- `robots.txt` and `llms.txt` are generated under `src/pages/`, so
-  neither can drift from the pages.
+- `robots.txt`, `llms.txt`, `llms-full.txt` (every page in one
+  Markdown document) and each page as Markdown (`cli.md` beside `cli/`)
+  are generated under `src/pages/`, the last three from `src/llms.ts`,
+  so none can drift from the pages.
 - `starlight-links-validator` fails the build on a broken internal link
   or anchor.
 - `src/routeData.ts` adds the share tags Starlight does not write
@@ -49,11 +55,18 @@ that depend on it, and how it is built and published.
   third-party script, a form or an analytics snippet means updating
   them, and the privacy check reads the page for the host's name and a
   date.
-- GitHub Pages sends no response headers of the site's choosing, so
-  `plugins/meta-csp.mjs` writes the Content-Security-Policy into every
-  built page as a `<meta>` tag, with a hash of each inline script on
-  that page. [security/CSP_EXCEPTIONS.md](security/CSP_EXCEPTIONS.md)
-  has the baseline and what a relaxation needs.
+- `public/_headers` is the template for the response headers Cloudflare
+  sends, the Content-Security-Policy among them.
+  `plugins/security-headers.mjs` writes the built copy into `dist/`: it
+  fills in a hash of every inline script the build produced, and adds a
+  `Link` header to each page naming its Markdown. It fails the build on
+  a policy over 2,000 characters or more than 100 rules, both of which
+  Cloudflare would drop without a word.
+- `public/_redirects` sends the old address of a page that moved to its
+  new one. A lesson's address is public, so renaming or renumbering one
+  needs a line there for the page and one for its Markdown.
+  [security/CSP_EXCEPTIONS.md](security/CSP_EXCEPTIONS.md) has the
+  baseline and what a relaxation needs.
 - `plugins/ec-focusable.mjs` builds every code block with
   `tabindex="0"`, so a keyboard can scroll it before Expressive Code's
   own script has run.
@@ -97,7 +110,9 @@ Nothing they produce is committed: both write under `dist/`.
 - `task tapes:check` and `task episodes:check` validate the tapes and
   shot lists with vhs alone and record nothing; CI's `tapes` job runs
   both. Tests in each script hold every lesson to having a tape and an
-  episode, and every setup step to blocks its lesson really has.
+  episode, and every setup step to blocks its lesson really has, and
+  every episode to the fingerprint its last build left in
+  `learn/episodes/recorded.json`, so a stale video fails CI.
 
 Both read the lessons' marked blocks through `scripts/internal/lessons`,
 as `learncheck` does, and share `scripts/internal/record`. As root, in a
@@ -106,20 +121,16 @@ container, vhs needs `VHS_NO_SANDBOX=true`.
 ## The address
 
 `website/site.mjs` states where the site is served: by default
-`https://hungovercoders.github.io/evic/`, the repository's GitHub Pages
-address. `SITE_URL` and `SITE_BASE` move a build elsewhere.
+`https://evic.sh/`, at the root of its own domain. `SITE_URL` and
+`SITE_BASE` move a build elsewhere.
 
 `cli.DocsBase` in `internal/cli/errors.go` must say the same, because the
 binary links to the site: an error's `docs` field and hint, and the
 skill's cheat sheet. A test in `scripts/errdocs` fails when the two
-differ. To move the site to a domain of its own, change both defaults,
-the two hero links in `index.mdx` (front matter cannot read `site.mjs`,
-so they spell the base path out) and `published` in `src/routeData.ts`,
-then run `task docs:errors` and `task skill`.
-
-The browser checks serve their own build from the root of
-`localhost:8080`: the root `package.json`'s `build` script sets
-`SITE_BASE=/`, and `src/routeData.ts` moves the two hero links to match.
+differ. To move the site again, change both defaults, the two hero links
+in `index.mdx` (front matter cannot read `site.mjs`, so they spell the
+base path out) and `published` in `src/routeData.ts`, then run `task
+docs:errors`, `task skill` and `task example:init`.
 
 The page paths and heading anchors are a public contract for the same
 reason: `errors/#e101` is in every released binary. Renaming a page or a
@@ -153,13 +164,19 @@ Each has a test that fails when the committed copy is stale, so `go test
   and a repeated word; lychee (`.lychee.toml`) fails on an external link
   that answers 404 or 410.
 
-## Publishing
+## Deploys
 
-`docs.yml` builds the site on every pull request that touches
-`website/`, and on `main` publishes it to GitHub Pages. That needs Pages
-switched on for the repository with "GitHub Actions" as its source
-(Settings, Pages).
+Cloudflare Workers Builds watches the repository and runs `npx wrangler
+deploy` in `website/` (`wrangler.jsonc`, a static-assets Worker named
+`evic` whose `build.command` runs `npm run build` first); `main` is
+evic.sh and every pull request gets a preview URL. The Worker in the
+Cloudflare dashboard must carry the same name and have `website` as its
+root directory. `docs.yml` builds the site on each change to prove it,
+and publishes nothing.
+
+The site was at `hungovercoders.github.io/evic/` before any release, so
+no released binary links there and nothing is kept at that address.
 
 The slopstopper browser checks run on the site: on a pull request
-against a build of their own, on a schedule and after a deploy against
-the published address ([ci.md](ci.md) has the suite).
+against a build of their own, and on a schedule and after a deploy
+against the deployed address ([ci.md](ci.md) has the suite).

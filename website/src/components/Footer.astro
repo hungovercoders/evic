@@ -9,7 +9,8 @@ import { base } from '../../site.mjs';
 
 <Default><slot /></Default>
 <p class="privacy">
-	Hosted on GitHub Pages. No cookies, no tracking scripts. <a href={base + 'privacy/'}>Privacy</a>
+	Hosted on Cloudflare, which keeps aggregate traffic statistics. No cookies, no tracking scripts, no
+	per-request logs. <a href={base + 'privacy/'}>Privacy</a>
 </p>
 
 <style>
@@ -18,5 +19,9 @@ import { base } from '../../site.mjs';
 		font-size: var(--sl-text-xs);
 		text-align: center;
 		color: var(--sl-color-gray-3);
+	}
+
+	.privacy a {
+		color: var(--sl-color-text-accent);
 	}
 </style>

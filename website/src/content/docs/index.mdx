@@ -5,14 +5,26 @@ hero:
   title: Catch events, ask about them over HTTP
   tagline: evic listens on Amazon EventBridge and SNS, Kafka, NATS, RabbitMQ or a webhook, keeps what it heard and answers questions about it, so a test can say "this command caused that event" with any HTTP client.
   image:
-    file: ../../assets/logo.svg
-    alt: ''
+    html: |
+      <div class="term" aria-hidden="true"><div class="term-bar">evic demo</div><pre><span class="p">$</span> evic demo
+      <span class="dim">listening on http://127.0.0.1:4010</span>
+      <span class="dim">11:32:57</span>  PaymentRequested  <span class="ok">valid</span>
+      <span class="dim">11:32:58</span>  PaymentSettled    <span class="ok">valid</span>
+      <span class="dim">11:33:00</span>  ReceiptEmailed
+      <span class="dim">11:33:01</span>  PaymentSettled    <span class="bad">invalid</span>
+
+      <span class="p">GET</span> /v1/events?type=PaymentSettled
+      {"count":2,"events":[ … ]}
+
+      <span class="p">GET</span> /v1/events?type=PaymentFailed
+          &amp;absent=3s
+      {"count":0,"absent":{"held":true}}</pre></div>
   actions:
     - text: Get started
-      link: /evic/getting-started/
+      link: /getting-started/
       icon: right-arrow
     - text: Read the HTTP API
-      link: /evic/http-api/
+      link: /http-api/
       variant: secondary
 ---
 
@@ -82,7 +94,7 @@ your agent can already make.
 	<LinkCard title="Picks events with where" href={base + 'where/'} description="One small syntax for conditions on an event's fields, the same in a URL and in a body." />
 	<LinkCard title="Checks contracts" href={base + 'validation/'} description="Give it AsyncAPI 3 documents and each event says whether its payload is valid." />
 	<LinkCard title="Speaks one shape" href={base + 'http-api/#one-shape-for-both-envelopes'} description="CloudEvents, EventBridge events and bare SNS, Kafka, NATS or RabbitMQ messages all come out the same, with the payload under data." />
-	<LinkCard title="Works for agents" href={base + 'getting-started/#for-agents'} description="An MCP server, an Agent Skill and --json on every command but ui, with a stable code on every error." />
+	<LinkCard title="Works for agents" href={base + 'getting-started/#for-agents'} description="An MCP server, Agent Skills and --json on every command but ui, with a stable code on every error." />
 </CardGrid>
 
 ## Works with apic
@@ -113,7 +125,7 @@ has the steps.
 
 <CardGrid>
 	<LinkCard title="Getting started" href={base + 'getting-started/'} description="Install evic, deliver an event and ask about it, in five minutes." />
-	<LinkCard title="The course" href={base + 'learn/'} description="From zero to evic in eight short lessons, each run against the built-in demo." />
+	<LinkCard title="The course" href={base + 'learn/'} description="From zero to evic in nine short lessons, each run against the built-in demo." />
 	<LinkCard title="The HTTP API" href={base + 'http-api/'} description="The contract: routes, parameters, responses and errors under /v1." />
 	<LinkCard title="Commands" href={base + 'cli/'} description="serve, ui, tail, demo, mock, init, mcp and skill, with every flag." />
 	<LinkCard title="Cookbook" href={base + 'cookbook/'} description="The same assertions from a shell, pytest, JavaScript and GitHub Actions." />
