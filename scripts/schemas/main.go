@@ -1,10 +1,11 @@
 // Command schemas writes the JSON Schemas of what evic reads and writes
-// over HTTP and on its streams into schemas/, so a client can validate
-// an answer or generate types from it. They are built by reflecting over
-// the server's own response types, so a field cannot be added there
-// without appearing here, and the generator fails when a field has no
-// description below. Run it with `task schemas`; TestSchemasAreCurrent
-// fails when schemas/ is stale.
+// over HTTP and on its streams into website/public/schemas/, which the
+// site serves at evic.sh/schemas/, so a client can validate an answer or
+// generate types from it. They are built by reflecting over the server's
+// own response types, so a field cannot be added there without appearing
+// here, and the generator fails when a field has no description below.
+// Run it with `task schemas`; TestSchemasAreCurrent fails when they are
+// stale.
 package main
 
 import (
@@ -29,8 +30,8 @@ const (
 	draft = "https://json-schema.org/draft/2020-12/schema"
 	// Dir holds the schemas, and BaseURL is where they are published:
 	// each schema's $id.
-	Dir     = "schemas"
-	BaseURL = "https://raw.githubusercontent.com/hungovercoders/evic/main/schemas/"
+	Dir     = "website/public/schemas"
+	BaseURL = "https://evic.sh/schemas/"
 )
 
 // titles names each schema, and descriptions documents every property by
@@ -119,7 +120,7 @@ type cliError struct {
 }
 
 func main() {
-	check := flag.Bool("check", false, "fail if schemas/ is stale instead of writing it")
+	check := flag.Bool("check", false, "fail if the schemas are stale instead of writing them")
 	flag.Parse()
 	files, err := Files()
 	if err == nil {

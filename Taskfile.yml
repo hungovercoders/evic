@@ -170,7 +170,7 @@ tasks:
       - go run ./scripts/changelogdocs
 
   schemas:
-    desc: Regenerate schemas/ from the server's response types (a test fails when it is stale)
+    desc: Regenerate website/public/schemas/ from the server's response types (a test fails when it is stale)
     cmds:
       - go run ./scripts/schemas
 

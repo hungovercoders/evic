@@ -24,7 +24,7 @@
       "description": "A window such as 3s, above zero and at most 5m."
     }
   },
-  "$id": "https://raw.githubusercontent.com/hungovercoders/evic/main/schemas/search.schema.json",
+  "$id": "https://evic.sh/schemas/search.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "The body of POST /v1/events/search",
   "additionalProperties": false

@@ -49,7 +49,7 @@
       "description": "Why valid is false; empty otherwise."
     }
   },
-  "$id": "https://raw.githubusercontent.com/hungovercoders/evic/main/schemas/event.schema.json",
+  "$id": "https://evic.sh/schemas/event.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "One event: an element of events, a line of evic tail, a line of evic serve --json's log",
   "required": [

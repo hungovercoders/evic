@@ -52,7 +52,7 @@
       "description": "What the mock can publish, by type, sorted."
     }
   },
-  "$id": "https://raw.githubusercontent.com/hungovercoders/evic/main/schemas/mock-types.schema.json",
+  "$id": "https://evic.sh/schemas/mock-types.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "The answer to GET /v1/mock (evic mock)",
   "required": [
