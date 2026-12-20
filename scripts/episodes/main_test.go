@@ -413,3 +413,42 @@ func TestPronunciations(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestFontFace(t *testing.T) {
+	root := t.TempDir()
+	if got := fontFace(root); got != "" {
+		t.Fatalf("with no font files the cards should fall back, got %q", got)
+	}
+	dir := filepath.Join(root, plexFiles)
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	for _, weight := range []string{"400", "600"} {
+		if err := os.WriteFile(filepath.Join(dir, "ibm-plex-mono-latin-"+weight+"-normal.woff2"), []byte("font"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := string(fontFace(root))
+	for _, want := range []string{`font-family:"IBM Plex Mono"`, "font-weight:400", "font-weight:600", "base64,Zm9udA=="} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the font face lacks %s: %s", want, got)
+		}
+	}
+}
+
+// Every typed command waits at the prompt before it runs, however the
+// tape quotes it, and a key press that is not a typed command does not.
+func TestPaced(t *testing.T) {
+	for in, want := range map[string]string{
+		`Type "evic version" Enter Sleep 3s`: `Type "evic version" ` + commandBeat + ` Enter Sleep 3s`,
+		"Type `a \"b\" 'c'` Enter":           "Type `a \"b\" 'c'` " + commandBeat + " Enter",
+		`Type@10ms 'x' Enter`:                `Type@10ms 'x' ` + commandBeat + ` Enter`,
+		"Type \"q\"\nEnter":                  "Type \"q\"\nEnter",
+		`Ctrl+C`:                             `Ctrl+C`,
+		`Down Enter`:                         `Down Enter`,
+	} {
+		if got := paced(in); got != want {
+			t.Errorf("paced(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

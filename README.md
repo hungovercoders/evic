@@ -19,11 +19,11 @@ curl 'http://127.0.0.1:4010/v1/events?type=PaymentFailed&absent=3s'
 
 ## Install
 
-There is no release yet, so:
-
 ```sh
-go install github.com/hungovercoders/evic/cmd/evic@latest         # Go 1.26+
+brew install hungovercoders/tap/evic
 ```
+
+[Other ways to install](https://evic.sh/getting-started/#install).
 
 ## What it does
 
@@ -50,7 +50,7 @@ Then a PaymentSettled event is published for paymentId "{{paymentId}}"
 
 ## Documentation
 
-[hungovercoders.github.io/evic](https://hungovercoders.github.io/evic/)
+[evic.sh](https://evic.sh/)
 has the commands, the HTTP API and the `where` syntax.
 [examples/payments](examples/payments) is a whole project.
 

@@ -19,17 +19,34 @@ can say "that command caused this event".
 
 ## You will need
 
-- Go 1.26 or later, to install evic. There is no release yet, so it is
-  built from source.
-- `curl` and `jq`.
+- `curl` and `jq`. evic itself is installed in step 1.
 
 ## Steps
 
 ### 1. Install evic
 
+With Homebrew, on macOS or Linux:
+
+```sh
+brew install hungovercoders/tap/evic
+```
+
+Without it, the installer script puts the release's binary on your
+`PATH`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/hungovercoders/evic/main/install.sh | sh
+```
+
+Or, with Go 1.26 or later, build it from source:
+
 ```sh
 go install github.com/hungovercoders/evic/cmd/evic@latest
 ```
+
+[Getting started](../getting-started.md#install) has the rest: Windows,
+the deb, rpm and apk packages, the container image and GitHub Actions.
+Whichever you used, it answers:
 
 <!-- learn -->
 ```sh

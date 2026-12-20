@@ -164,7 +164,7 @@ not to a field that is not there.
 </details>
 
 Stop this evic with <kbd>Ctrl-C</kbd>. Keep the `asyncapi` directory:
-[lesson 8](08-mock-and-agents.md) publishes events from it.
+[lesson 8](08-mock.md) publishes events from it.
 
 ## Going further
 

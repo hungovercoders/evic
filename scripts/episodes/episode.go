@@ -23,7 +23,7 @@ const (
 )
 
 // Site is where the documentation is published.
-const Site = "https://hungovercoders.github.io/evic/"
+const Site = "https://evic.sh/"
 
 // Episode is one lesson's episode: the shots in order, what the voice
 // says over each, and the cards between the terminal clips. It is read

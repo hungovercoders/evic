@@ -16,7 +16,7 @@ The first digit groups them: **E1xx** is the command line, and exits 2;
 exits 1. With `--json` an error is one object on stderr:
 
 ```json
-{"error": "unknown flag: --nope", "exit": 2, "code": "E101", "hint": "Check the command's flags with evic <command> --help.", "docs": "https://hungovercoders.github.io/evic/errors/#e101"}
+{"error": "unknown flag: --nope", "exit": 2, "code": "E101", "hint": "Check the command's flags with evic <command> --help.", "docs": "https://evic.sh/errors/#e101"}
 ```
 
 These are the commands' errors. The HTTP API's own, such as

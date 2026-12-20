@@ -60,7 +60,7 @@ A failed command writes one object to stderr with `--json`, and exits
 with its `exit`:
 
 ```json
-{"error": "unknown flag: --nope", "exit": 2, "code": "E101", "hint": "Check the command's flags with evic <command> --help.", "docs": "https://hungovercoders.github.io/evic/errors/#e101"}
+{"error": "unknown flag: --nope", "exit": 2, "code": "E101", "hint": "Check the command's flags with evic <command> --help.", "docs": "https://evic.sh/errors/#e101"}
 ```
 
 Branch on `code`. It never changes meaning and new ones are only added;
@@ -149,8 +149,11 @@ beside the skill.
 
 ## JSON Schemas
 
-The shapes are published as JSON Schemas in
-[`schemas/`](https://github.com/hungovercoders/evic/tree/main/schemas):
+The shapes are published as JSON Schemas at `https://evic.sh/schemas/`,
+one file each, such as
+[`events.schema.json`](https://evic.sh/schemas/events.schema.json)
+(their source is
+[`website/public/schemas/`](https://github.com/hungovercoders/evic/tree/main/website/public/schemas)):
 the answer of `/v1/events`, one event, the search body, the health
 answer, the API's error, the `--json` error object, and the body and
 the two answers of `/v1/mock`. They are
@@ -162,18 +165,19 @@ drift.
 Every page here is also served as plain text, generated from the pages
 themselves, so an agent can read the documentation without parsing HTML:
 
-- [`llms.txt`](https://hungovercoders.github.io/evic/llms.txt) lists
+- [`llms.txt`](https://evic.sh/llms.txt) lists
   every page with a one-line summary, in reading order. Fetch it first
   and follow only the links the task needs.
-- [`llms-full.txt`](https://hungovercoders.github.io/evic/llms-full.txt)
+- [`llms-full.txt`](https://evic.sh/llms-full.txt)
   is every page in one Markdown document, for an agent that would
   rather load the whole manual once.
 - Every page is served as Markdown at its own address with `.md` on the
   end:
-  [`cli.md`](https://hungovercoders.github.io/evic/cli.md) for
+  [`cli.md`](https://evic.sh/cli.md) for
   [the commands](cli.md), and `index.md` for the landing page. The links
   in `llms.txt` go to these, and each page names its own in a
-  `<link rel="alternate" type="text/markdown">`.
+  `<link rel="alternate" type="text/markdown">` and in a `Link`
+  response header, so it can be found without parsing the page.
 
 Inside a project, `evic skill` prints the same briefing the Agent Skill
 installs, and `evic <command> --help` is always right for the binary on

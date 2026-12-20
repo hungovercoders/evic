@@ -1,21 +1,138 @@
 name: release
-# A version tag is the release: v0.2.0 or v0.3.0-rc.1. Releasing from a tag
-# ref, never from main, keeps the signing certificate's identity
-# release.yml@refs/tags/<tag>. See docs/releasing.md.
+# Merging the release pull request is the release. It dates a section of
+# CHANGELOG.md; the push to main that carries it lands in the tag job, which
+# tags that commit and starts this workflow again on the tag, where the
+# goreleaser job releases it. Releasing from a tag ref, never from main,
+# keeps the signing certificate's identity release.yml@refs/tags/<tag>,
+# which the site's verifying page checks. A version tag pushed by hand
+# releases the same way. See docs/releasing.md.
 on:
   push:
+    branches: [main]
+    # CHANGELOG.md dates a release, and scripts/notes.sh decides whether it
+    # may go out. (GitHub ignores paths for tag pushes.)
+    paths:
+      - CHANGELOG.md
+      - scripts/notes.sh
+    # v0.2.0 and v0.3.0-rc.1, not the moving major tag v0, which has no dot.
     tags: ["v[0-9]*.[0-9]*.[0-9]*"]
+  # On a version tag: release it, or release it again. The tag job
+  # dispatches this itself. On main: the tag job, as a push would run it,
+  # to retry tagging. Any other branch is refused, so nothing unmerged is
+  # released.
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-# Release runs for the same tag queue rather than overlap.
+# Release runs for the same tag queue rather than overlap. Pushes to main
+# are keyed by commit instead: GitHub keeps one pending run per group, so a
+# shared group would let a later push replace an earlier one's queued run.
+# Two of them racing to tag the same version is settled at the push below.
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.ref_type == 'tag' && github.ref || github.sha }}
   cancel-in-progress: false
 
 jobs:
+  # From main: tag the newest dated section of CHANGELOG.md, if no tag has
+  # it yet, then dispatch the release on that tag. The commit tagged is the
+  # one that dated the section on main, not this push's, which may be a
+  # later merge whose changes sit under Unreleased. A push that only added
+  # lines under Unreleased finds no dated section, or its tag, and stops.
+  # Pushed with GITHUB_TOKEN, the tag starts no run of its own;
+  # workflow_dispatch is the one event that token may start.
+  tag:
+    if: github.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the tag
+      actions: write # dispatch the release run on it
+    steps:
+      - name: Only main releases by merge
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::release.yml releases a version tag, or tags one from main; run it on main or on the tag (gh workflow run release.yml --ref v1.2.3)"
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # main's history, to find the commit to tag, and the tags
+      - name: Tag the release and start it
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="$(sh scripts/notes.sh --latest)"
+          if [ -z "$version" ]; then
+            echo "CHANGELOG.md has no dated section; nothing to release"
+            exit 0
+          fi
+          tag="v$version"
+          # 0: tagged already; 2: no such tag; anything else is a failed
+          # lookup, which must not be read as "not tagged".
+          tagged() {
+            set +e
+            git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null
+            rc=$?
+            set -e
+            case $rc in
+              0) return 0 ;;
+              2) return 1 ;;
+              *) echo "::error::could not list origin's tags (git ls-remote exit $rc)"; exit 1 ;;
+            esac
+          }
+          # On a manual run or a re-run only, a tag nothing has released yet
+          # (its dispatch failed after the push, say) is started again; one
+          # with a release or a release run already is left alone: re-run
+          # that run to retry it. An ordinary push never does this: another
+          # push's run may have pushed the tag a moment ago and be about to
+          # dispatch, and two dispatches would release the tag twice.
+          released() {
+            code="$(gh api -i "repos/$GITHUB_REPOSITORY/releases/tags/$tag" 2>/dev/null | head -n 1 | cut -d ' ' -f 2)"
+            case "$code" in
+              200) return 0 ;;
+              404) return 1 ;;
+              *) echo "::error::GitHub answered $code for the release of $tag"; exit 1 ;;
+            esac
+          }
+          if tagged; then
+            if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && [ "$GITHUB_RUN_ATTEMPT" = 1 ]; then
+              echo "$tag is tagged already; nothing to do"
+              exit 0
+            fi
+            if released; then
+              echo "$tag is released already; nothing to do"
+              exit 0
+            fi
+            runs="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml --branch "$tag" --limit 1 --json databaseId --jq length)"
+            if [ "$runs" != 0 ]; then
+              echo "$tag is tagged and its release run exists; re-run that run to retry it"
+              exit 0
+            fi
+            gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$tag"
+            echo "$tag was tagged but never released; started its release"
+            exit 0
+          fi
+          # Refuse here what the release itself would refuse: an undated
+          # section, empty notes, or a version lower than one tagged.
+          sh scripts/notes.sh --release "$tag" >/dev/null
+          # The commit on main that dated the section.
+          commit="$(sh scripts/notes.sh --dated-at "$version")"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$tag" -m "evic $version" "$commit"
+          if ! git push origin "refs/tags/$tag"; then
+            if tagged; then
+              echo "another run tagged $tag first; it starts the release, and a re-run of either starts it if that failed"
+              exit 0
+            fi
+            exit 1
+          fi
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$tag"
+          echo "tagged $commit as $tag and started its release"
+
   goreleaser:
+    # Only version tags (v0.1.2) release. A run started by hand on the
+    # moving major tag (v0), which has no dot, does nothing.
+    if: github.ref_type == 'tag' && contains(github.ref_name, '.')
     runs-on: ubuntu-latest
     permissions:
       contents: write # create the release, upload its assets, move the major tag

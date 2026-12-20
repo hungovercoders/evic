@@ -13,8 +13,10 @@ characters so it survives the mobile crop.
 ## Thumbnail
 
 The evic logo, the episode number, three to five words of the lesson
-title, and one screenshot from the episode. The docs theme's purple on the
-dark window background, so a row of thumbnails looks like one series.
+title, and one screenshot from the episode. The site's teal on its dark
+background and its typeface (which the cards take from the site's
+packages, so run `task docs:install` first; without them they fall back
+to DejaVu Sans Mono), so a row of thumbnails looks like one series.
 
 ## Description
 
@@ -31,7 +33,7 @@ Every lesson runs against the made-up payments service that ships inside
 evic, so you can follow along with nothing but the binary.
 
 📄 Lesson page, with every command to copy:
-https://hungovercoders.github.io/evic/learn/<NN-slug>/
+https://evic.sh/learn/<NN-slug>/
 
 ▶ Try it in 30 seconds:
     go install github.com/hungovercoders/evic/cmd/evic@latest
@@ -46,9 +48,9 @@ Chapters
 <m:ss> Next lesson
 
 Links
-🏠 Docs: https://hungovercoders.github.io/evic/
+🏠 Docs: https://evic.sh/
 📦 Source and issues: https://github.com/hungovercoders/evic
-📚 The whole course: https://hungovercoders.github.io/evic/learn/
+📚 The whole course: https://evic.sh/learn/
 ⬅ Previous: <link or "this is the first one">
 ➡ Next: <link or "coming soon">
 
@@ -79,6 +81,12 @@ version difference.
   captions from the lines the voice says, which set each shot's length. It
   writes the cut with and without captions, the SRT, the title, chapters
   and this description filled in, the narration script and the thumbnail.
+- A clip is there to show which command gave which result, so the
+  builder paces every tape the same way: a command typed and run on one
+  line (`Type "…" Enter`) waits at the prompt for a beat before Enter,
+  and it is drawn in bold white where its output is not. Write the tape
+  plainly and leave both to the builder; put `Enter` on a line of its
+  own for a key press that should not wait.
 - The voice, two ways. Voice first: record one clip per line, reading
   from the narration script, which numbers each line as the SRT does, and
   save them under a directory named by the episode's number with the

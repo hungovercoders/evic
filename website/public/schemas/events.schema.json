@@ -116,7 +116,7 @@
       "description": "With --reconnect: the stretches evic was not listening in that the request reaches back over, oldest first. Left out when there are none."
     }
   },
-  "$id": "https://raw.githubusercontent.com/hungovercoders/evic/main/schemas/events.schema.json",
+  "$id": "https://evic.sh/schemas/events.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "The answer to GET /v1/events and POST /v1/events/search",
   "required": [
