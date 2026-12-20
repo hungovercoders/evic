@@ -12,8 +12,10 @@
 # prints the newest version with a section of its own, or nothing when
 # Unreleased is all there is.
 #   scripts/notes.sh --dated-at 0.1.0
-# prints the commit on this branch's first-parent line that wrote the
-# version's heading, which is the commit a release of it is tagged at.
+# prints the newest commit on this branch's first-parent line that wrote
+# the version's heading as CHANGELOG.md has it now, date and all, which is
+# the commit a release of it is tagged at. A heading that was dated, taken
+# back and dated again is found where it was last written.
 set -eu
 newest() {
   awk '/^## / && $2 != "Unreleased" { gsub(/[\[\]]/, "", $2); print $2, $4; exit }' CHANGELOG.md
@@ -26,8 +28,10 @@ fi
 if [ "${1:-}" = "--dated-at" ]; then
   [ -n "${2:-}" ] || { echo "--dated-at needs a version" >&2; exit 2; }
   version="${2#v}"
-  pattern="^## \\[?$(printf '%s' "$version" | sed 's/[.+]/\\&/g')\\]? - "
-  commit=$(git log --first-parent --reverse --format=%H -G"$pattern" -- CHANGELOG.md | sed -n 1p)
+  heading=$(awk -v want="$version" '/^## / { name = $2; gsub(/[\[\]]/, "", name); if (name == want) { print; exit } }' CHANGELOG.md)
+  [ -n "$heading" ] || { echo "CHANGELOG.md has no section for $version" >&2; exit 1; }
+  pattern="^$(printf '%s' "$heading" | sed 's/[]\\.+*^$[]/\\&/g')\$"
+  commit=$(git log --first-parent --format=%H -G"$pattern" -- CHANGELOG.md | sed -n 1p)
   [ -n "$commit" ] || { echo "no commit on this branch dated $version in CHANGELOG.md" >&2; exit 1; }
   printf '%s\n' "$commit"
   exit 0
