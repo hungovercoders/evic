@@ -19,11 +19,11 @@ curl 'http://127.0.0.1:4010/v1/events?type=PaymentFailed&absent=3s'
 
 ## Install
 
-There is no release yet, so:
-
 ```sh
-go install github.com/hungovercoders/evic/cmd/evic@latest         # Go 1.26+
+brew install hungovercoders/tap/evic
 ```
+
+[Other ways to install](https://evic.sh/getting-started/#install).
 
 ## What it does
 

@@ -46,8 +46,8 @@ export const markdownURL = (id: string) => `${root}${id}.md`;
  * `cli.md#anchor`, relative to their own file; each becomes the address
  * the site serves (or what `link` makes of the page's id, which is how a
  * page served as Markdown links to its neighbours as Markdown), and so
- * does a picture under `assets/`. The landing page is MDX: its
- * components become the Markdown they stand for.
+ * does a picture under `assets/`. Two pages are MDX: their components
+ * become the Markdown they stand for.
  */
 export function pageMarkdown(page: Doc, link: (id: string) => string = pageURL): string {
 	const file = page.filePath ?? page.id;
@@ -70,16 +70,18 @@ export function pageMarkdown(page: Doc, link: (id: string) => string = pageURL):
 const attr = (tag: string, name: string) => tag.match(new RegExp(`\\b${name}="([^"]*)"`))?.[1] ?? '';
 
 /**
- * The Starlight components the landing page uses, as Markdown: a link
- * card becomes a list item, and the imports, wrappers and MDX comments
- * go. A component this does not know is left as it is, so a new one
+ * The Starlight components the MDX pages use, as Markdown: a tab becomes
+ * a bold label over its content, a link card a list item, and the
+ * imports, wrappers and MDX comments go. A component this does not know is left as it is, so a new one
  * shows in the output rather than vanishing.
  */
 function mdxToMarkdown(body: string): string {
 	return body
 		.replace(/^import\s.*$/gm, '')
 		.replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
-		.replace(/^<\/?CardGrid>\s*$/gm, '')
+		.replace(/^<\/?(Tabs|CardGrid)>\s*$/gm, '')
+		.replace(/^<\/TabItem>\s*$/gm, '')
+		.replace(/^<TabItem\b[^>]*>\s*$/gm, (tag) => `**${attr(tag, 'label')}:**`)
 		.replace(/^\s*<LinkCard\b.*\/>\s*$/gm, (tag) => {
 			const path = tag.match(/href=\{base \+ '([^']*)'\}/)?.[1];
 			const href = path === undefined ? attr(tag, 'href') : root + path;
