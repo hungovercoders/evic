@@ -1,9 +1,9 @@
 ---
-title: "Lesson 8: Mock a publisher, and work with agents"
-description: "Lesson 8: publish events made from an AsyncAPI contract with evic mock, and give an AI agent evic through MCP, the Agent Skill and errors it can read."
+title: "Lesson 8: Mock a publisher"
+description: "Lesson 8: publish the events a service will publish, made from its AsyncAPI contract with evic mock, before the service exists."
 ---
 **Goal.** Publish the events a service *will* publish, before it exists,
-and hand evic to an AI agent.
+and test what consumes them.
 
 ## You will need
 
@@ -81,72 +81,6 @@ curl -s 'http://127.0.0.1:4011/v1/events?type=OrderPlaced&where=data.orderId:o-7
 test the service that *handles* `OrderPlaced` before the one that
 publishes it exists.
 
-### 4. Give an agent the tools
-
-`evic mcp` is a [Model Context Protocol](https://modelcontextprotocol.io/)
-server: it gives an AI agent three tools, `events`, `health` and `mock`,
-which ask a running evic over the same HTTP API. An MCP client starts it
-for you:
-
-```sh
-claude mcp add evic -- evic mcp --url http://127.0.0.1:4011
-```
-
-It speaks JSON on its input and output, so you can also see exactly what
-an agent sees. This asks the `mock` tool to publish an event, then the
-`events` tool to find it:
-
-<!-- learn -->
-```sh
-printf '%s\n' \
-  '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' \
-  '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"mock","arguments":{"type":"OrderPlaced","data":{"orderId":"o-88"}}}}' \
-  '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"events","arguments":{"where":["data.orderId:o-88"],"absent":"2s"}}}' \
-  | evic mcp --url http://127.0.0.1:4011 | jq -c 'select(.id == 3) | .result.structuredContent | {count, id: .events[0].id}'
-```
-
-```json
-{"count":1,"id":"mock-2"}
-```
-
-### 5. Brief the agent
-
-A tool is no use to an agent that does not know when to reach for it.
-`evic skill install` writes an Agent Skill into a project: a short brief
-on what evic is for and how to ask it, which the agent reads when the
-task calls for it.
-
-<!-- learn -->
-```sh
-mkdir -p project
-evic skill install -C project --force --json | jq -r '.written[]' | sed 's|.*project/||'
-```
-
-```
-.claude/skills/evic/SKILL.md
-.claude/skills/evic/references/cheatsheet.md
-.agents/skills/evic/SKILL.md
-.agents/skills/evic/references/cheatsheet.md
-```
-
-### 6. Errors a script can act on
-
-Every command but the full-screen `evic ui` takes `--json`, and every
-error carries a stable code, a hint and a link, on stderr:
-
-<!-- learn -->
-```sh
-evic mock --json 2>&1 | jq -c '{code, exit}'
-```
-
-```json
-{"code":"E102","exit":2}
-```
-
-Exit `2` is a mistake in how evic was asked, `1` is evic failing at what
-it was asked, `0` is success. An agent or a pipeline branches on the
-code, not on the wording of a message.
-
 ## Checkpoint
 
 <!-- learn -->
@@ -184,11 +118,12 @@ contract.
 
 </details>
 
-## Where next
+Stop the mock with <kbd>Ctrl-C</kbd>.
 
-That is the course. From here:
+## Going further
 
-- [The cookbook](../cookbook.md), for recipes
-- [For agents and scripts](../agents.md), the contract in full: exit
-  codes, `--json` shapes and the schemas
-- [The cheat sheet](../cheatsheet.md), evic on one page
+- [`evic mock`](../cli.md#evic-mock), every flag, how a payload is built
+  from a schema and how `examples` are used
+- [The HTTP API](../http-api.md#mock), `GET` and `POST /v1/mock` in full
+- [Lesson 9](09-agents.md) gives an AI agent the mock, and the rest of
+  evic, as tools

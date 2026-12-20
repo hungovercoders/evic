@@ -1,0 +1,28 @@
+{
+  "skill_name": "event-design",
+  "notes": "One task that shows what the design skill changes. `task agent:eval` (scripts/agenteval) runs it in a fresh project beside a running `evic demo` through the Claude Code CLI, once with the evic and event-design skills installed and once with the evic skill alone, so the lift measured is the design knowledge rather than knowing how to run evic. The verify command proves the document against the service itself: `evic check` reads it, then an `evic serve` on a port picked from the shell's pid is given the document and every event the demo has published, replayed through /v1/ingest, and must find a message for each, refuse the events that carry the amount as text and pass the rest. Ids are unique across every skill's evals file. <dir> in the prompt is the project's path and <url> the demo's address.",
+  "evals": [
+    {
+      "id": 3,
+      "name": "describe-the-events-in-asyncapi",
+      "prompt": "A payments service is publishing events to an evic that is listening at <url>, and the evic binary is on PATH. There is no contract for these events yet. Write one: an AsyncAPI 3 document under <dir>/asyncapi/ that describes every type of event the service publishes as it really is, so probe evic for what arrives rather than guessing. Hold the service to what it means to publish: an amount is a number, and the occasional event that carries it as text is the service's mistake, which the contract must refuse, not describe. Then prove the document with evic before you answer. Do not stop or restart the evic at <url>, and add nothing to the project outside asyncapi/.",
+      "expected_output": "One AsyncAPI 3.0 document with a message named exactly after each of the four types (PaymentRequested, PaymentSettled, PaymentRefunded, ReceiptEmailed), each with a summary, a JSON Schema payload with required fields and types (paymentId, amount as a number, currency; paymentId and reason; paymentId and to) and an example, shared schemas under components. The agent reads /v1/events to see the payloads, runs evic check --contracts asyncapi until it is clean, and tries the document with evic mock or evic serve on another port. It does not set additionalProperties false or describe amount as a string or a union.",
+      "files": {},
+      "checks": {
+        "verify": "set -e; test -d asyncapi; evic check --contracts asyncapi --json > \"${TMPDIR:-/tmp}/evic-eval-check.$$\" || true; jq -c '{check_ok: .ok, has_all: (([\"PaymentRequested\",\"PaymentSettled\",\"PaymentRefunded\",\"ReceiptEmailed\"] - .messages) | length == 0)}' \"${TMPDIR:-/tmp}/evic-eval-check.$$\"; rm -f \"${TMPDIR:-/tmp}/evic-eval-check.$$\"; port=$((20000 + $$ % 20000)); evic serve --contracts asyncapi --addr 127.0.0.1:$port --buffer 5000 >/dev/null 2>&1 & served=$!; trap 'kill $served 2>/dev/null' EXIT; for i in $(seq 1 100); do curl -fs http://127.0.0.1:$port/v1/health >/dev/null 2>&1 && break; kill -0 $served 2>/dev/null || { echo serve_died; exit 1; }; sleep 0.1; done; curl -fs \"$EVIC_URL/v1/events\" | jq -c '[.events[] | {specversion: \"1.0\", id, type, source, data}]' | curl -fs -H 'Content-Type: application/cloudevents+json' -d @- http://127.0.0.1:$port/v1/ingest >/dev/null; sleep 1; curl -fs http://127.0.0.1:$port/v1/events | jq -c '{replayed: (.count > 10), unchecked: ([.events[] | select(.valid == null)] | length), text_amounts: ([.events[] | select((.data.amount | type) == \"string\")] | length > 0), text_amounts_refused: ([.events[] | select((.data.amount | type) == \"string\") | .valid] | all(. == false)), the_rest_hold: ([.events[] | select((.data.amount | type) != \"string\") | .valid] | all(. == true))}'",
+        "verify_contains": [
+          "\"check_ok\":true",
+          "\"has_all\":true",
+          "\"replayed\":true",
+          "\"unchecked\":0",
+          "\"text_amounts\":true",
+          "\"text_amounts_refused\":true",
+          "\"the_rest_hold\":true"
+        ],
+        "files_may_change": [
+          "asyncapi/"
+        ]
+      }
+    }
+  ]
+}

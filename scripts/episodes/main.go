@@ -28,6 +28,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/hungovercoders/evic/scripts/internal/record"
@@ -41,6 +42,9 @@ func main() {
 	version := flag.String("version", "dev", "version to stamp into the evic binary the episodes show")
 	voice := flag.String("voice", "", "directory of recorded lines, one clip per cue under each episode's name (NN/001.wav and up); an episode with one is timed to it and written voiced as well")
 	muxFile := flag.String("mux", "", "a narration recorded in one take to the script's timestamps: write the voiced cuts of the one episode named by -only, already built under -out, and build nothing")
+	speak := flag.String("speak", "", "directory to write a spoken voice into, one clip per line under each episode's name, made by the -tts command: build nothing; then build with -voice on the same directory")
+	tts := flag.String("tts", "", "with -speak, the shell command that reads one line on its input and writes its clip to the path in OUT")
+	stamp := flag.Bool("stamp", false, "record the picked episodes as built from what they are now, building nothing: for a change that alters no frame and no line, or a video built elsewhere")
 	flag.Parse()
 	all, err := LoadAll(".")
 	if err != nil {
@@ -51,30 +55,65 @@ func main() {
 		fail(err)
 	}
 	if *muxFile != "" {
-		if len(eps) != 1 {
-			fail(fmt.Errorf("-mux takes one episode; name it with -only"))
+		if err := muxOne(eps, *out, *muxFile); err != nil {
+			fail(err)
 		}
-		if _, err := exec.LookPath("ffmpeg"); err != nil {
-			fail(fmt.Errorf("ffmpeg is not on PATH; muxing needs it"))
+		return
+	}
+	if *speak != "" {
+		if err := Speak(".", eps, *speak, *tts, os.Stdout); err != nil {
+			fail(err)
 		}
-		if err := Mux(eps[0], *out, *muxFile); err != nil {
+		return
+	}
+	if *stamp {
+		if err := Stamp(".", eps); err != nil {
 			fail(err)
 		}
 		return
 	}
 	if *check {
-		n := 0
-		if *voice != "" {
-			n = CheckVoice(eps, *voice, os.Stdout)
-		}
-		if n += Check(eps, os.Stdout); n > 0 {
-			fail(fmt.Errorf("%d of %d episodes are invalid", n, len(eps)))
+		if err := checkAll(eps, *voice); err != nil {
+			fail(err)
 		}
 		return
 	}
 	if err := Build(".", all, eps, *out, *version, *voice, *keep); err != nil {
 		fail(err)
 	}
+}
+
+// muxOne puts a one-take narration on the one episode picked.
+func muxOne(eps []*Episode, out, take string) error {
+	if len(eps) != 1 {
+		return fmt.Errorf("-mux takes one episode; name it with -only")
+	}
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		return fmt.Errorf("ffmpeg is not on PATH; muxing needs it")
+	}
+	return Mux(eps[0], out, take)
+}
+
+// checkAll is -check: the shot lists and tapes, the recorded lines when
+// there is a voice directory, and whether each episode's recording is of
+// what the episode is now. An invalid episode is reported before a stale
+// one, since it has to be fixed before it can be rebuilt.
+func checkAll(eps []*Episode, voice string) error {
+	stale, err := Stale(".", eps, os.Stdout)
+	if err != nil {
+		return err
+	}
+	n := 0
+	if voice != "" {
+		n = CheckVoice(eps, voice, os.Stdout)
+	}
+	if n += Check(eps, os.Stdout); n > 0 {
+		return fmt.Errorf("%d of %d episodes are invalid", n, len(eps))
+	}
+	if stale > 0 {
+		return fmt.Errorf("%d of %d episodes are stale", stale, len(eps))
+	}
+	return nil
 }
 
 // CheckVoice reads each episode's recorded lines, if it has any, and
@@ -154,8 +193,22 @@ func writeTape(path string, s Shot) error {
 		w, h = wideW, wideH
 	}
 	mp4 := strings.TrimSuffix(filepath.Base(path), ".tape") + ".mp4"
-	body := fmt.Sprintf(tapeHead, mp4, w, h) + strings.TrimSpace(s.Tape) + "\n"
+	body := fmt.Sprintf(tapeHead, mp4, w, h) + paced(strings.TrimSpace(s.Tape)) + "\n"
 	return os.WriteFile(path, []byte(body), 0o600)
+}
+
+// typedThenRun is a command typed and run in one breath: Type "…" Enter.
+var typedThenRun = regexp.MustCompile("(Type(?:@\\S+)? (?:\"[^\"]*\"|`[^`]*`|'[^']*'))[ \t]+Enter")
+
+// commandBeat is how long a typed command sits at the prompt before it
+// runs.
+const commandBeat = "Sleep 1800ms"
+
+// paced gives every command a beat between its last key and Enter, so a
+// viewer reads what is about to run before its output arrives: which
+// command gave which result is the thing a clip is for.
+func paced(tape string) string {
+	return typedThenRun.ReplaceAllString(tape, "$1 "+commandBeat+" Enter")
 }
 
 const vhsHint = "vhs is not on PATH; checking needs vhs; building needs vhs, ttyd and ffmpeg (https://github.com/charmbracelet/vhs#installation), curl, jq and a chromium"
@@ -206,6 +259,9 @@ func Build(root string, all, eps []*Episode, out, version, voice string, keep bo
 		}
 		if err := buildOne(root, bin, evic, chromium, ep, prev, voices[ep.Name], filepath.Join(out, ep.Name), keep); err != nil {
 			return fmt.Errorf("%s: %w", ep.Name, err)
+		}
+		if err := Stamp(root, []*Episode{ep}); err != nil {
+			return err
 		}
 	}
 	return nil

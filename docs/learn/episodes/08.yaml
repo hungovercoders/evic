@@ -1,21 +1,20 @@
 # Lesson 8's episode. The contract is lesson 5's, written by that lesson's
 # block as setup; the mock on 4011 is this page's background block,
-# started off camera. The requests the MCP clip pipes in are written to a
-# file as setup, so the clip can show them and then send them.
+# started off camera.
 lesson: 8
-summary: Publish the events a service will publish before it exists, and hand evic to an AI agent.
+summary: Publish the events a service will publish, made from its contract, before it exists.
 thumbnail:
-  words: "Mock a publisher,\nwork with agents"
+  words: "Mock a\npublisher"
   clip: ask
 
 shots:
   - chapter: Start a mock
     card:
       series: From zero to evic · lesson 8
-      title: "Mock a publisher,\nand work with agents"
+      title: "Mock a\npublisher"
       text: "$ `evic mock --contracts ./asyncapi`"
     say:
-      - This is the last lesson of From zero to evic. The service that publishes OrderPlaced is not written yet, but its contract is. You wrote it in lesson five.
+      - This is lesson eight of From zero to evic. The service that publishes OrderPlaced is not written yet, but its contract is. You wrote it in lesson five.
 
   - chapter: Start a mock
     card:
@@ -57,62 +56,6 @@ shots:
     say:
       - Dash dash to posts each event to a consumer as well. That is how you test the service that handles OrderPlaced before the one that publishes it exists.
 
-  - chapter: Give an agent the tools
-    card:
-      heading: evic mcp
-      commands:
-        - label: An MCP client starts it for you
-          command: claude mcp add evic -- evic mcp --url http://127.0.0.1:4011
-        - label: Three tools
-          command: events · health · mock
-      foot: The tools ask a running evic over the same HTTP API
-    say:
-      - evic mcp is a Model Context Protocol server. It gives an AI agent three tools, events, health and mock, which ask a running evic over the same HTTP API.
-
-  - chapter: Give an agent the tools
-    clip: mcp
-    setup:
-      - sh: |
-          cat > ask.jsonl <<'JSON'
-          {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}
-          {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"mock","arguments":{"type":"OrderPlaced","data":{"orderId":"o-88"}}}}
-          {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"events","arguments":{"where":["data.orderId:o-88"],"absent":"2s"}}}
-          JSON
-    tape: |
-      Type "cat ask.jsonl" Enter Sleep 4s
-      Type "evic mcp --url http://127.0.0.1:4011 < ask.jsonl | jq -c 'select(.id == 3) | .result.structuredContent | {count, id: .events[0].id}'" Enter Sleep 5s
-    say:
-      - It speaks JSON on its input and output, so you can see exactly what an agent sees. Three messages. Initialise, call the mock tool, then call the events tool.
-      - The agent asked the mock for an order, then found it. One event, with the id mock-2.
-
-  - chapter: Brief the agent
-    clip: skill
-    tape: |
-      Type "mkdir -p project" Enter Sleep 1s
-      Type "evic skill install -C project" Enter Sleep 5s
-    say:
-      - A tool is no use to an agent that does not know when to reach for it.
-      - "evic skill install writes an Agent Skill into a project: a short brief on what evic is for and how to ask it, which the agent reads when the task calls for it."
-
-  - chapter: Errors a script can act on
-    clip: errors
-    tape: |
-      Type "evic mock --json 2>&1 | jq -c '{code, exit}'" Enter Sleep 4s
-    say:
-      - Every command but the full-screen UI takes dash dash json, and every error carries a stable code, a hint and a link.
-
-  - chapter: Errors a script can act on
-    card:
-      heading: Exit codes
-      table:
-        - ["0", "Success"]
-        - ["1", "evic failed at what it was asked"]
-        - ["2", "A mistake in how evic was asked"]
-      foot: Branch on the code, not on the wording · `hungovercoders.github.io/evic/agents/`
-    say:
-      - Exit two is a mistake in how evic was asked. One is evic failing at what it was asked. Zero is success.
-      - An agent or a pipeline branches on the code, not on the wording of a message.
-
   - chapter: Checkpoint and exercise
     clip: checkpoint
     tape: |
@@ -128,18 +71,17 @@ shots:
         Ask the mock for a type its contract does not have.
 
         What does it answer, and what does the answer tell you?
-      foot: Solution on the lesson page · `hungovercoders.github.io/evic/learn/08-mock-and-agents/`
+      foot: Solution on the lesson page · `evic.sh/learn/08-mock/`
     say:
       - Your exercise. Ask the mock for a type its contract does not have. What does it answer, and what does the answer tell you?
 
   - chapter: Checkpoint and exercise
     card:
-      series: From zero to evic
-      title: "That is\nthe course"
+      series: Next · lesson 9
+      title: "Work with\nagents"
       text: |-
-        Recipes: `hungovercoders.github.io/evic/cookbook/`
-        For agents and scripts: `hungovercoders.github.io/evic/agents/`
-        evic on one page: `hungovercoders.github.io/evic/cheatsheet/`
+        Every command in this episode: `evic.sh/learn/08-mock/`
+        The whole course: `evic.sh/learn/`
     say:
-      - That is the course. You can catch events, ask which were published and which were not, check them against their contracts, and mock a publisher.
-      - The cookbook has recipes, and the cheat sheet is evic on one page. Thank you for watching.
+      - "Next, the last lesson: handing evic to an AI agent. The tools, the briefing, and errors it can act on."
+      - Every command from this episode is on the lesson page. See you there.

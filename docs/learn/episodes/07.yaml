@@ -120,17 +120,17 @@ shots:
         Add a scenario that asserts the refund of `p-1000`
         was published, and that its reason was
         "the customer asked".
-      foot: Solution on the lesson page · `hungovercoders.github.io/evic/learn/07-apic/`
+      foot: Solution on the lesson page · `evic.sh/learn/07-apic/`
     say:
       - Your exercise. Add a scenario that asserts the refund of p-1000 was published, and that its reason was the customer asked.
 
   - chapter: Checkpoint and exercise
     card:
       series: Next · lesson 8
-      title: "Mock a publisher,\nand work with agents"
+      title: "Mock a\npublisher"
       text: |-
-        Every command in this episode: `hungovercoders.github.io/evic/learn/07-apic/`
-        The whole course: `hungovercoders.github.io/evic/learn/`
+        Every command in this episode: `evic.sh/learn/07-apic/`
+        The whole course: `evic.sh/learn/`
     say:
-      - "Next, the last lesson: publishing the events a service will publish before it exists, and handing evic to an AI agent."
+      - "Next, lesson eight: publishing the events a service will publish, before it exists."
       - Every command from this episode is on the lesson page. See you there.

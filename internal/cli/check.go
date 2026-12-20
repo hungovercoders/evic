@@ -13,8 +13,8 @@ import (
 
 func (a *App) checkCmd() *cobra.Command {
 	var (
-		contractsDir, dir string
-		strict            bool
+		contractsDir, dir, format string
+		strict                    bool
 	)
 	cmd := &cobra.Command{
 		Use:   "check",
@@ -35,13 +35,26 @@ are how a test goes wrong quietly: "a PaymentSetled event is published"
 times out, and "no PaymentSetled event is published" passes for ever.
 
 Nothing is listened to and nothing is sent. It exits 0 when there are no
-errors, and 1 when there are; --strict makes a warning count as well.`,
+errors, and 1 when there are; --strict makes a warning count as well.
+
+--format says how the findings are printed:
+
+  text    file:line: severity: message (rule), the default
+  json    one object, the same as --json
+  github  workflow commands, which GitHub Actions shows on the pull request
+  sarif   SARIF 2.1.0, for a code scanning upload`,
 		Example: `  evic check --contracts ./asyncapi
   evic check --contracts ./asyncapi -C .          # and the requests and features here
   evic check --contracts ./asyncapi -C . --strict # in CI: a warning fails too
-  evic check --contracts ./asyncapi --json | jq '.findings[] | select(.severity == "error")'`,
+  evic check --contracts ./asyncapi --json | jq '.findings[] | select(.severity == "error")'
+  evic check --contracts ./asyncapi -C . --format github   # in a GitHub Actions step
+  evic check --contracts ./asyncapi --format sarif > evic.sarif`,
 		Args: cobra.NoArgs,
-		RunE: func(*cobra.Command, []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			format, err := a.checkFormat(format, cmd.Flags().Changed("format"))
+			if err != nil {
+				return err
+			}
 			if contractsDir == "" {
 				return usagef(CodeContracts, "--contracts: evic check reads AsyncAPI documents, and was given none")
 			}
@@ -61,12 +74,13 @@ errors, and 1 when there are; --strict makes a warning count as well.`,
 				report.Requests, report.Steps = &res.Requests, &res.Steps
 				report.Findings = append(report.Findings, res.Findings...)
 			}
-			return a.checked(report, strict)
+			return a.checked(report, strict, format)
 		},
 	}
 	cmd.Flags().StringVar(&contractsDir, "contracts", "", "directory of AsyncAPI 3 documents to check")
 	cmd.Flags().StringVarP(&dir, "dir", "C", "", "also check the .http and .feature files of the project in this directory against the contracts")
 	cmd.Flags().BoolVar(&strict, "strict", false, "exit 1 when there are warnings, not only errors")
+	cmd.Flags().StringVarP(&format, "format", "f", formatText, "how the findings are printed: text, json, github or sarif")
 	return cmd
 }
 
@@ -83,7 +97,7 @@ type checkReport struct {
 }
 
 // checked prints the report and decides the exit code.
-func (a *App) checked(r checkReport, strict bool) error {
+func (a *App) checked(r checkReport, strict bool, format string) error {
 	for _, f := range r.Findings {
 		if f.Severity == contracts.Error {
 			r.Errors++
@@ -98,11 +112,18 @@ func (a *App) checked(r checkReport, strict bool) error {
 	if r.Messages == nil {
 		r.Messages = []string{}
 	}
-	if a.json {
+	switch format {
+	case formatJSON:
 		if err := a.writeJSON(r); err != nil {
 			return err
 		}
-	} else {
+	case formatSARIF:
+		if err := a.writeJSON(sarifReport(r)); err != nil {
+			return err
+		}
+	case formatGitHub:
+		a.printGitHub(r)
+	default:
 		a.printChecked(r)
 	}
 	if r.OK {
@@ -119,6 +140,11 @@ func (a *App) printChecked(r checkReport) {
 		}
 		fmt.Fprintf(a.Stdout, "%s: %s: %s (%s)\n", where, f.Severity, f.Message, f.Rule)
 	}
+	fmt.Fprintln(a.Stdout, summary(r))
+}
+
+// summary is the last line of a report: what was read and what of it.
+func summary(r checkReport) string {
 	read := []string{plural(r.Documents, "document"), plural(len(r.Messages), "message")}
 	if r.Requests != nil {
 		read = append(read, plural(*r.Requests, "request"), plural(*r.Steps, "step"))
@@ -127,7 +153,7 @@ func (a *App) printChecked(r checkReport) {
 	if len(r.Findings) > 0 {
 		verdict = tally(r.Errors, r.Warnings)
 	}
-	fmt.Fprintf(a.Stdout, "checked %s: %s\n", strings.Join(read, ", "), verdict)
+	return fmt.Sprintf("checked %s: %s", strings.Join(read, ", "), verdict)
 }
 
 func tally(errors, warnings int) string {

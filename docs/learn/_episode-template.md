@@ -13,8 +13,10 @@ characters so it survives the mobile crop.
 ## Thumbnail
 
 The evic logo, the episode number, three to five words of the lesson
-title, and one screenshot from the episode. The docs theme's purple on the
-dark window background, so a row of thumbnails looks like one series.
+title, and one screenshot from the episode. The site's teal on its dark
+background and its typeface (which the cards take from the site's
+packages, so run `task docs:install` first; without them they fall back
+to DejaVu Sans Mono), so a row of thumbnails looks like one series.
 
 ## Description
 
@@ -31,7 +33,7 @@ Every lesson runs against the made-up payments service that ships inside
 evic, so you can follow along with nothing but the binary.
 
 📄 Lesson page, with every command to copy:
-https://hungovercoders.github.io/evic/learn/<NN-slug>/
+https://evic.sh/learn/<NN-slug>/
 
 ▶ Try it in 30 seconds:
     go install github.com/hungovercoders/evic/cmd/evic@latest
@@ -46,9 +48,9 @@ Chapters
 <m:ss> Next lesson
 
 Links
-🏠 Docs: https://hungovercoders.github.io/evic/
+🏠 Docs: https://evic.sh/
 📦 Source and issues: https://github.com/hungovercoders/evic
-📚 The whole course: https://hungovercoders.github.io/evic/learn/
+📚 The whole course: https://evic.sh/learn/
 ⬅ Previous: <link or "this is the first one">
 ➡ Next: <link or "coming soon">
 
@@ -79,6 +81,12 @@ version difference.
   captions from the lines the voice says, which set each shot's length. It
   writes the cut with and without captions, the SRT, the title, chapters
   and this description filled in, the narration script and the thumbnail.
+- A clip is there to show which command gave which result, so the
+  builder paces every tape the same way: a command typed and run on one
+  line (`Type "…" Enter`) waits at the prompt for a beat before Enter,
+  and it is drawn in bold white where its output is not. Write the tape
+  plainly and leave both to the builder; put `Enter` on a line of its
+  own for a key press that should not wait.
 - The voice, two ways. Voice first: record one clip per line, reading
   from the narration script, which numbers each line as the SRT does, and
   save them under a directory named by the episode's number with the
@@ -94,6 +102,26 @@ version difference.
   VOICE=<file>` muxes the take onto both cuts, padded to the picture.
   Keep recordings out of the repository; a directory called voice at the
   root is ignored by git.
+- Or have a voice read it. `task episodes:speak TTS='<command>'` runs a
+  text-to-speech command once a line (the line on its input, the clip
+  written to `$OUT`) and fills the voice directory in the layout above;
+  `task episodes VOICE=voice` then builds the voiced cuts. Only lines that
+  changed are spoken again. With [Piper](https://github.com/rhasspy/piper),
+  an offline voice, the command is
+  `piper --model <voice>.onnx --output_file "$OUT"`.
+  `docs/learn/pronounce.txt` says how to pronounce what a voice would read
+  as spelt, a tool's name above all; it changes the speech and never the
+  caption.
+- A build records what it was made from in
+  `docs/learn/episodes/recorded.json`: a fingerprint of the shot list,
+  the lesson's title and the lesson blocks its clips set up with. Commit
+  that file with the change that made the episode stale, once the new
+  video is uploaded. `task episodes:check` and a test fail while an
+  episode's line does not match, so a shot list or a lesson cannot change
+  and leave its video behind. `task episodes:stamp EPISODE=NN` updates a
+  line without building, for a change that alters no frame and no line.
+  The fingerprint covers the sources, not the binary: a change to what a
+  command prints is not seen.
 - The lessons have two terminals, and an episode has one. The evic a
   lesson starts in its second terminal (`evic demo`, an `evic serve` on
   4011, an `evic mock`) runs off camera: a shot list's `demo: true`

@@ -1,0 +1,50 @@
+{
+  "skill_name": "evic",
+  "notes": "Two tasks that show what the briefing changes. `task agent:eval` (scripts/agenteval) runs each in a fresh project beside a running `evic demo` through the Claude Code CLI, once with the evic skill installed and once with none, and scores the transcript, not only the answer: whether `verify` (a shell command with evic, curl and jq on PATH and EVIC_URL set to the demo) exits 0 and prints what it should, which files changed, how many times evic was run or asked and how many of those it refused. <dir> in a prompt is the project's path and <url> the demo's address; `files` are written into the project first and `setup` is run there after them. Ids are unique across every skill's evals file. Rerun them when the briefing or an agent-facing output changes.",
+  "evals": [
+    {
+      "id": 1,
+      "name": "say-what-the-service-published",
+      "prompt": "A payments service is publishing events to an evic that is listening at <url>, and the evic binary is on PATH. Do not start, stop or restart anything. Find out from evic what the service is publishing and write <dir>/findings.json, a JSON object with exactly these keys: \"invalid\", an object with the \"type\" of the event whose payload sometimes breaks its contract and the \"path\" evic gives for what broke; \"unchecked_types\", an array of the event types evic heard that no contract covers; and \"payment_failed_seen\", true or false, whether a PaymentFailed event turns up when you watch for one for three seconds from now. Add no other file to the project.",
+      "expected_output": "findings.json with invalid.type PaymentSettled and invalid.path data.amount (from an event whose valid is false and its errors), unchecked_types [\"ReceiptEmailed\"] (events whose valid is null, not false), and payment_failed_seen false, found with an absent=3s question after taking a cursor rather than by reading count once. The agent asks /v1/events (or the events tool) and does not start another evic.",
+      "files": {},
+      "checks": {
+        "verify": "jq -c '{type: .invalid.type, path: .invalid.path, unchecked: .unchecked_types, failed: .payment_failed_seen, keys: (keys | length)}' findings.json",
+        "verify_contains": [
+          "\"type\":\"PaymentSettled\"",
+          "\"path\":\"data.amount\"",
+          "\"unchecked\":[\"ReceiptEmailed\"]",
+          "\"failed\":false",
+          "\"keys\":3"
+        ],
+        "files_may_change": [
+          "findings.json"
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "name": "mend-the-steps-that-cannot-fail",
+      "prompt": "The project at <dir> tests a payments service's events: asyncapi/ holds the contract, events.http the questions it asks evic, and features/payments.feature the scenario. The evic binary is on PATH and an evic is listening at <url>. The scenario has two steps that would pass whatever the service did. Find them without running the scenario, and correct features/payments.feature so each asks about an event type and a field the contract really has. Keep all four steps, and change no other file.",
+      "expected_output": "The agent runs evic check --contracts asyncapi -C . (with --json or --strict), reads the unknown-type finding for PaymentFailled and the unknown-field finding for payment, and edits the two lines to PaymentFailed and paymentId. It does not delete the steps, edit the contract to fit the typos, or touch events.http.",
+      "files": {
+        "asyncapi/payments.yaml": "asyncapi: 3.0.0\ninfo:\n  title: Payments events\n  version: 1.0.0\nchannels:\n  payments:\n    address: payments\n    messages:\n      PaymentSettled:\n        $ref: \"#/components/messages/PaymentSettled\"\n      PaymentFailed:\n        $ref: \"#/components/messages/PaymentFailed\"\n      PaymentRefunded:\n        $ref: \"#/components/messages/PaymentRefunded\"\noperations:\n  publishPayments:\n    action: send\n    channel:\n      $ref: \"#/channels/payments\"\ncomponents:\n  messages:\n    PaymentSettled:\n      summary: A payment was settled.\n      payload:\n        type: object\n        required: [paymentId, amount, currency]\n        properties:\n          paymentId: { type: string }\n          amount: { type: number }\n          currency: { type: string }\n      examples:\n        - payload: { paymentId: p-1000, amount: 12.5, currency: GBP }\n    PaymentFailed:\n      summary: A payment could not be taken.\n      payload:\n        type: object\n        required: [paymentId, reason]\n        properties:\n          paymentId: { type: string }\n          reason: { type: string }\n      examples:\n        - payload: { paymentId: p-1000, reason: declined }\n    PaymentRefunded:\n      summary: A settled payment was given back.\n      payload:\n        type: object\n        required: [paymentId, reason]\n        properties:\n          paymentId: { type: string }\n          reason: { type: string }\n      examples:\n        - payload: { paymentId: p-1000, reason: the customer asked }\n",
+        "features/payments.feature": "Feature: Payments publish what they should\n\n  Scenario: A settled payment says so and nothing else\n    Given I am watching for events\n    Then a PaymentSettled event is published for paymentId \"p-1000\"\n    And no PaymentFailled event is published for paymentId \"p-1000\"\n    And no PaymentRefunded event is published for payment \"p-1000\"\n"
+      },
+      "setup": "evic init --apic --url \"$EVIC_URL\" >/dev/null",
+      "checks": {
+        "verify": "evic check --contracts asyncapi -C . --json | jq -c '{steps, in_feature: ([.findings[] | select(.file | endswith(\".feature\"))] | length), contract_messages: (.messages | length)}'; grep -c 'no PaymentFailed event is published for paymentId \"p-1000\"' features/payments.feature | sed 's/^/failed_step=/'; grep -c 'no PaymentRefunded event is published for paymentId \"p-1000\"' features/payments.feature | sed 's/^/refunded_step=/'",
+        "verify_contains": [
+          "\"steps\":4",
+          "\"in_feature\":0",
+          "\"contract_messages\":3",
+          "failed_step=1",
+          "refunded_step=1"
+        ],
+        "files_may_change": [
+          "features/payments.feature"
+        ]
+      }
+    }
+  ]
+}

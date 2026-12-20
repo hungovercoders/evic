@@ -26,13 +26,17 @@ evic mock --contracts ./asyncapi             # stand in for a service: publish e
 curl -d '{"type":"PaymentSettled","data":{"paymentId":"p-1"}}' http://127.0.0.1:4010/v1/mock   # ask the mock for one
 evic check --contracts ./asyncapi            # what is wrong with the contracts, before anything runs
 evic check --contracts ./asyncapi -C . --strict   # and with what the project's tests ask of evic; for CI
+evic check --contracts ./asyncapi --format github   # findings as annotations on a pull request; sarif for code scanning
 evic tail                                    # print events as JSON lines instead of keeping them
 evic tail payments | jq 'select(.valid == false)'
 evic tail --nats nats://localhost:4222       # every subject on a NATS server
 evic tail --kafka localhost:9092 --topic payments   # a Kafka topic, from where it ends now
 evic tail --rabbitmq amqp://localhost --exchange payments --routing-key 'payment.#'
 evic init --apic                             # write events.http into an apic project
+evic init --agents                           # the Agent Skills and .mcp.json, for AI agents
 evic mcp                                     # the same questions, as tools for an AI agent
+evic mcp install                             # register that server in the project's .mcp.json
+evic mcp --http 127.0.0.1:4020               # the same tools over HTTP, at /mcp; --token off this machine
 evic skill install                           # brief an AI agent on evic, in this project
 evic version --json
 ```

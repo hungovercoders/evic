@@ -37,7 +37,7 @@ nfpms:
     file_name_template: "{{ .PackageName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     formats: [deb, rpm, apk]
     vendor: hungovercoders
-    homepage: https://github.com/hungovercoders/evic
+    homepage: https://evic.sh/
     maintainer: hungovercoders <https://github.com/hungovercoders/evic/issues>
     description: |-
       Catch events and serve what was heard over HTTP.
@@ -124,7 +124,7 @@ homebrew_casks:
       name: goreleaser
       email: bot@goreleaser.com
     commit_msg_template: "evic {{ .Tag }}"
-    homepage: https://github.com/hungovercoders/evic
+    homepage: https://evic.sh/
     description: Catch events and serve what was heard over HTTP
     # Prereleases (v1.0.0-rc1) are published to GitHub but not to the tap.
     skip_upload: auto
@@ -134,6 +134,7 @@ homebrew_casks:
       - man/evic-demo.1
       - man/evic-init.1
       - man/evic-mcp.1
+      - man/evic-mcp-install.1
       - man/evic-mock.1
       - man/evic-serve.1
       - man/evic-skill-install.1
@@ -174,6 +175,7 @@ dockers_v2:
       org.opencontainers.image.title: evic
       org.opencontainers.image.description: Catch events and serve what was heard over HTTP.
       org.opencontainers.image.source: https://github.com/hungovercoders/evic
+      org.opencontainers.image.url: https://evic.sh/
       # What the image contains, as an SPDX expression: evic is MIT, and
       # the Go modules and the CA bundle inside it bring the rest (see
       # /usr/share/doc/evic in the image).

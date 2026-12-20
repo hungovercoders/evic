@@ -112,3 +112,105 @@ func TestCheckUsage(t *testing.T) {
 		}
 	}
 }
+
+// --format github and sarif carry the same findings to a pull request
+// and to code scanning; neither changes the exit code.
+func TestCheckFormats(t *testing.T) {
+	contracts, project := broken(t, "7")
+	clean, err := filepath.Abs(filepath.Join(example, "asyncapi"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(filepath.Dir(contracts))
+
+	code, stdout, stderr := run(t, "check", "--contracts", contracts, "-C", project, "--format", "github")
+	lines := strings.Split(strings.TrimSpace(stdout), "\n")
+	if code != exitFailure || len(lines) != 3 || !strings.Contains(stderr, "E206") {
+		t.Fatalf("exit %d:\n%s%s", code, stdout, stderr)
+	}
+	if !strings.HasPrefix(lines[0], "::error file=asyncapi/payments.yaml,line=10,title=evic check%3A bad-example::example 1 of PaymentSettled") {
+		t.Errorf("the error: %s", lines[0])
+	}
+	if !strings.HasPrefix(lines[1], "::warning file=own.http,line=1,title=evic check%3A unknown-type::") {
+		t.Errorf("the warning: %s", lines[1])
+	}
+	if lines[2] != "checked 1 document, 1 message, 1 request, 0 steps: 1 error and 1 warning" {
+		t.Errorf("the summary: %s", lines[2])
+	}
+
+	code, stdout, _ = run(t, "check", "--contracts", contracts, "-C", project, "--format", "sarif")
+	var log struct {
+		Version string
+		Runs    []struct {
+			Tool struct {
+				Driver struct {
+					Name  string
+					Rules []struct{ ID string }
+				}
+			}
+			Results []struct {
+				RuleID, Level string
+				Message       struct{ Text string }
+				Locations     []struct {
+					PhysicalLocation struct {
+						ArtifactLocation struct{ URI string }
+						Region           struct{ StartLine int }
+					}
+				}
+			}
+		}
+	}
+	if err := json.Unmarshal([]byte(stdout), &log); err != nil || code != exitFailure {
+		t.Fatalf("exit %d: %v\n%s", code, err, stdout)
+	}
+	if log.Version != "2.1.0" || len(log.Runs) != 1 || log.Runs[0].Tool.Driver.Name != "evic" {
+		t.Fatalf("the log: %s", stdout)
+	}
+	run0 := log.Runs[0]
+	if len(run0.Tool.Driver.Rules) != 2 || run0.Tool.Driver.Rules[0].ID != "bad-example" || run0.Tool.Driver.Rules[1].ID != "unknown-type" {
+		t.Errorf("the rules: %+v", run0.Tool.Driver.Rules)
+	}
+	if len(run0.Results) != 2 {
+		t.Fatalf("the results: %s", stdout)
+	}
+	first := run0.Results[0]
+	where := first.Locations[0].PhysicalLocation
+	if first.RuleID != "bad-example" || first.Level != "error" || where.ArtifactLocation.URI != "asyncapi/payments.yaml" || where.Region.StartLine != 10 {
+		t.Errorf("the first result: %+v", first)
+	}
+
+	// A clean check is an empty log, and nothing but the summary.
+	if code, stdout, _ := run(t, "check", "--contracts", clean, "--format", "sarif"); code != exitOK || !strings.Contains(stdout, `"results": []`) || !strings.Contains(stdout, `"rules": []`) {
+		t.Errorf("a clean sarif: exit %d %s", code, stdout)
+	}
+	if code, stdout, _ := run(t, "check", "--contracts", clean, "--format", "github"); code != exitOK || stdout != "checked 1 document, 2 messages: no problems\n" {
+		t.Errorf("a clean github: exit %d %s", code, stdout)
+	}
+
+	// --format json is --json, errors included; the two cannot disagree.
+	code, stdout, stderr = run(t, "check", "--contracts", contracts, "--format", "json")
+	if code != exitFailure || !strings.Contains(stdout, `"ok": false`) || !strings.HasPrefix(strings.TrimSpace(stderr), "{") {
+		t.Errorf("--format json: exit %d %s %s", code, stdout, stderr)
+	}
+	if code, _, _ := run(t, "check", "--contracts", contracts, "--json", "--format", "json"); code != exitFailure {
+		t.Errorf("--json --format json: exit %d", code)
+	}
+	for _, args := range [][]string{
+		{"check", "--contracts", contracts, "--format", "xml"},
+		{"check", "--contracts", contracts, "--json", "--format", "sarif"},
+	} {
+		if code, _, stderr := run(t, args...); code != exitUsage || !strings.Contains(stderr, "E101") {
+			t.Errorf("%v: exit %d %s", args, code, stderr)
+		}
+	}
+}
+
+// What a message says cannot end a workflow command early.
+func TestGitHubCommandsAreEscaped(t *testing.T) {
+	if got := commandData.Replace("50%\nmore"); got != "50%25%0Amore" {
+		t.Error(got)
+	}
+	if got := commandProperty.Replace("a,b:c"); got != "a%2Cb%3Ac" {
+		t.Error(got)
+	}
+}

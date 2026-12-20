@@ -44,3 +44,11 @@ task notices
 
 The generator walks the module set for **every** released platform, so the
 notices are complete whichever archive you downloaded.
+
+## This site
+
+The headings and the code on this site are set in IBM Plex Mono, © IBM
+Corp., under the
+[SIL Open Font License 1.1](https://openfontlicense.org/open-font-license-official-text/).
+The font files are served from this site, and evic itself ships none of
+them.

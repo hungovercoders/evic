@@ -157,7 +157,7 @@ func (b *buffer) take() string {
 // log line among a command's output, and JSON the way jq colours it. The
 // words are all as evic and its API wrote them.
 const (
-	prompt = "\x1b[1;38;5;212m$\x1b[0m "
+	prompt = "\x1b[1;38;5;43m$\x1b[0m "
 	reset  = "\x1b[0m"
 	key    = "\x1b[38;5;39m"
 	text   = "\x1b[38;5;114m"

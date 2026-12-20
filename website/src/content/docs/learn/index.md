@@ -1,8 +1,8 @@
 ---
 title: "From zero to evic"
-description: "From zero to evic, a course in eight short lessons that takes you from nothing installed to tests that say which events a service published, and which it did not."
+description: "From zero to evic, a course in nine short lessons that takes you from nothing installed to tests that say which events a service published, and which it did not."
 ---
-A course in eight short lessons. You start with nothing installed and
+A course in nine short lessons. You start with nothing installed and
 finish able to catch the events a service publishes, ask precise
 questions about them, prove that something did not happen, check
 payloads against their contracts, and do all of it from a test, a
@@ -44,7 +44,8 @@ ask it.
 | 5 | [Check events against their contracts](05-contracts.md) | AsyncAPI, `--contracts`, `valid` and `errors` |
 | 6 | [Listen on a real bus](06-buses.md) | EventBridge, SNS, Kafka, NATS and RabbitMQ; what evic creates and removes |
 | 7 | [Assert on events from apic](07-apic.md) | `evic init --apic`, the phrases, a feature that passes |
-| 8 | [Mock a publisher, and work with agents](08-mock-and-agents.md) | `evic mock`, `evic mcp`, the Agent Skill, errors a script can read |
+| 8 | [Mock a publisher](08-mock.md) | `evic mock`, payloads built from a contract, the event a test needs |
+| 9 | [Work with agents](09-agents.md) | `evic mcp`, `evic init --agents` and the Agent Skills, errors a script can read |
 
 Start with [lesson 1](01-what-is-evic.md).
 

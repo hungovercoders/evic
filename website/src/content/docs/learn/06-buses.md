@@ -153,7 +153,7 @@ evic serve --nats ""
 
 ```
 evic: --nats was given an empty value: name what to listen on, or leave the flag out
-  Check the command's flags with evic <command> --help. (E101: https://hungovercoders.github.io/evic/errors/#e101)
+  Check the command's flags with evic <command> --help. (E101: https://evic.sh/errors/#e101)
 ```
 
 It exits `2`. Had it read the empty value as "no bus" it would have

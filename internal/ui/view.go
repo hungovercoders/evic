@@ -11,13 +11,13 @@ import (
 )
 
 // The colours, as SGR sequences. The palette is the docs site's: a
-// purple accent, with green and red for what a contract says.
+// teal accent, with green and red for what a contract says.
 const (
 	reset  = "\x1b[0m"
 	bold   = "\x1b[1m"
 	faint  = "\x1b[2m"
 	chosen = "\x1b[1;48;5;60m" // the line under the cursor
-	accent = "\x1b[1;38;5;141m"
+	accent = "\x1b[1;38;5;43m"
 	green  = "\x1b[38;5;114m"
 	red    = "\x1b[1;38;5;203m"
 	blue   = "\x1b[38;5;39m"

@@ -1,10 +1,9 @@
 name: docs
 # Checks the prose (Vale) and, on pull requests, the external links
 # (lychee) of the docs, then builds the documentation site in website/,
-# which also checks every internal link and anchor, and publishes it to GitHub
-# Pages from main. Pages must be switched on for the repository, with
-# "GitHub Actions" as its source, for the deploy job to succeed (see
-# docs/docs-site.md).
+# which also checks every internal link and anchor. It publishes nothing:
+# Cloudflare Workers Builds deploys evic.sh from main and a preview for
+# every pull request (see docs/docs-site.md).
 on:
   push:
     branches: [main]
@@ -17,8 +16,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   # Prose style and, on pull requests, external links, before the site is
@@ -64,21 +63,3 @@ jobs:
           cache-dependency-path: website/package-lock.json
       - run: npm ci
       - run: npm run build
-      - if: github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
-        with:
-          path: website/dist
-
-  deploy:
-    if: github.event_name != 'pull_request'
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write # publish the site
-      id-token: write # prove to Pages which workflow built it
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

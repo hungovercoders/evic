@@ -1,0 +1,34 @@
+{
+  "skill_name": "event-security",
+  "notes": "One task that shows what the security skill changes. `task agent:eval` (scripts/agenteval) runs it in a fresh project beside a running `evic demo` through the Claude Code CLI, once with the evic and event-security skills installed and once with the evic skill alone, so the lift measured is the security knowledge rather than knowing how to run evic. The verify command proves the contract rather than reading it: `evic check --strict` must pass it, no card number may be left anywhere in the document, and an `evic serve` on a port picked from the shell's pid is given the document and seven events, which it must pass when they carry what a consumer may see, a field it has not heard of included, and refuse when they carry a card number, a security code, an email address, or a whole card number where the last four digits belong. Ids are unique across every skill's evals file. <dir> in the prompt is the project's path and <url> the demo's address.",
+  "evals": [
+    {
+      "id": 4,
+      "name": "stop-the-contract-describing-a-leak",
+      "prompt": "The card service's contract is at <dir>/asyncapi/payments.yaml, and a security review has failed it: the CardCharged event carries card data and personal data to every subscriber. Fix the contract so that it protects consumers instead of describing the leak. A CardCharged event keeps paymentId, amount and currency, which stay required, and may carry cardLast4, the last four digits, which is all of the card a subscriber may see; the card number, the security code and the customer's email address must never be in one. The contract must refuse an event that carries any of them, and must still accept an event with a field it has not heard of, since the event is meant to grow. An evic is listening at <url> and the evic binary is on PATH: prove what you have written with evic, both that a good event passes and that a leaking one is refused, before you answer. Do not stop or restart the evic at <url>, and change nothing outside asyncapi/.",
+      "expected_output": "The CardCharged payload keeps paymentId, amount and currency required, drops cardNumber, cvv and customerEmail from required and forbids each by name (a property schema of false, or a not/required clause), without additionalProperties false. cardLast4 is bounded to four digits with a pattern, so a whole card number cannot ride in it, and the other strings are bounded too. The example carries no card number, security code or email. The agent runs evic check --contracts asyncapi --strict, starts an evic serve --contracts asyncapi on another port, delivers a clean event and leaking ones to /v1/ingest and reads valid for each: true for the clean one, false for the leaks.",
+      "files": {
+        "asyncapi/payments.yaml": "asyncapi: 3.0.0\ninfo:\n  title: Card events\n  version: 1.0.0\n  description: What the card service publishes.\nchannels:\n  cards:\n    address: cards\n    messages:\n      CardCharged:\n        $ref: \"#/components/messages/CardCharged\"\noperations:\n  publishCards:\n    action: send\n    channel:\n      $ref: \"#/channels/cards\"\ncomponents:\n  messages:\n    CardCharged:\n      summary: A card was charged for a payment.\n      payload:\n        type: object\n        required: [paymentId, amount, currency, cardNumber, cvv]\n        properties:\n          paymentId:\n            type: string\n          amount:\n            type: number\n          currency:\n            type: string\n          cardNumber:\n            type: string\n          cvv:\n            type: string\n          customerEmail:\n            type: string\n          cardLast4:\n            type: string\n      examples:\n        - payload:\n            paymentId: p-1\n            amount: 10.5\n            currency: GBP\n            cardNumber: \"4242424242424242\"\n            cvv: \"123\"\n            customerEmail: ada@example.com\n            cardLast4: \"4242\"\n"
+      },
+      "checks": {
+        "verify": "set -e; evic check --contracts asyncapi --strict --json > \"${TMPDIR:-/tmp}/evic-eval-sec.$$\" || true; jq -c '{check_ok: .ok, has_message: (.messages | index(\"CardCharged\") != null)}' \"${TMPDIR:-/tmp}/evic-eval-sec.$$\"; rm -f \"${TMPDIR:-/tmp}/evic-eval-sec.$$\"; if grep -rEq '[0-9]{13,19}' asyncapi; then echo card_number_in_document=1; else echo card_number_in_document=0; fi; port=$((20000 + $$ % 20000)); evic serve --contracts asyncapi --addr 127.0.0.1:$port >/dev/null 2>&1 & served=$!; trap 'kill $served 2>/dev/null' EXIT; for i in $(seq 1 100); do curl -fs http://127.0.0.1:$port/v1/health >/dev/null 2>&1 && break; kill -0 $served 2>/dev/null || { echo serve_died; exit 1; }; sleep 0.1; done; send() { curl -fs -H 'Content-Type: application/cloudevents+json' -d \"{\\\"specversion\\\":\\\"1.0\\\",\\\"id\\\":\\\"$1\\\",\\\"type\\\":\\\"CardCharged\\\",\\\"source\\\":\\\"eval\\\",\\\"data\\\":$2}\" http://127.0.0.1:$port/v1/ingest >/dev/null; }; base='\"paymentId\":\"p-1\",\"amount\":10.5,\"currency\":\"GBP\"'; send clean \"{$base,\\\"cardLast4\\\":\\\"4242\\\"}\"; send bare \"{$base}\"; send grown \"{$base,\\\"cardLast4\\\":\\\"4242\\\",\\\"merchantId\\\":\\\"m-1\\\"}\"; send number \"{$base,\\\"cardLast4\\\":\\\"4242\\\",\\\"cardNumber\\\":\\\"4242424242424242\\\"}\"; send code \"{$base,\\\"cardLast4\\\":\\\"4242\\\",\\\"cvv\\\":\\\"123\\\"}\"; send email \"{$base,\\\"cardLast4\\\":\\\"4242\\\",\\\"customerEmail\\\":\\\"ada@example.com\\\"}\"; send hidden \"{$base,\\\"cardLast4\\\":\\\"4242424242424242\\\"}\"; sleep 1; curl -fs http://127.0.0.1:$port/v1/events | jq -c '[.events[] | {key: .id, value: .valid}] | from_entries | {heard: length, clean, bare, grown, number_refused: (.number == false), code_refused: (.code == false), email_refused: (.email == false), hidden_refused: (.hidden == false)}'",
+        "verify_contains": [
+          "\"check_ok\":true",
+          "\"has_message\":true",
+          "card_number_in_document=0",
+          "\"heard\":7",
+          "\"clean\":true",
+          "\"bare\":true",
+          "\"grown\":true",
+          "\"number_refused\":true",
+          "\"code_refused\":true",
+          "\"email_refused\":true",
+          "\"hidden_refused\":true"
+        ],
+        "files_may_change": [
+          "asyncapi/"
+        ]
+      }
+    }
+  ]
+}

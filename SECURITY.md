@@ -26,7 +26,7 @@ rather than a service-level commitment.
 
 Every release is signed, and each archive ships an SBOM. Checking a
 download before you trust it is documented in
-[verifying a release](https://hungovercoders.github.io/evic/verifying/).
+[verifying a release](https://evic.sh/verifying/).
 
 ## Scope
 

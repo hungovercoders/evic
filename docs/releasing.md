@@ -3,9 +3,10 @@
 evic has not been released yet, and the pipeline below has not run:
 goreleaser's config is unchecked and nothing here has been published. It
 is apic's pipeline; apic's `docs/releasing.md` has the reason for each
-choice. Expect the first tag to need a fix or two, and cut a prerelease
-(`v0.1.0-rc.1`) first: it publishes without touching the tap, `latest`
-or the `v0` tag.
+choice, though evic has no `docs` job: the release pull request moves
+the site's changelog page itself. Expect the first tag to need a fix or
+two, and cut a prerelease (`v0.1.0-rc.1`) first: it publishes without
+touching the tap, `latest` or the `v0` tag.
 
 Before the first release, once: add the `HOMEBREW_TAP_GITHUB_TOKEN`
 repository secret (a fine-grained token with contents write on
@@ -16,21 +17,32 @@ MCP registry cannot list a private image, so the first stable release's
 
 ## Cutting a release
 
+Merging the release pull request is the release.
+
 1. In `CHANGELOG.md`, rename `## Unreleased` to `## 0.1.0 - 2027-01-15`
    (the version and the date) and add a fresh, empty `## Unreleased` above
-   it. Run `task docs:changelog`, so the site's page follows. Merge that.
-2. Tag the merge commit and push the tag:
-
-   ```sh
-   git tag v0.1.0 && git push origin v0.1.0
-   ```
-
-3. `release.yml` runs on the tag: it takes the version's section of
+   it. Run `task docs:changelog`, so the site's page follows. Open that
+   as a pull request and merge it.
+2. The push to `main` runs `release.yml`'s `tag` job. It reads the
+   newest dated section (`scripts/notes.sh --latest`), and when no tag
+   has that version it tags the commit that dated the section
+   (`scripts/notes.sh --dated-at`) and starts the workflow again on the
+   tag. A push that only adds lines under Unreleased finds the tag there,
+   or no dated section at all, and stops. A section must not be dated
+   until it is meant to go out: the next push to `main` that touches
+   `CHANGELOG.md` releases it.
+3. On the tag, the `goreleaser` job takes the version's section of
    `CHANGELOG.md` as the release notes (`task notes -- 0.1.0` prints it,
    and fails when it is empty), then runs goreleaser. It asks with
    `scripts/notes.sh --release`, which also refuses a tag whose section
    is not the changelog's newest, has no date, or is lower than a
-   version already tagged.
+   version already tagged. The `tag` job asks the same before it tags.
+
+A prerelease is cut the same way, with `## 0.1.0-rc.1 - 2027-01-10` as
+the heading; for the release after it, rename that heading to the stable
+version and its date. A version tag pushed by hand
+(`git tag v0.1.0 && git push origin v0.1.0`) still releases, and running
+the workflow by hand on `main` retries a tagging that failed.
 
 ## What a release contains
 

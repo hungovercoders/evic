@@ -557,7 +557,7 @@ on stderr and does not stop the mock.
 ## `evic check`
 
 ```sh
-evic check --contracts dir [-C dir] [--strict]
+evic check --contracts dir [-C dir] [--strict] [--format text|json|github|sarif]
 ```
 
 `check` says what is wrong before anything runs. It listens to nothing
@@ -575,6 +575,7 @@ checked 1 document, 2 messages, 5 requests, 11 steps: 1 error and 1 warning
 | `--contracts` | none; required | The AsyncAPI 3 documents to check |
 | `-C`, `--dir` | none | Also check the `.http` and `.feature` files of the project in this directory against the contracts |
 | `--strict` | off | Exit `1` when there are warnings, not only errors |
+| `-f`, `--format` | `text` | How the findings are printed: `text`, `json` (the same as `--json`), `github` or `sarif` |
 
 It exits `0` when there are no errors, and `1` with
 [E206](errors.md#e206) when there are. With `--json` the report is one
@@ -582,6 +583,16 @@ object on stdout: `ok`, `errors`, `warnings`, `documents`, `messages`
 (the event types the contracts cover), `requests` and `steps` when `-C`
 was given, and `findings`, each with `file`, `line`, `severity`, `rule`
 and `message`. The rule names are stable; the messages are for a person.
+
+`--format github` prints each finding as a
+[workflow command](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands),
+which GitHub Actions shows on the pull request at the line it is about,
+and the summary line after them. `--format sarif` prints a
+[SARIF](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) 2.1.0 log, with a rule for
+each one a finding was reported under, for a code scanning upload. Both
+give a file beneath the working directory as a path relative to it, so
+run `check` from the root of the repository. Neither changes the exit
+code, and `--json` cannot be given with either.
 
 ### The contracts
 
@@ -653,6 +664,23 @@ the window or the retry to suit. `--url` sets the file's `evicUrl`, which
 an environment in `http-client.env.json` can override. An existing
 `events.http` is left alone unless `--force` is given.
 
+## `evic init --agents`
+
+```sh
+evic init --agents [-C dir] [--url http://127.0.0.1:4010] [--no-skill] [--no-mcp] [--force]
+```
+
+Sets a project up for AI agents in one command: it installs
+[the Agent Skills](#evic-skill) as `evic skill install` does, and
+registers the MCP server in `.mcp.json` as
+[`evic mcp install`](#evic-mcp-install) does. It can be run again: a
+skill that is installed already is kept as it is (`--force` replaces
+it), and the other servers in `.mcp.json` are left alone. `--no-skill`
+and `--no-mcp` leave either half out, and `--url` is the `evic serve`
+the MCP server will ask. Given with `--apic`, both are done. It prints
+`wrote` for each file it wrote and `kept` for what it left as it found
+it.
+
 ## `evic version`
 
 Prints `evic <version>`, or `{"version": "..."}` with `--json`.
@@ -670,7 +698,7 @@ the bash, zsh and fish scripts ready-made.
 ## `evic mcp`
 
 ```sh
-evic mcp [--url http://127.0.0.1:4010]
+evic mcp [--url http://127.0.0.1:4010] [--http host:port [--token token]]
 claude mcp add evic -- evic mcp
 ```
 
@@ -695,6 +723,70 @@ it; when evic cannot be reached the error carries the code
 serve` and call again. `--json` changes nothing: the protocol is JSON
 already. evic speaks the protocol itself rather than through an SDK.
 
+### Over HTTP
+
+```sh
+evic mcp --http 127.0.0.1:4020
+EVIC_MCP_TOKEN=... evic mcp --http 0.0.0.0:4020
+```
+
+`--http` serves the same tools over the protocol's
+[streamable HTTP transport](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports#streamable-http)
+at `/mcp` of that address, for an agent on another machine or in a
+container, and runs until interrupted. A client posts a message and is
+answered with JSON; evic keeps no session and opens no stream, so `GET`
+and `DELETE` are `405`.
+
+| Flag | Default | Means |
+| --- | --- | --- |
+| `--http` | none: stdin and stdout | The `host:port` to serve at. Port `0` picks a free one |
+| `--token` | `$EVIC_MCP_TOKEN` | The bearer token a client must send, as `Authorization: Bearer <token>`; `401` without it |
+
+On a loopback address no token is needed, and a web page in a browser
+is refused as [`evic serve`](http-api.md) refuses one: by `Origin`,
+`Sec-Fetch-Site` and the name it asked for. On any other address a
+token is required, and `evic mcp` exits `2` with
+[E101](errors.md#e101) without one: whoever can call the tools can
+read every event evic holds, and publish through an `evic mock`. The
+token is compared in constant time, and travels in clear text unless
+something in front of evic terminates TLS, so off this machine put it
+behind a proxy that does. Prefer the environment variable to the flag,
+which other users of the machine can see in the process list.
+
+It prints the address it is listening on, or with `--json` one object,
+`{"listening": "http://127.0.0.1:4020/mcp", "auth": "none"}`, where
+`auth` is `bearer` when a token is wanted.
+
+### `evic mcp install`
+
+```sh
+evic mcp install [dir] [--to file]... [--url http://127.0.0.1:4010]
+```
+
+Registers the server with the agents of a project, by adding an `evic`
+entry under `mcpServers` in `.mcp.json` of `dir` (the current directory
+when none is given), the file Claude Code and other clients read:
+
+```json
+{
+  "mcpServers": {
+    "evic": {
+      "command": "evic",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Every other server in the file, and anything else it holds, is kept. A
+`--url` other than the default is written into `args`, and `--to`,
+which can be repeated, names another file of the same shape beneath the
+project, such as `.cursor/mcp.json`. Running it again replaces the
+`evic` entry and nothing else, and says `unchanged` when there was
+nothing to replace. A file that is not a JSON object, one outside the
+project and a symbolic link are refused with
+[E112](errors.md#e112).
+
 A client that installs servers from a catalogue finds evic in the
 [MCP registry](https://registry.modelcontextprotocol.io/) as
 `io.github.hungovercoders/evic`: the `ghcr.io/hungovercoders/evic`
@@ -710,17 +802,27 @@ instead.
 ## `evic skill`
 
 ```sh
-evic skill [--json]
-evic skill install [-C dir] [--force]
+evic skill [name] [--json]
+evic skill install [name] [-C dir] [--force]
 ```
 
-Prints `SKILL.md` of the evic [Agent Skill](https://agentskills.io/),
-the briefing an AI agent reads before working with events; `--json`
-gives every file of it. `install` writes it into `.claude/skills/evic`
-and `.agents/skills/evic` of the project, where agents that load skills
-find it, and leaves an installed copy alone unless `--force` is given.
-The skill is `skills/evic` of this repository, compiled into the binary;
-its `references/cheatsheet.md` is [the cheat sheet](cheatsheet.md).
+Prints `SKILL.md` of an [Agent Skill](https://agentskills.io/), a
+briefing an AI agent reads before it starts; `--json` gives every file
+of it, and the names of the skills evic carries:
+
+| Name | Briefs an agent on |
+| --- | --- |
+| `evic` (when no name is given) | Working with events through evic: the mark, act, ask loop and what the answers mean |
+| `event-design` | Designing events and their AsyncAPI document, each decision with the evic check that proves it |
+| `event-security` | Securing events: what must not be in a payload, who may publish and subscribe, signed webhooks, replays, poison messages and keeping evic off production |
+
+`install` writes every skill, or the one named, into
+`.claude/skills/<name>` and `.agents/skills/<name>` of the project,
+where agents that load skills find them. It leaves an installed copy
+alone unless `--force` is given, and then writes nothing at all. The
+skills are the directories under `skills/` of this repository, compiled
+into the binary; the `references/cheatsheet.md` of `evic` is
+[the cheat sheet](cheatsheet.md).
 
 ## Commands and flags
 
@@ -744,6 +846,7 @@ evic check [flags]
 | --- | --- | --- |
 | `--contracts` |  | directory of AsyncAPI 3 documents to check |
 | `-C, --dir` |  | also check the .http and .feature files of the project in this directory against the contracts |
+| `-f, --format` | `text` | how the findings are printed: text, json, github or sarif |
 | `--strict` |  | exit 1 when there are warnings, not only errors |
 
 ### `evic demo`
@@ -762,7 +865,7 @@ evic demo [flags]
 
 ### `evic init`
 
-Write events.http into an apic project.
+Set a project up for evic: events.http for apic, the skills and MCP server for agents.
 
 ```sh
 evic init [flags]
@@ -770,10 +873,13 @@ evic init [flags]
 
 | Flag | Default | Means |
 | --- | --- | --- |
+| `--agents` |  | install the Agent Skills and register the MCP server in .mcp.json |
 | `--apic` |  | write events.http for an apic project |
-| `-C, --dir` | `.` | the apic project's directory |
-| `--force` |  | overwrite an existing events.http |
-| `--url` | `http://127.0.0.1:4010` | where evic serve listens, for the file's evicUrl |
+| `-C, --dir` | `.` | the project's directory |
+| `--force` |  | overwrite an existing events.http and installed skills |
+| `--no-mcp` |  | with --agents, do not register the MCP server |
+| `--no-skill` |  | with --agents, do not install the Agent Skills |
+| `--url` | `http://127.0.0.1:4010` | where evic serve listens, for the file's evicUrl and the MCP server |
 
 ### `evic mcp`
 
@@ -785,7 +891,22 @@ evic mcp [flags]
 
 | Flag | Default | Means |
 | --- | --- | --- |
+| `--http` |  | serve the streamable HTTP transport at /mcp of this host:port, in place of stdin and stdout |
+| `--token` |  | with --http, the bearer token a client must send (default $EVIC_MCP_TOKEN); required off the loopback interface |
 | `--url` | `http://127.0.0.1:4010` | where evic serve is listening |
+
+### `evic mcp install`
+
+Register the server in the project's .mcp.json for the agents that read it.
+
+```sh
+evic mcp install [dir] [flags]
+```
+
+| Flag | Default | Means |
+| --- | --- | --- |
+| `--to` | `[]` | file under dir to write instead of .mcp.json (repeatable) |
+| `--url` | `http://127.0.0.1:4010` | where evic serve is listening, written into the entry when it is not the default |
 
 ### `evic mock`
 
@@ -833,7 +954,7 @@ evic serve [flags]
 
 ### `evic skill`
 
-Print the Agent Skill that briefs an AI agent on evic.
+Print an Agent Skill that briefs an AI agent on evic, or on designing or securing events.
 
 ```sh
 evic skill [name]
@@ -841,7 +962,7 @@ evic skill [name]
 
 ### `evic skill install`
 
-Write the skill into a project, where agents that load skills find it.
+Write the skills into a project, where agents that load skills find them.
 
 ```sh
 evic skill install [name] [flags]
