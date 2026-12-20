@@ -47,17 +47,22 @@ func zoomWindow() (cols, rows int) {
 	return int((canvasW/zoomMax - 30) / (cellW * termScale)), int((canvasH/zoomMax - 30) / (cellH * termScale))
 }
 
-// tapeHead is every clip's preamble; the body follows it.
+// tapeHead is every clip's preamble; the body follows it. The prompt
+// leaves bold bright white on for the command a viewer types along with,
+// and PS0, which bash prints once a command is read, turns it off before
+// the output: in any frame, the command is the bright line and what it
+// printed is the rest.
 const tapeHead = `Output %s
 Set Shell "bash"
 Set FontSize 16
 Set Width %d
 Set Height %d
 Set Theme {"name": "evic", "background": "#090c0c", "foreground": "#cfd8d8", "cursor": "#2dd4bf", "selection": "#0a3a35", "black": "#263032", "red": "#ff5f57", "green": "#7fd18b", "yellow": "#febc2e", "blue": "#5aa9f8", "magenta": "#d67bff", "cyan": "#2dd4bf", "white": "#cfd8d8", "brightBlack": "#56686a", "brightRed": "#ff8a84", "brightGreen": "#5ff08a", "brightYellow": "#ffd479", "brightBlue": "#8ec6ff", "brightMagenta": "#e6a6ff", "brightCyan": "#8ff0f0", "brightWhite": "#ffffff"}
-Set TypingSpeed 40ms
+Set TypingSpeed 50ms
 Set Framerate 30
 Set Padding 60
-Env PS1 "\[\e[38;2;45;212;191m\]> \[\e[0m\]"
+Env PS1 "\[\e[38;2;45;212;191m\]> \[\e[0;1;97m\]"
+Env PS0 "\e[0m"
 `
 
 func ffmpeg(args ...string) error {
