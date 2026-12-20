@@ -12,6 +12,7 @@ What changed in each release of evic, newest first. A release's notes on GitHub 
 
 ### Changed
 
+- The course has nine lessons: lesson 8 is `evic mock` alone, and working with agents (MCP, the Agent Skills, errors a script can read) is lesson 9, a lesson of its own. The old address of lesson 8 redirects.
 - The JSON Schemas are served at `https://evic.sh/schemas/`, and each one's `$id` is its address there. They were in `schemas/` at the root of the repository, with a `raw.githubusercontent.com` address as `$id`.
 - The deb, rpm and apk packages, the Homebrew cask and the container image name [evic.sh](https://evic.sh/) as evic's home page, where they named the GitHub repository.
 - The documentation is at [evic.sh](https://evic.sh/), where it was at `hungovercoders.github.io/evic`. The links evic prints follow: an error's `docs` field and hint, the comment at the top of the `events.http` that `evic init --apic` writes, and the skill's cheat sheet. Each page also names its Markdown in a `Link` response header.

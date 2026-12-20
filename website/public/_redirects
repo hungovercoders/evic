@@ -1,0 +1,6 @@
+# Lesson 8 was "Mock a publisher, and work with agents" until agents
+# became lesson 9: the old address goes to the mock lesson, as a page and
+# as Markdown.
+/learn/08-mock-and-agents /learn/08-mock/ 301
+/learn/08-mock-and-agents/ /learn/08-mock/ 301
+/learn/08-mock-and-agents.md /learn/08-mock.md 301

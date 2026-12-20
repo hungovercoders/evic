@@ -62,6 +62,9 @@ that depend on it, and how it is built and published.
   `Link` header to each page naming its Markdown. It fails the build on
   a policy over 2,000 characters or more than 100 rules, both of which
   Cloudflare would drop without a word.
+- `public/_redirects` sends the old address of a page that moved to its
+  new one. A lesson's address is public, so renaming or renumbering one
+  needs a line there for the page and one for its Markdown.
   [security/CSP_EXCEPTIONS.md](security/CSP_EXCEPTIONS.md) has the
   baseline and what a relaxation needs.
 - `plugins/ec-focusable.mjs` builds every code block with
