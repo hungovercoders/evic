@@ -43,7 +43,7 @@ evic version --json
 Exit codes: `0` ok, `1` evic could not do what was asked, `2` usage.
 `serve` and `tail` run until interrupted, then clean up and exit `0`.
 With `--json` an error is one object on stderr with a stable `code`:
-see [errors](https://hungovercoders.github.io/evic/errors/). More in [the commands](https://hungovercoders.github.io/evic/cli/).
+see [errors](https://evic.sh/errors/). More in [the commands](https://evic.sh/cli/).
 
 ## Asking what was heard
 
@@ -68,7 +68,7 @@ curl 'http://127.0.0.1:4010/v1/events?type=PaymentFailed&absent=3s'     # watch:
 A `where` path starts with `id`, `type`, `source`, `time` or `data`:
 `data.customer.id:c-9`, `data.lines[0].sku:A1`. Values with a colon or
 spaces go in the JSON body of `POST /v1/events/search`. More in
-[the HTTP API](https://hungovercoders.github.io/evic/http-api/) and [the `where` syntax](https://hungovercoders.github.io/evic/where/).
+[the HTTP API](https://evic.sh/http-api/) and [the `where` syntax](https://evic.sh/where/).
 
 ## The pattern for a test
 
@@ -102,28 +102,28 @@ When I list the events
 `AWS_SECRET_ACCESS_KEY`, or static keys in the shared credentials file);
 `AWS_ENDPOINT_URL` points it at an emulator. It creates a rule and a
 queue named `evic-<random>` and removes them when it stops. The
-permissions it needs are in [the commands](https://hungovercoders.github.io/evic/cli/#listening-on-a-bus).
+permissions it needs are in [the commands](https://evic.sh/cli/#listening-on-a-bus).
 
 `--sns` takes a topic's ARN and the same AWS settings. It subscribes a
 queue named `evic-<random>` to the topic and removes both when it stops.
 A message that is not a CloudEvent or an EventBridge event takes the
 topic's name as its `type`. More in
-[the commands](https://hungovercoders.github.io/evic/cli/#listening-on-an-sns-topic).
+[the commands](https://evic.sh/cli/#listening-on-an-sns-topic).
 
 `--nats` subscribes and creates nothing. Credentials go in the address
 (`nats://user:password@host`) or in `NATS_USER` and `NATS_PASSWORD`, or
 `NATS_TOKEN`. A message that is not a CloudEvent takes its subject as
-its `type`. More in [the commands](https://hungovercoders.github.io/evic/cli/#listening-on-nats).
+its `type`. More in [the commands](https://evic.sh/cli/#listening-on-nats).
 
 `--kafka` reads each `--topic` from where it ends, with no consumer
 group, and creates nothing. `tls://host:port` asks for TLS;
 `KAFKA_USERNAME` and `KAFKA_PASSWORD` log in (`KAFKA_SASL_MECHANISM` for
 SCRAM). A message that is not a CloudEvent takes its topic as its
-`type`. More in [the commands](https://hungovercoders.github.io/evic/cli/#listening-on-kafka).
+`type`. More in [the commands](https://evic.sh/cli/#listening-on-kafka).
 
 `--rabbitmq` binds a queue of evic's own to each `--exchange`, with each
 `--routing-key` (`#` by default), and the broker deletes it when evic
 stops. Credentials go in the address (`amqp://user:password@host/vhost`)
 or in `RABBITMQ_USER` and `RABBITMQ_PASSWORD`; `amqps://` asks for TLS.
 A message that is not a CloudEvent takes its routing key as its `type`.
-More in [the commands](https://hungovercoders.github.io/evic/cli/#listening-on-rabbitmq).
+More in [the commands](https://evic.sh/cli/#listening-on-rabbitmq).

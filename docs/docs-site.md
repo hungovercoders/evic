@@ -55,11 +55,15 @@ that depend on it, and how it is built and published.
   third-party script, a form or an analytics snippet means updating
   them, and the privacy check reads the page for the host's name and a
   date.
-- GitHub Pages sends no response headers of the site's choosing, so
-  `plugins/meta-csp.mjs` writes the Content-Security-Policy into every
-  built page as a `<meta>` tag, with a hash of each inline script on
-  that page. [security/CSP_EXCEPTIONS.md](security/CSP_EXCEPTIONS.md)
-  has the baseline and what a relaxation needs.
+- `public/_headers` is the template for the response headers Cloudflare
+  sends, the Content-Security-Policy among them.
+  `plugins/security-headers.mjs` writes the built copy into `dist/`: it
+  fills in a hash of every inline script the build produced, and adds a
+  `Link` header to each page naming its Markdown. It fails the build on
+  a policy over 2,000 characters or more than 100 rules, both of which
+  Cloudflare would drop without a word.
+  [security/CSP_EXCEPTIONS.md](security/CSP_EXCEPTIONS.md) has the
+  baseline and what a relaxation needs.
 - `plugins/ec-focusable.mjs` builds every code block with
   `tabindex="0"`, so a keyboard can scroll it before Expressive Code's
   own script has run.
@@ -114,20 +118,16 @@ container, vhs needs `VHS_NO_SANDBOX=true`.
 ## The address
 
 `website/site.mjs` states where the site is served: by default
-`https://hungovercoders.github.io/evic/`, the repository's GitHub Pages
-address. `SITE_URL` and `SITE_BASE` move a build elsewhere.
+`https://evic.sh/`, at the root of its own domain. `SITE_URL` and
+`SITE_BASE` move a build elsewhere.
 
 `cli.DocsBase` in `internal/cli/errors.go` must say the same, because the
 binary links to the site: an error's `docs` field and hint, and the
 skill's cheat sheet. A test in `scripts/errdocs` fails when the two
-differ. To move the site to a domain of its own, change both defaults,
-the two hero links in `index.mdx` (front matter cannot read `site.mjs`,
-so they spell the base path out) and `published` in `src/routeData.ts`,
-then run `task docs:errors` and `task skill`.
-
-The browser checks serve their own build from the root of
-`localhost:8080`: the root `package.json`'s `build` script sets
-`SITE_BASE=/`, and `src/routeData.ts` moves the two hero links to match.
+differ. To move the site again, change both defaults, the two hero links
+in `index.mdx` (front matter cannot read `site.mjs`, so they spell the
+base path out) and `published` in `src/routeData.ts`, then run `task
+docs:errors`, `task skill` and `task example:init`.
 
 The page paths and heading anchors are a public contract for the same
 reason: `errors/#e101` is in every released binary. Renaming a page or a
@@ -161,13 +161,19 @@ Each has a test that fails when the committed copy is stale, so `go test
   and a repeated word; lychee (`.lychee.toml`) fails on an external link
   that answers 404 or 410.
 
-## Publishing
+## Deploys
 
-`docs.yml` builds the site on every pull request that touches
-`website/`, and on `main` publishes it to GitHub Pages. That needs Pages
-switched on for the repository with "GitHub Actions" as its source
-(Settings, Pages).
+Cloudflare Workers Builds watches the repository and runs `npx wrangler
+deploy` in `website/` (`wrangler.jsonc`, a static-assets Worker named
+`evic-site` whose `build.command` runs `npm run build` first); `main` is
+evic.sh and every pull request gets a preview URL. The Worker in the
+Cloudflare dashboard must carry the same name and have `website` as its
+root directory. `docs.yml` builds the site on each change to prove it,
+and publishes nothing.
+
+The site was at `hungovercoders.github.io/evic/` before any release, so
+no released binary links there and nothing is kept at that address.
 
 The slopstopper browser checks run on the site: on a pull request
-against a build of their own, on a schedule and after a deploy against
-the published address ([ci.md](ci.md) has the suite).
+against a build of their own, and on a schedule and after a deploy
+against the deployed address ([ci.md](ci.md) has the suite).

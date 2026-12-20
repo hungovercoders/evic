@@ -8,7 +8,7 @@
     "url": "https://github.com/hungovercoders/evic",
     "source": "github"
   },
-  "websiteUrl": "https://hungovercoders.github.io/evic/agents/",
+  "websiteUrl": "https://evic.sh/agents/",
   "packages": [
     {
       "registryType": "oci",

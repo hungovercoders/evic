@@ -50,7 +50,7 @@ type Entry struct {
 // scripts/errdocs fails when the two differ).
 const (
 	RepoURL  = "https://github.com/hungovercoders/evic"
-	DocsBase = "https://hungovercoders.github.io/evic/"
+	DocsBase = "https://evic.sh/"
 )
 
 // DocsURL is the errors page; an entry's anchor is its code in lower case.
