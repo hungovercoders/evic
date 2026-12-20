@@ -4,7 +4,7 @@
 	// request a preview URL (see docs/docs-site.md, Deploys); `build.command` makes
 	// wrangler build the site first, so the dashboard needs no build command.
 	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "evic-site",
+	"name": "evic",
 	"compatibility_date": "2026-10-01",
 	"routes": [{ "pattern": "evic.sh", "custom_domain": true }],
 	"build": { "command": "npm run build" },
