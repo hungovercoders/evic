@@ -2,6 +2,7 @@
 # the first shot. The requests each MCP clip pipes in are written to a
 # file as setup, so the clip can show them and then send them.
 lesson: 9
+demo: true
 summary: Give an AI agent evic through MCP, brief it with the Agent Skills, and read the errors it can act on.
 thumbnail:
   words: "Work with\nagents"
