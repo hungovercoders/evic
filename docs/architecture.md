@@ -169,7 +169,7 @@ changes meaning.
 Five things are generated, each with a test that fails when the
 committed copy is stale: `website/src/content/docs/errors.md` from the catalogue (`task
 docs:errors`), the last section of `website/src/content/docs/cli.md` from the command tree
-(`task docs:cli`), `schemas/` from the server's response types (`task
+(`task docs:cli`), `website/public/schemas/` from the server's response types (`task
 schemas`), the skill's `references/cheatsheet.md` from
 `website/src/content/docs/cheatsheet.md` (`task skill`) and
 `website/src/content/docs/changelog.md` from `CHANGELOG.md` (`task

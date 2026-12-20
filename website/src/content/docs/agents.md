@@ -149,8 +149,11 @@ beside the skill.
 
 ## JSON Schemas
 
-The shapes are published as JSON Schemas in
-[`schemas/`](https://github.com/hungovercoders/evic/tree/main/schemas):
+The shapes are published as JSON Schemas at `https://evic.sh/schemas/`,
+one file each, such as
+[`events.schema.json`](https://evic.sh/schemas/events.schema.json)
+(their source is
+[`website/public/schemas/`](https://github.com/hungovercoders/evic/tree/main/website/public/schemas)):
 the answer of `/v1/events`, one event, the search body, the health
 answer, the API's error, the `--json` error object, and the body and
 the two answers of `/v1/mock`. They are

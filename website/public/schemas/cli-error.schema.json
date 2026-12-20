@@ -22,7 +22,7 @@
       "description": "Where the code is documented."
     }
   },
-  "$id": "https://raw.githubusercontent.com/hungovercoders/evic/main/schemas/cli-error.schema.json",
+  "$id": "https://evic.sh/schemas/cli-error.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "The object a command writes to stderr with --json when it fails",
   "required": [
