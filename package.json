@@ -8,6 +8,6 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.11.1",
     "@lhci/cli": "^0.14.0",
-    "@playwright/test": "^1.61.0"
+    "@playwright/test": "^1.66.0"
   }
 }
