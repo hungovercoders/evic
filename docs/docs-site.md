@@ -165,7 +165,7 @@ Each has a test that fails when the committed copy is stale, so `go test
 
 Cloudflare Workers Builds watches the repository and runs `npx wrangler
 deploy` in `website/` (`wrangler.jsonc`, a static-assets Worker named
-`evic-site` whose `build.command` runs `npm run build` first); `main` is
+`evic` whose `build.command` runs `npm run build` first); `main` is
 evic.sh and every pull request gets a preview URL. The Worker in the
 Cloudflare dashboard must carry the same name and have `website` as its
 root directory. `docs.yml` builds the site on each change to prove it,
