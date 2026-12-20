@@ -28,7 +28,7 @@ exclude = [
   # The docs site and this repository's files: a page or file added in the
   # same pull request is not published yet, and the site build checks the
   # pages.
-  '^https://hungovercoders\.github\.io/evic',
+  '^https://evic\.sh',
   '^https://github\.com/hungovercoders/evic/(blob|tree|releases|issues|pull|compare)',
   '^https://raw\.githubusercontent\.com/hungovercoders/evic',
   # The tap, the image and the registry entry exist once evic is released.
