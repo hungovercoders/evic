@@ -41,7 +41,7 @@ shots:
           command: go install github.com/hungovercoders/evic/cmd/evic@latest
         - label: Check it
           command: evic version
-      foot: You will also want `curl` and `jq` · `hungovercoders.github.io/evic/getting-started/`
+      foot: You will also want `curl` and `jq` · `evic.sh/getting-started/`
     say:
       - Install it with go install. It is one static binary. You will also want curl and jq, because every question in this course is an HTTP request.
 
@@ -102,7 +102,7 @@ shots:
         - ["time", "when, or when evic heard it"]
         - ["data", "the payload"]
         - ["valid", "does the payload match its contract: `true`, `false` or `null`"]
-      foot: The contract is one page · `hungovercoders.github.io/evic/http-api/`
+      foot: The contract is one page · `evic.sh/http-api/`
     say:
       - Each event has the same six fields. id, type, source and time describe it. data is the payload. valid says whether the payload matches its contract.
 
@@ -120,7 +120,7 @@ shots:
         The demo also publishes a `ReceiptEmailed` event for `p-1000`.
 
         Find out who the receipt went to.
-      foot: Solution on the lesson page · `hungovercoders.github.io/evic/learn/01-what-is-evic/`
+      foot: Solution on the lesson page · `evic.sh/learn/01-what-is-evic/`
     say:
       - Your exercise. The demo also publishes a ReceiptEmailed event for the same payment. Find out who the receipt went to.
 
@@ -129,8 +129,8 @@ shots:
       series: Next · lesson 2
       title: "Catch your\nfirst event"
       text: |-
-        Every command in this episode: `hungovercoders.github.io/evic/learn/01-what-is-evic/`
-        The whole course: `hungovercoders.github.io/evic/learn/`
+        Every command in this episode: `evic.sh/learn/01-what-is-evic/`
+        The whole course: `evic.sh/learn/`
     say:
       - "Next, lesson two: run an evic of your own and deliver events to it."
       - Every command from this episode is on the lesson page. See you there.

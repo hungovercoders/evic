@@ -98,7 +98,7 @@ shots:
 
         Before you run it: will `held` be `true` or `false`,
         and how long will it take?
-      foot: Solution on the lesson page · `hungovercoders.github.io/evic/learn/04-absent/`
+      foot: Solution on the lesson page · `evic.sh/learn/04-absent/`
     say:
       - Your exercise. Without a cursor, ask whether any refund for p-1000 turns up in the next second.
       - Before you run it, decide. Will held be true or false, and how long will the request take?
@@ -108,8 +108,8 @@ shots:
       series: Next · lesson 5
       title: "Check events against\ntheir contracts"
       text: |-
-        Every command in this episode: `hungovercoders.github.io/evic/learn/04-absent/`
-        The whole course: `hungovercoders.github.io/evic/learn/`
+        Every command in this episode: `evic.sh/learn/04-absent/`
+        The whole course: `evic.sh/learn/`
     say:
       - "Next, lesson five: that word valid on every event. Checking payloads against their contracts."
       - Every command from this episode is on the lesson page. See you there.

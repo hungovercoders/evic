@@ -100,7 +100,7 @@ shots:
 
         Deliver two `OrderPlaced` events, `o-3` and `o-4`,
         in one request, and check the count is now 5.
-      foot: Solution on the lesson page · `hungovercoders.github.io/evic/learn/02-first-event/`
+      foot: Solution on the lesson page · `evic.sh/learn/02-first-event/`
     say:
       - Your exercise. Ingest takes a JSON array as well as one event. Deliver two more orders in one request, and check the count is five.
 
@@ -109,8 +109,8 @@ shots:
       series: Next · lesson 3
       title: "Ask precise\nquestions"
       text: |-
-        Every command in this episode: `hungovercoders.github.io/evic/learn/02-first-event/`
-        The whole course: `hungovercoders.github.io/evic/learn/`
+        Every command in this episode: `evic.sh/learn/02-first-event/`
+        The whole course: `evic.sh/learn/`
     say:
       - "Next, lesson three: asking for exactly the events you mean, and only those heard after a moment you choose."
       - Stop this evic with control C. The next lessons go back to the demo. See you there.
