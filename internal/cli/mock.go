@@ -133,9 +133,9 @@ func (a *App) mockSays(m *mock.Mock, url string, every time.Duration) {
 		pace = "publishes when asked"
 	}
 	fmt.Fprintf(a.Stderr, "%s %s, made from the contracts. To ask for one:\n", a.paint(faint, "mock:"), pace)
-	fmt.Fprintf(a.Stderr, "  curl -d '{\"type\":\"%s\"}' %s/v1/mock\n", m.Set.Types()[0], url)
+	fmt.Fprintf(a.Stderr, "  curl -d '{\"type\":\"%s\"}' %s/v1/mock\n", safetext.Text(m.Set.Types()[0]), url)
 	for _, name := range broken {
-		fmt.Fprintf(a.Stderr, "%s the payload built for %s breaks its own contract: give the message an example\n", a.paint(red, "mock:"), name)
+		fmt.Fprintf(a.Stderr, "%s the payload built for %s breaks its own contract: give the message an example\n", a.paint(red, "mock:"), safetext.Text(name))
 	}
 }
 

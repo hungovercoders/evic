@@ -9,6 +9,7 @@ import (
 
 	"github.com/hungovercoders/evic/internal/check"
 	"github.com/hungovercoders/evic/internal/contracts"
+	"github.com/hungovercoders/evic/internal/safetext"
 )
 
 // The formats check prints its findings in.
@@ -78,12 +79,12 @@ var (
 // Actions shows as an annotation on the line, and the summary after.
 func (a *App) printGitHub(r checkReport) {
 	for _, f := range r.Findings {
-		props := "file=" + commandProperty.Replace(relative(f.File))
+		props := "file=" + commandProperty.Replace(safetext.Text(relative(f.File)))
 		if f.Line > 0 {
 			props += fmt.Sprintf(",line=%d", f.Line)
 		}
 		props += ",title=" + commandProperty.Replace("evic check: "+f.Rule)
-		fmt.Fprintf(a.Stdout, "::%s %s::%s\n", f.Severity, props, commandData.Replace(f.Message))
+		fmt.Fprintf(a.Stdout, "::%s %s::%s\n", f.Severity, props, commandData.Replace(safetext.Lines(f.Message)))
 	}
 	fmt.Fprintln(a.Stdout, summary(r))
 }

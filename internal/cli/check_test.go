@@ -214,3 +214,17 @@ func TestGitHubCommandsAreEscaped(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+// What a finding quotes is the project's own words, and the project may
+// be someone else's: nothing in them reaches the terminal as a control
+// character.
+func TestCheckPrintsNoControlCharacters(t *testing.T) {
+	contracts, project := broken(t, "p-1")
+	_ = os.WriteFile(filepath.Join(project, "own.http"), []byte("GET http://x/v1/events?type=Evil%1B%5B2J%07\n"), 0o600)
+	for _, format := range []string{"text", "github"} {
+		code, stdout, _ := run(t, "check", "--contracts", contracts, "-C", project, "--format", format)
+		if code != exitOK || !strings.Contains(stdout, "Evil") || strings.ContainsAny(stdout, "\x1b\x07") {
+			t.Errorf("%s: exit %d: %q", format, code, stdout)
+		}
+	}
+}

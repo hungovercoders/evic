@@ -9,6 +9,7 @@ import (
 
 	"github.com/hungovercoders/evic/internal/check"
 	"github.com/hungovercoders/evic/internal/contracts"
+	"github.com/hungovercoders/evic/internal/safetext"
 )
 
 func (a *App) checkCmd() *cobra.Command {
@@ -138,7 +139,9 @@ func (a *App) printChecked(r checkReport) {
 		if f.Line > 0 {
 			where = fmt.Sprintf("%s:%d", f.File, f.Line)
 		}
-		fmt.Fprintf(a.Stdout, "%s: %s: %s (%s)\n", where, f.Severity, f.Message, f.Rule)
+		// A file's name and a message are words from the project that was
+		// checked, which may not be one's own.
+		fmt.Fprintf(a.Stdout, "%s: %s: %s (%s)\n", safetext.Text(where), f.Severity, safetext.Text(f.Message), f.Rule)
 	}
 	fmt.Fprintln(a.Stdout, summary(r))
 }
