@@ -57,7 +57,10 @@ integration job.
   exception is `hungovercoders/apic/setup-apic@v0` in the integration
   job: apic's own moving tag, so the test runs against its latest v0.
 - CodeQL runs weekly and per pull request. Dependabot watches `gomod`,
-  `github-actions` and the site's `npm` weekly.
+  `github-actions` (the workflows, `setup-evic` and the local actions),
+  `docker` and the site's `npm` weekly. What it cannot move is pinned by
+  hand: goreleaser's version in `release.yml`, `govulncheck` in `ci.yml`,
+  vale and its checksum in `docs.yml` and Claude Code in `agent-eval.yml`.
 - `release.yml` tags a release when a dated section of `CHANGELOG.md`
   reaches `main`, and releases on the version tag; see
   [releasing.md](releasing.md).

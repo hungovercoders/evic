@@ -11,8 +11,12 @@ updates:
       prefix: "chore"
 
   # The workflows pin actions by commit, so this is what keeps them current.
+  # setup-evic and the quality suite's local actions pin theirs too.
   - package-ecosystem: github-actions
-    directory: /
+    directories:
+      - /
+      - /setup-evic
+      - /.github/actions/*
     schedule:
       interval: weekly
     commit-message:
@@ -30,3 +34,12 @@ updates:
     directory: /website
     schedule:
       interval: weekly
+  # The image's base, which is pinned by digest, and the emulator's.
+  - package-ecosystem: docker
+    directories:
+      - /
+      - /examples/payments/emulator
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore"

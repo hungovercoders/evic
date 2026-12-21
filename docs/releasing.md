@@ -1,12 +1,11 @@
 # Releasing
 
-evic has not been released yet, and the pipeline below has not run:
-goreleaser's config is unchecked and nothing here has been published. It
-is apic's pipeline; apic's `docs/releasing.md` has the reason for each
-choice, though evic has no `docs` job: the release pull request moves
-the site's changelog page itself. Expect the first tag to need a fix or
-two, and cut a prerelease (`v0.1.0-rc.1`) first: it publishes without
-touching the tap, `latest` or the `v0` tag.
+The pipeline is apic's; apic's `docs/releasing.md` has the reason for
+each choice, though evic has no `docs` job: the release pull request
+moves the site's changelog page itself. The goreleaser job refuses a tag
+whose commit is not on `main`, builds without the Go cache, and runs an
+exact goreleaser version that is moved by hand, in `release.yml` and in
+`ci.yml`'s snapshot job together.
 
 Before the first release, once: add the `HOMEBREW_TAP_GITHUB_TOKEN`
 repository secret (a fine-grained token with contents write on

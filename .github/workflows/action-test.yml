@@ -39,9 +39,12 @@ jobs:
         with:
           version: ${{ inputs.version || 'latest' }}
       - shell: bash
+        env:
+          INSTALLED: ${{ steps.evic.outputs.version }}
+          INSTALLED_AT: ${{ steps.evic.outputs.path }}
         run: |
-          test -n "${{ steps.evic.outputs.version }}"
-          test -d "${{ steps.evic.outputs.path }}"
+          test -n "$INSTALLED"
+          test -d "$INSTALLED_AT"
           evic version --json
       # After a release, what was installed is that release.
       - if: inputs.version != ''

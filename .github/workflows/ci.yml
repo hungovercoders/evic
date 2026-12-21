@@ -84,7 +84,7 @@ jobs:
       # actually reaches, so a finding here is worth acting on.
       # setup-go pins GOTOOLCHAIN=local; the newest govulncheck may need a
       # newer Go than go.mod asks for, so let go fetch one to build the tool.
-      - run: go install golang.org/x/vuln/cmd/govulncheck@latest
+      - run: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
         env:
           GOTOOLCHAIN: auto
       # The scan is a step of its own so that it runs on the Go in go.mod,
@@ -193,7 +193,7 @@ jobs:
           go-version-file: go.mod
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
-          version: "~> v2"
+          version: v2.20.6 # the version release.yml runs
           args: release --snapshot --clean --skip=sign,sbom,docker
         env:
           # The cask's template reads it; a snapshot pushes nothing.
