@@ -53,9 +53,10 @@ integration job.
   the apk on Alpine, and checks that all six packages are in the
   checksums and that the Homebrew cask renders and installs only what
   its archive contains. Both jobs pull base images from Docker Hub.
-- Actions are pinned to a commit, with the version beside it. The one
-  exception is `hungovercoders/apic/setup-apic@v0` in the integration
-  job: apic's own moving tag, so the test runs against its latest v0.
+- Actions are pinned to a commit, with the version beside it, apic's
+  own `setup-apic` included: Dependabot moves it to each new apic
+  release, so the integration test still follows apic, one reviewed
+  pull request at a time.
 - CodeQL runs weekly and per pull request. Dependabot watches `gomod`,
   `github-actions` (the workflows, `setup-evic` and the local actions),
   `docker` and the site's `npm` weekly. What it cannot move is pinned by

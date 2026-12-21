@@ -22,6 +22,11 @@ You should get an acknowledgement within a week. evic is maintained by one
 person in their own time, so please read that as a genuine best effort
 rather than a service-level commitment.
 
+## Supported versions
+
+Only the latest release gets security fixes. Fixes are not backported:
+upgrade to the newest version to pick one up.
+
 ## Verifying a release
 
 Every release is signed, and each archive ships an SBOM. Checking a
@@ -73,6 +78,9 @@ serves them. Some things follow from that, and are yours to arrange:
 
 Out of scope:
 
+- **Use beyond what evic is for.** evic is provided under the MIT
+  licence, as is and without warranty, and is a test tool: it is not
+  supported for production.
 - **The API has no authentication, by design.** evic is a test tool: it
   binds the loopback interface unless `--addr` says otherwise, and anyone
   who can reach the address can read every event held and deliver their
