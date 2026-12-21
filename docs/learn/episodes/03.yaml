@@ -110,7 +110,7 @@ shots:
       text: |-
         How many events does evic hold about payment `p-1000`,
         of any type?
-      foot: Solution on the lesson page · `hungovercoders.github.io/evic/learn/03-asking/`
+      foot: Solution on the lesson page · `evic.sh/learn/03-asking/`
     say:
       - Your exercise. How many events does evic hold about payment p-1000, of any type? Leaving something out is the trick.
 
@@ -119,8 +119,8 @@ shots:
       series: Next · lesson 4
       title: "Prove something\ndid not happen"
       text: |-
-        Every command in this episode: `hungovercoders.github.io/evic/learn/03-asking/`
-        The whole course: `hungovercoders.github.io/evic/learn/`
+        Every command in this episode: `evic.sh/learn/03-asking/`
+        The whole course: `evic.sh/learn/`
     say:
       - "Next, lesson four: the hard half of event testing. Proving that something was not published."
       - Every command from this episode is on the lesson page. See you there.

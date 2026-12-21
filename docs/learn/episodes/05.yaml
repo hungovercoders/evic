@@ -105,7 +105,7 @@ shots:
         Deliver an `OrderPlaced` with an `orderId` and no `total`.
 
         What does `errors` say?
-      foot: Solution on the lesson page · `hungovercoders.github.io/evic/learn/05-contracts/`
+      foot: Solution on the lesson page · `evic.sh/learn/05-contracts/`
     say:
       - Your exercise. Deliver an OrderPlaced with an orderId and no total. What does errors say, and which path does it name?
 
@@ -114,8 +114,8 @@ shots:
       series: Next · lesson 6
       title: "Listen on\na real bus"
       text: |-
-        Every command in this episode: `hungovercoders.github.io/evic/learn/05-contracts/`
-        The whole course: `hungovercoders.github.io/evic/learn/`
+        Every command in this episode: `evic.sh/learn/05-contracts/`
+        The whole course: `evic.sh/learn/`
     say:
       - "Next, lesson six: pointing evic at a real bus. Keep the asyncapi directory. Lesson eight publishes events from it."
       - Every command from this episode is on the lesson page. See you there.

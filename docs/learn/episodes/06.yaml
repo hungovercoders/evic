@@ -92,7 +92,7 @@ shots:
         - ["--reconnect 30s", "Keeps trying for that long"]
         - ["the gap", "What was published meanwhile was not heard, bar on Kafka, which reads on from where it stopped"]
         - ["absent over a gap", "Refused with `503` and the code `gap`, never answered `held: true`"]
-      foot: "`hungovercoders.github.io/evic/cli/#reconnecting`"
+      foot: "`evic.sh/cli/#reconnecting`"
     say:
       - By default a lost connection to NATS, Kafka or RabbitMQ ends the run. That is deliberate.
       - evic would rather stop than let no failure event was published pass because it was not listening.
@@ -127,7 +127,7 @@ shots:
 
         and the variable is not set. What happens,
         and why is that better than starting anyway?
-      foot: Solution on the lesson page · `hungovercoders.github.io/evic/learn/06-buses/`
+      foot: Solution on the lesson page · `evic.sh/learn/06-buses/`
     say:
       - Your exercise. A CI job starts evic with dash dash nats and a variable that is not set. What happens, and why is that better than starting anyway?
 
@@ -136,8 +136,8 @@ shots:
       series: Next · lesson 7
       title: "Assert on events\nfrom apic"
       text: |-
-        Every command in this episode: `hungovercoders.github.io/evic/learn/06-buses/`
-        The whole course: `hungovercoders.github.io/evic/learn/`
+        Every command in this episode: `evic.sh/learn/06-buses/`
+        The whole course: `evic.sh/learn/`
     say:
       - "Next, lesson seven: a test in plain sentences that passes when an event was published and another was not."
       - Every command from this episode is on the lesson page. See you there.
