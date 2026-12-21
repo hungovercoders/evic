@@ -268,7 +268,7 @@ when there is none.
 | 400 | `bad-query` | | The query string could not be decoded (`%zz`) |
 | 400 | `bad-body` | | `POST /v1/events/search` or `POST /v1/mock` without one JSON object of known fields |
 | 400 | `bad-event` | | `POST /v1/ingest` with something evic cannot read as an event (`413` when the body is over 1 MiB; `503` when evic is shutting down, or is behind on what it was already sent, with `Retry-After`) |
-| 403 | `forbidden` | | The request came from a web page on another site, or asked a loopback evic for a name that is not this machine's: see [who may ask](#who-may-ask) |
+| 403 | `forbidden` | | The request came from a web page on another site, or asked evic for a name a web page could own: see [who may ask](#who-may-ask) |
 | 404 | `not-found` | | No such route; `/events` without `/v1` is one |
 | 405 | `method-not-allowed` | | The route exists and takes another method (named in `Allow`) |
 | 400 | `bad-type` | `type` | `POST /v1/mock` with no `type`, or one no contract has a message for |
@@ -342,15 +342,20 @@ browser on the same machine could get in, with `403` and `forbidden`:
 - **A page on another site.** A request a browser marks as cross-site
   (`Sec-Fetch-Site: cross-site`), or whose `Origin` is not this machine,
   is refused, so a page cannot plant an event with a blind `POST`.
-- **A name that is not this machine's.** On a loopback address, evic
-  answers only when the `Host` is an IP address, `localhost`, or a name
-  under `.localhost` or `.internal` (`host.docker.internal` is how a
-  container reaches it). A page whose own name is made to resolve to
-  `127.0.0.1` is refused.
+- **A name a page could own.** evic answers only when the `Host` is one
+  no public DNS serves, so a page whose own name is made to resolve to
+  evic's address is refused. On a loopback address that is an IP
+  address, `localhost`, or a name under `.localhost` or `.internal`
+  (`host.docker.internal` is how a container reaches it). On any other
+  address, where a container's port is often published to the loopback
+  interface, it is also a name with no dot in it (a compose service) and
+  one under `.local` or `.svc` (a cluster's service).
 
-curl, apic and any other client that is not a browser send neither
-header and are not affected. Bound to another interface, evic cannot
-know its own names and takes any `Host`.
+curl, apic and any other client that is not a browser send no `Origin`
+or `Sec-Fetch-Site` and are not affected by the first; the second
+applies to every client. An evic reached by another name answers to it
+once the name is in `EVIC_ALLOWED_HOSTS`, a comma-separated list, which
+also lets a page at that name call it.
 
 ## Mock
 

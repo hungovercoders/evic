@@ -3,6 +3,8 @@
 coverage.out
 /evic
 /evic.exe
+# A build of scripts/episodes left at the root.
+/episodes
 /THIRD_PARTY_NOTICES.md
 /completions/
 /man/

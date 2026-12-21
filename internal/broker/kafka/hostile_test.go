@@ -134,3 +134,39 @@ func TestCaution(t *testing.T) {
 		}
 	}
 }
+
+// answer is a conn whose broker answers the first request with body,
+// after the correlation id.
+func answer(t *testing.T, body []byte) *conn {
+	t.Helper()
+	client, server := net.Pipe()
+	t.Cleanup(func() { _ = client.Close() })
+	go func() {
+		buf := make([]byte, 256)
+		_, _ = server.Read(buf)
+		out := binary.BigEndian.AppendUint32(nil, uint32(4+len(body))) //nolint:gosec // a test's frame
+		out = binary.BigEndian.AppendUint32(out, 1)
+		_, _ = server.Write(append(out, body...))
+		_ = server.Close()
+	}()
+	return &conn{Conn: client, br: bufio.NewReader(client)}
+}
+
+// A count is the broker's word. One far beyond the cluster it could be
+// is refused, and null entries, which cost the broker two bytes each,
+// are not kept by the million.
+func TestACountIsNotTakenOnTrust(t *testing.T) {
+	nulls := make([]byte, 200_000)
+	for i := range nulls {
+		nulls[i] = 0xff
+	}
+	metadata := binary.BigEndian.AppendUint32(make([]byte, 4), maxBrokers+1) // no throttling, then the count
+	if _, _, err := answer(t, append(metadata, nulls...)).partitions([]string{"payments"}); err == nil {
+		t.Error("metadata naming more brokers than evic keeps was taken")
+	}
+	refusal := binary.BigEndian.AppendUint32([]byte{0, 33}, 90_000) // unsupported mechanism, and what is offered
+	err := answer(t, append(refusal, nulls...)).login("PLAIN", "u", "p")
+	if err == nil || len(err.Error()) > 1_000 {
+		t.Errorf("a refusal offering 90,000 mechanisms: %v", err)
+	}
+}

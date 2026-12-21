@@ -127,7 +127,7 @@ func (a *App) announce(url, adapter string, types []string) {
 	}
 	fmt.Fprintf(a.Stderr, "evic %s listening on %s (%s adapter)\n", Version, a.paint(bold, url), adapter)
 	if len(types) > 0 {
-		fmt.Fprintf(a.Stderr, "%s %s\n", a.paint(faint, "validating:"), strings.Join(types, ", "))
+		fmt.Fprintf(a.Stderr, "%s %s\n", a.paint(faint, "validating:"), safetext.Text(strings.Join(types, ", ")))
 	}
 }
 

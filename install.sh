@@ -11,6 +11,10 @@ VERSION="${EVIC_VERSION:-}"
 INSTALL_DIR="${EVIC_INSTALL_DIR:-}"
 BASE="${EVIC_DOWNLOAD_BASE:-https://github.com/$REPO/releases/download}"
 BASE="${BASE%/}"
+# From GitHub, nothing is fetched over anything but HTTPS, redirects
+# included. A mirror is whatever its owner made it.
+secure="--proto =https --tlsv1.2"
+[ -z "${EVIC_DOWNLOAD_BASE:-}" ] || secure=""
 
 os=$(uname -s | tr '[:upper:]' '[:lower:]')
 arch=$(uname -m)
@@ -25,7 +29,8 @@ case "$os" in
 esac
 
 if [ -z "$VERSION" ]; then
-  VERSION=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p')
+  # shellcheck disable=SC2086 # $secure is flags, to be split
+  VERSION=$(curl -fsSL $secure "https://api.github.com/repos/$REPO/releases/latest" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p')
   [ -n "$VERSION" ] || { echo "could not determine latest version" >&2; exit 1; }
 fi
 # EVIC_VERSION may be given with or without the v the tags carry.
@@ -44,8 +49,23 @@ archive="$tmp/evic_${number}_${os}_${arch}.tar.gz"
 checksums="$tmp/checksums.txt"
 archive_name=$(basename "$archive")
 echo "downloading $url"
-curl -fsSL "$url" -o "$archive"
-curl -fsSL "$BASE/$VERSION/checksums.txt" -o "$checksums"
+# shellcheck disable=SC2086
+curl -fsSL $secure "$url" -o "$archive"
+# shellcheck disable=SC2086
+curl -fsSL $secure "$BASE/$VERSION/checksums.txt" -o "$checksums"
+# The checksums say the archive is the one that was published; the
+# signature says who published it. With cosign to hand, check that the
+# release workflow signed them (the site's verifying page has the same
+# command). A mirror's files are not GitHub's, so there it is left out.
+if [ -z "${EVIC_DOWNLOAD_BASE:-}" ] && command -v cosign >/dev/null 2>&1; then
+  # shellcheck disable=SC2086
+  curl -fsSL $secure "$BASE/$VERSION/checksums.txt.sigstore.json" -o "$checksums.sigstore.json"
+  cosign verify-blob "$checksums" --bundle "$checksums.sigstore.json" \
+    --certificate-identity-regexp "^https://github\.com/$REPO/\.github/workflows/release\.yml@refs/tags/" \
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com >/dev/null 2>&1 ||
+    { echo "cosign could not verify the signature of checksums.txt; not installing" >&2; exit 1; }
+  echo "verified the signature of checksums.txt"
+fi
 expected=$(awk -v file="$archive_name" '$2 == file { print $1 }' "$checksums")
 [ -n "$expected" ] || { echo "checksum not found for $archive_name" >&2; exit 1; }
 if command -v sha256sum >/dev/null 2>&1; then

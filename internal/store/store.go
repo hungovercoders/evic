@@ -118,7 +118,7 @@ func (s *Store) Add(ev envelope.Event, valid *bool, problems []contracts.Problem
 	rec := Record{
 		Event: ev, Valid: valid, Errors: problems, seq: s.last,
 		subject: filter.Subject{ID: ev.ID, Type: ev.Type, Source: ev.Source, Time: ev.Time, Data: data},
-		cost:    len(ev.Data) + weigh(data),
+		cost:    len(ev.ID) + len(ev.Type) + len(ev.Source) + len(ev.Time) + len(ev.Data) + weigh(data) + said(problems),
 	}
 	s.records = append(s.records, rec)
 	s.held += rec.cost
@@ -133,6 +133,20 @@ func (s *Store) Add(ev envelope.Event, valid *bool, problems []contracts.Problem
 	}
 	s.wake()
 	return rec
+}
+
+// Cost estimates what the record takes to hold, in bytes: the envelope's
+// fields, the payload as it arrived and as it was decoded, and what its
+// contract said of it.
+func (r Record) Cost() int { return r.cost }
+
+// said is the length of what a contract said of an event.
+func said(problems []contracts.Problem) int {
+	total := 0
+	for _, p := range problems {
+		total += len(p.Path) + len(p.Message)
+	}
+	return total
 }
 
 // spent is the cost of the oldest n events.

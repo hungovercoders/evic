@@ -29,7 +29,7 @@ func (a *App) mcpHTTP(ctx context.Context, srv *mcp.Server, addr, token string) 
 		return usagef(CodeFlag, "--http %s can be reached from other machines: give --token, or set EVIC_MCP_TOKEN, or listen on 127.0.0.1", addr)
 	}
 	httpServer := &http.Server{
-		Handler: server.Guard(srv.Handler(token), loopback),
+		Handler: server.Guard(srv.Handler(token), loopback, allowedHosts()...),
 		// As evic serve has them: a request is read within these, and
 		// nothing bounds the answer, which an absent window holds open.
 		ReadHeaderTimeout: 10 * time.Second,

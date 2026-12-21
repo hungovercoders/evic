@@ -19,25 +19,63 @@ const MaxWhere = 64
 //     able to read the answer, which is enough to plant an event. The
 //     browser says where such a request comes from, in Sec-Fetch-Site
 //     and Origin, and evic refuses one from elsewhere;
-//   - a page can have its own name resolve to 127.0.0.1 (DNS rebinding)
-//     and then read the answers as its own. Its requests still carry
-//     its name in Host, so on a loopback listener evic answers only to
-//     a name that can only mean this machine.
+//   - a page can have its own name resolve to evic's address (DNS
+//     rebinding) and then read the answers as its own. Its requests
+//     still carry its name in Host, so evic answers only to a name no
+//     public DNS serves. On a loopback listener that is a name that
+//     can only mean this machine. On any other, where a container's
+//     port is often published to the loopback interface, it is also a
+//     private name: a compose service, a cluster's service.
 //
-// A client that is not a browser sends neither header, and is not
-// affected.
-func Guard(next http.Handler, loopback bool) http.Handler {
+// allowed are further names to answer to and to take as an Origin,
+// for an evic reached by a public name. A client that is not a browser
+// sends neither header, and is not affected by the first check.
+func Guard(next http.Handler, loopback bool, allowed ...string) http.Handler {
+	extra := map[string]bool{}
+	for _, name := range allowed {
+		if name = strings.ToLower(strings.TrimSpace(name)); name != "" {
+			extra[name] = true
+		}
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Sec-Fetch-Site") == "cross-site" || !local(origin(r)) {
+		from := origin(r)
+		known := nearby(from) || extra[strings.ToLower(hostname(from))]
+		if r.Header.Get("Sec-Fetch-Site") == "cross-site" || !known {
 			fail(w, http.StatusForbidden, "forbidden", "", "a web page on another site may not call evic")
 			return
 		}
-		if loopback && !local(r.Host) {
+		name := strings.ToLower(hostname(r.Host))
+		switch {
+		case local(r.Host), extra[name], !loopback && private(name):
+		case loopback:
 			fail(w, http.StatusForbidden, "forbidden", "", "evic is listening on this machine only, and was asked for as "+hostname(r.Host)+": use localhost or 127.0.0.1")
+			return
+		default:
+			fail(w, http.StatusForbidden, "forbidden", "", "evic was asked for as "+hostname(r.Host)+", a name a web page could own: use an IP address, or name it in EVIC_ALLOWED_HOSTS")
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// nearby reports whether an Origin's host is this machine or its
+// network: none given, a local name, or a loopback, private or
+// link-local address. A page served from a public address is not.
+func nearby(host string) bool {
+	if ip := net.ParseIP(strings.ToLower(hostname(host))); ip != nil {
+		return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast()
+	}
+	return local(host)
+}
+
+// private reports whether a name is one no public DNS serves: a single
+// label (a compose service), or one under .local or .svc (a cluster's
+// service, an mDNS name).
+func private(name string) bool {
+	if name == "" {
+		return false
+	}
+	return !strings.Contains(name, ".") || strings.HasSuffix(name, ".local") || strings.HasSuffix(name, ".svc")
 }
 
 // origin is the host of the Origin header, or "" when there is none or

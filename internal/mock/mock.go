@@ -131,12 +131,16 @@ func (m *Mock) Publish(ctx context.Context, eventType string, changes map[string
 		m.rounds = map[string]int{}
 	}
 	round := m.rounds[eventType]
-	m.rounds[eventType]++
 	m.mu.Unlock()
 	data, valid, problems, err := m.Example(eventType, round, changes)
 	if err != nil {
 		return Published{}, err
 	}
+	// Counted only now: a type no contract names is never remembered,
+	// so asking for made-up ones cannot fill the map.
+	m.mu.Lock()
+	m.rounds[eventType]++
+	m.mu.Unlock()
 	now := time.Now
 	if m.Now != nil {
 		now = m.Now

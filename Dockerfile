@@ -16,8 +16,9 @@
 #
 # The Alpine stage only lays out files, so it runs on the build platform:
 # no emulation is needed for the arm64 image.
-ARG BASE=alpine:3.22
-FROM --platform=$BUILDPLATFORM ${BASE} AS rootfs
+# By digest, so the CA bundle is the one that was looked at; Dependabot
+# moves it.
+FROM --platform=$BUILDPLATFORM alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f AS rootfs
 RUN mkdir -p /rootfs/etc/ssl/certs /rootfs/tmp /rootfs/usr/share/doc/evic \
  && cp /etc/ssl/certs/ca-certificates.crt /rootfs/etc/ssl/certs/ \
  && chmod 1777 /rootfs/tmp \

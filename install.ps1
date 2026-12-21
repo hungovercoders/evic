@@ -69,6 +69,18 @@
         Invoke-WebRequest -UseBasicParsing -Uri "$base/$version/$name" -OutFile $zip
         Invoke-WebRequest -UseBasicParsing -Uri "$base/$version/checksums.txt" -OutFile $sums
 
+        # With cosign to hand, check that the release workflow signed the
+        # checksums, as install.sh does. A mirror's files are not GitHub's.
+        if (-not $env:EVIC_DOWNLOAD_BASE -and (Get-Command cosign -ErrorAction SilentlyContinue)) {
+            $bundle = Join-Path $tmp 'checksums.txt.sigstore.json'
+            Invoke-WebRequest -UseBasicParsing -Uri "$base/$version/checksums.txt.sigstore.json" -OutFile $bundle
+            & cosign verify-blob $sums --bundle $bundle `
+                --certificate-identity-regexp '^https://github\.com/hungovercoders/evic/\.github/workflows/release\.yml@refs/tags/' `
+                --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' *> $null
+            if ($LASTEXITCODE -ne 0) { throw 'cosign could not verify the signature of checksums.txt; not installing' }
+            Write-Host 'verified the signature of checksums.txt'
+        }
+
         $expected = $null
         foreach ($line in Get-Content -LiteralPath $sums) {
             $fields = $line -split '\s+'

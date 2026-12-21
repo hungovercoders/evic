@@ -37,7 +37,8 @@ func (c *conn) login(mechanism, user, pass string) error {
 	}
 	if code := r.int16(); code != 0 {
 		var offered []string
-		for n := r.count(); n > 0; n-- {
+		// A broker offers a handful: no more is kept than could be said.
+		for n := min(r.count(), maxOffered); n > 0 && r.err == nil; n-- {
 			offered = append(offered, r.str())
 		}
 		if code == 33 && len(offered) > 0 {
@@ -136,3 +137,6 @@ func scramFields(s string) map[string]string {
 	}
 	return out
 }
+
+// maxOffered is the most SASL mechanisms a refusal is read for.
+const maxOffered = 32
