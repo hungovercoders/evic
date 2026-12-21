@@ -4,6 +4,8 @@ What changed in each release of evic, newest first. A release's notes on GitHub 
 
 ## Unreleased
 
+## 0.1.2 - 2026-12-21
+
 ### Security
 
 - evic listening on an address that is not loopback, as the container image does, now refuses a request whose `Host` is a name a web page could own, with `403` and `forbidden`. It took any name there, so a page whose name was made to resolve to a port published on `127.0.0.1` could read what evic heard. An IP address, a name with no dot in it and one under `.local`, `.svc`, `.localhost` or `.internal` are answered as before; name any other in the new `EVIC_ALLOWED_HOSTS`.

@@ -11,7 +11,7 @@ checks that the release workflow signed those checksums.
 - uses: hungovercoders/apic/setup-apic@v0
 - uses: hungovercoders/evic/setup-evic@v0
   with:
-    version: v0.1.1 # or "latest", the default
+    version: v0.1.2 # or "latest", the default
 - run: |
     evic serve --contracts ./asyncapi --quiet &
     curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:4010/v1/health
