@@ -3,11 +3,14 @@ name: setup-evic
 # on every runner OS, so a change to the action or to the archive naming
 # cannot break `uses: hungovercoders/evic/setup-evic@v0` unnoticed.
 #
-# The action installs a *released* evic, so this runs when a release is
-# published and by hand. Once there is a first release, add the triggers
-# docs/releasing.md lists, so a pull request that touches the action is
-# checked too; before one, they would fail every such pull request.
+# The action installs a *released* evic, so the steps below may use only
+# what the latest release has.
 on:
+  pull_request:
+    paths: [setup-evic/**, install.sh, install.ps1, .github/workflows/action-test.yml]
+  push:
+    branches: [main]
+    paths: [setup-evic/**, install.sh, install.ps1, .github/workflows/action-test.yml]
   release:
     types: [published]
   workflow_dispatch:

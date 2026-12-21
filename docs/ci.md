@@ -65,8 +65,9 @@ integration job.
   the external links, then builds the documentation site, which checks
   its internal links. Cloudflare publishes it; see
   [docs-site.md](docs-site.md).
-- `action-test.yml` runs `setup-evic` on each OS when a release is
-  published.
+- `action-test.yml` runs `setup-evic` on each OS, against the latest
+  release, when `setup-evic/`, an installer or the workflow changes, and
+  when a release is published.
 - `installers.yml` runs when `install.sh` or `install.ps1` changes: it
   serves a build of the commit from a local mirror, installs from it
   with each script, then tampers with the checksum and checks that the
