@@ -397,6 +397,16 @@ func TestVersion(t *testing.T) {
 	}
 }
 
+// --version is what most people type first: it is read as `evic version`.
+func TestVersionFlag(t *testing.T) {
+	if code, stdout, _ := run(t, "--version"); code != exitOK || stdout != "evic dev\n" {
+		t.Errorf("--version: exit %d, stdout %q", code, stdout)
+	}
+	if code, stdout, _ := run(t, "--version", "--json"); code != exitOK || !strings.Contains(stdout, `"version": "dev"`) {
+		t.Errorf("--version --json: exit %d, stdout %q", code, stdout)
+	}
+}
+
 // Cobra reads the first backticked word of a flag's usage as the value's
 // name, which garbles --help.
 func TestFlagUsageHasNoBackticks(t *testing.T) {

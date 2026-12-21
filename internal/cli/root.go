@@ -93,6 +93,10 @@ func Main(args []string) int {
 
 // Run executes one command line.
 func (a *App) Run(args []string) int {
+	if len(args) > 0 && args[0] == "--version" {
+		// What most people type first; the command is `evic version`.
+		args = append([]string{"version"}, args[1:]...)
+	}
 	// A flag cobra refuses is reported before --json is read from it.
 	a.json = slices.Contains(args, "--json")
 	a.Root.SetArgs(args)
@@ -147,6 +151,7 @@ func (a *App) versionCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "version",
 		Short: "Print the version",
+		Long:  "Print the version. evic --version does the same.",
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			if a.json {
