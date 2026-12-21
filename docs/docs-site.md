@@ -148,7 +148,12 @@ heading needs the same care as renaming a flag.
   links.
 - `changelog.md` is written whole by `task docs:changelog` from
   `CHANGELOG.md`, less its heading: a line added there needs the task
-  run, and the test says so.
+  run, and the test says so. The same task moves the version the
+  examples pin (`Pins` in `scripts/changelogdocs`: the package install,
+  the verifying page and `setup-evic/README.md`) to the changelog's
+  newest dated release, so they change in the pull request that dates
+  it. An example reworded so its pin no longer matches fails the test
+  until `Pins` is reworded too.
 
 Each has a test that fails when the committed copy is stale, so `go test
 ./...` catches a forgotten run.

@@ -1,13 +1,17 @@
 // Command changelogdocs writes the site's changelog page from
 // CHANGELOG.md, so the site and the repository say the same thing and a
-// release's notes are written once. Run it with `task docs:changelog`;
-// TestChangelogPageIsCurrent fails when the page is stale.
+// release's notes are written once, and moves the version the docs pin
+// in their examples to the changelog's newest release. Run it with
+// `task docs:changelog`; TestChangelogPageIsCurrent and
+// TestPinsNameTheNewestRelease fail when either is stale.
 package main
 
 import (
 	"errors"
 	"flag"
+	"fmt"
 	"log"
+	"regexp"
 	"strings"
 
 	"github.com/hungovercoders/evic/scripts/internal/gen"
@@ -37,7 +41,12 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if err := gen.Sync(map[string]string{Page: page}, *check, "task docs:changelog"); err != nil {
+	files, err := Pinned()
+	if err != nil {
+		log.Fatal(err)
+	}
+	files[Page] = page
+	if err := gen.Sync(files, *check, "task docs:changelog"); err != nil {
 		log.Fatal(err)
 	}
 }
@@ -59,4 +68,78 @@ func render(raw string) (string, error) {
 		return "", errors.New(Source + " does not start with its heading")
 	}
 	return front + strings.TrimLeft(body, "\n"), nil
+}
+
+// A Pin is a place the docs name one release in an example: a line a
+// reader copies, which should install the release they would get
+// anyway. Text is the line as written, with {v} where the version is
+// (without its v).
+type Pin struct {
+	File string
+	Text string
+}
+
+// Pins is every such place. A pin whose text is no longer in its file
+// is an error, so a reworded example cannot quietly stop following the
+// releases: reword it here too.
+var Pins = []Pin{
+	{"website/src/content/docs/getting-started.mdx", "V={v}   # the release, without the v"},
+	{"website/src/content/docs/verifying.md", "VERSION=v{v}\n"},
+	{"website/src/content/docs/verifying.md", "cosign verify ghcr.io/hungovercoders/evic:{v} "},
+	{"website/src/content/docs/verifying.md", "evic_{v}_linux_amd64.tar.gz.sbom.json"},
+	{"setup-evic/README.md", "version: v{v} # or"},
+}
+
+// version matches what {v} stands for: a release, or a prerelease of one.
+const version = `[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.]+)?`
+
+var released = regexp.MustCompile(`(?m)^## \[?([0-9]+\.[0-9]+\.[0-9]+)\]? - [0-9]{4}-[0-9]{2}-[0-9]{2}$`)
+
+// Newest is the changelog's newest release: the first section with a
+// version and a date. A prerelease is passed over, since the installers'
+// "latest" passes over it too. It is empty before the first release.
+func Newest(changelog string) string {
+	if m := released.FindStringSubmatch(strings.ReplaceAll(changelog, "\r\n", "\n")); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+// Pinned returns each file with a pin in it, naming the newest release.
+func Pinned() (map[string]string, error) {
+	raw, err := gen.Read(Source)
+	if err != nil {
+		return nil, err
+	}
+	files := map[string]string{}
+	newest := Newest(raw)
+	for _, pin := range Pins {
+		text, ok := files[pin.File]
+		if !ok {
+			if text, err = gen.Read(pin.File); err != nil {
+				return nil, err
+			}
+		}
+		if files[pin.File], err = repin(text, pin, newest); err != nil {
+			return nil, err
+		}
+	}
+	return files, nil
+}
+
+// repin writes the version into every place in text the pin matches.
+// With no release yet, it only checks that the pin is there.
+func repin(text string, pin Pin, newest string) (string, error) {
+	before, after, ok := strings.Cut(pin.Text, "{v}")
+	if !ok {
+		return "", fmt.Errorf("the pin %q in %s has no {v}", pin.Text, pin.File)
+	}
+	re := regexp.MustCompile(regexp.QuoteMeta(before) + version + regexp.QuoteMeta(after))
+	if !re.MatchString(text) {
+		return "", fmt.Errorf("%s no longer has %q: update Pins in scripts/changelogdocs", pin.File, pin.Text)
+	}
+	if newest == "" {
+		return text, nil
+	}
+	return re.ReplaceAllLiteralString(text, before+newest+after), nil
 }

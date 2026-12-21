@@ -21,8 +21,11 @@ Merging the release pull request is the release.
 
 1. In `CHANGELOG.md`, rename `## Unreleased` to `## 0.1.0 - 2027-01-15`
    (the version and the date) and add a fresh, empty `## Unreleased` above
-   it. Run `task docs:changelog`, so the site's page follows. Open that
-   as a pull request and merge it.
+   it. Run `task docs:changelog`, so the site's page follows and the
+   examples that name a release (`V=0.1.0` in the install page, the
+   commands in the verifying page, `version:` in `setup-evic/README.md`)
+   name this one; a prerelease leaves them where they are. Open that as
+   a pull request and merge it.
 2. The push to `main` runs `release.yml`'s `tag` job. It reads the
    newest dated section (`scripts/notes.sh --latest`), and when no tag
    has that version it tags the commit that dated the section

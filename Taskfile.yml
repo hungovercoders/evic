@@ -165,7 +165,7 @@ tasks:
       - go run ./scripts/errdocs
 
   docs:changelog:
-    desc: Regenerate website/src/content/docs/changelog.md from CHANGELOG.md (a test fails when it is stale)
+    desc: Regenerate the site changelog and the version the docs pin, from CHANGELOG.md (a test fails when either is stale)
     cmds:
       - go run ./scripts/changelogdocs
 
