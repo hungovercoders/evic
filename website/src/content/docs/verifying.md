@@ -29,7 +29,7 @@ You need [cosign](https://github.com/sigstore/cosign#installation), version
 3 or later.
 
 ```sh
-VERSION=v0.1.1
+VERSION=v0.1.2
 BASE="https://github.com/hungovercoders/evic/releases/download/$VERSION"
 
 curl -fsSLO "$BASE/checksums.txt"
@@ -63,7 +63,7 @@ The image `ghcr.io/hungovercoders/evic` is signed by the same workflow,
 keyless, so the same two identity flags apply:
 
 ```sh
-cosign verify ghcr.io/hungovercoders/evic:0.1.1 \
+cosign verify ghcr.io/hungovercoders/evic:0.1.2 \
   --certificate-identity-regexp '^https://github\.com/hungovercoders/evic/\.github/workflows/release\.yml@refs/tags/' \
   --certificate-oidc-issuer 'https://token.actions.githubusercontent.com'
 ```
@@ -79,10 +79,10 @@ versions compiled into it, which is more reliable than reading the
 repository's `go.mod`: it describes the file you downloaded.
 
 ```sh
-curl -fsSLO "$BASE/evic_0.1.1_linux_amd64.tar.gz.sbom.json"
+curl -fsSLO "$BASE/evic_0.1.2_linux_amd64.tar.gz.sbom.json"
 
 # What is in it, and at which version?
-jq -r '.packages[] | "\(.name) \(.versionInfo)"' evic_0.1.1_linux_amd64.tar.gz.sbom.json | sort
+jq -r '.packages[] | "\(.name) \(.versionInfo)"' evic_0.1.2_linux_amd64.tar.gz.sbom.json | sort
 ```
 
 The module set differs by platform (cobra pulls in `mousetrap` on Windows
@@ -90,7 +90,7 @@ only), which is why the SBOM is per archive and not per release. Tools that
 read SPDX (Grype, Trivy, Dependency-Track) can scan it directly:
 
 ```sh
-grype sbom:evic_0.1.1_linux_amd64.tar.gz.sbom.json
+grype sbom:evic_0.1.2_linux_amd64.tar.gz.sbom.json
 ```
 
 ## Licences
