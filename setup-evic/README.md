@@ -2,8 +2,10 @@
 
 A GitHub Action that installs a pinned
 [evic](https://github.com/hungovercoders/evic) release, verified against
-its published `checksums.txt`, caches it in the runner's tool cache and
-adds it to `PATH`. Linux, macOS and Windows runners.
+its published `checksums.txt`, and adds it to `PATH`. Linux, macOS and
+Windows runners. With cosign on the runner (put
+`sigstore/cosign-installer` before it), on Linux and macOS it also
+checks that the release workflow signed those checksums.
 
 ```yaml
 - uses: hungovercoders/apic/setup-apic@v0

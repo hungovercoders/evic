@@ -17,6 +17,7 @@ What changed in each release of evic, newest first. A release's notes on GitHub 
 - The memory evic holds is bounded in three places it was not. The store's size limit now counts an event's `id`, `type`, `source` and what its contract said of it, not only its payload; `evic mock` no longer remembers a type it was asked for and has no contract for; and `evic ui` keeps its list to the store's size as well as to `--buffer` events.
 - `evic check`, and the `validating:` and `mock:` lines `serve`, `mock` and `demo` start with, print a contract's and a project's words with their control characters replaced, as events already were. A contract or a `.http` file from someone else could write to the terminal through them.
 - A Kafka broker's answer can no longer have evic build a list of millions from a count alone: more than 10,000 brokers is refused, and a refused login keeps a handful of the mechanisms offered.
+- `install.sh`, `install.ps1` and `setup-evic` check the cosign signature on `checksums.txt` when cosign is installed, and refuse to install when it does not verify: the checksums alone say an archive is the published one, not who published it. `install.sh` fetches from GitHub over HTTPS only. `setup-evic` refuses a `version` that is not a release tag, and no longer caches the binary, which went on `PATH` unchecked on a cache hit.
 
 ## 0.1.1 - 2026-12-21
 

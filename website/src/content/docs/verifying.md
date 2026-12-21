@@ -14,7 +14,9 @@ you trust it:
 `install.sh`, `install.ps1` and the `setup-evic` action already check the
 archive against `checksums.txt` and refuse to install on a mismatch. That
 catches a corrupted or truncated download. It does not prove who produced
-the release: for that, verify the signature.
+the release: for that, verify the signature. With cosign installed, the
+installers do that too before they install, and the action does on
+Linux and macOS.
 
 ## Verify the signature
 

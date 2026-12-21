@@ -52,9 +52,39 @@ jobs:
         env:
           WANT: ${{ inputs.version }}
         run: evic version | grep -Fx "evic ${WANT#v}"
-      # A second call for the same version comes from the cache and must
-      # still put a working binary on PATH.
+      # A second call for the same version must still put a working
+      # binary on PATH.
       - uses: ./setup-evic
         with:
           version: ${{ steps.evic.outputs.version }}
       - run: evic version
+
+  # With cosign on the runner, the action and install.sh check the
+  # signature on checksums.txt as well: here against the real release,
+  # the one place that path can be run. A version that is not one is
+  # refused before it reaches a URL or an output.
+  signed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - uses: ./setup-evic
+        with:
+          version: ${{ inputs.version || 'latest' }}
+      - run: evic version
+      - name: install.sh verifies the signature
+        env:
+          EVIC_VERSION: ${{ inputs.version }}
+        run: |
+          EVIC_INSTALL_DIR="$RUNNER_TEMP/bin" sh install.sh | tee "$RUNNER_TEMP/install.log"
+          grep -Fx "verified the signature of checksums.txt" "$RUNNER_TEMP/install.log"
+          "$RUNNER_TEMP/bin/evic" version
+      - id: bad
+        continue-on-error: true
+        uses: ./setup-evic
+        with:
+          version: v0.1.1/../../v0.1.0
+      - name: A version that is not one is refused
+        env:
+          OUTCOME: ${{ steps.bad.outcome }}
+        run: test "$OUTCOME" = failure

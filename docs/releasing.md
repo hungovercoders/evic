@@ -107,7 +107,8 @@ pins a version, `EVIC_INSTALL_DIR` chooses the directory and
 ## The action
 
 `setup-evic/` is a composite action that does what `install.sh` does on a
-runner, for all three OSes, and caches the binary. It depends on the
+runner, for all three OSes. It keeps no cache: a cached binary would go
+on `PATH` unchecked. It depends on the
 archive names and `checksums.txt` too. `action-test.yml` runs it on each
 OS on pull requests and pushes to `main` that touch `setup-evic/**`, the
 installers or the workflow, and by hand. There it installs the latest
