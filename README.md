@@ -1,7 +1,7 @@
 <p align="center"><img src="website/src/assets/logo.svg" width="72" alt=""></p>
 <h1 align="center">evic</h1>
 
-<p align="center"><strong>Catch events, ask about them over HTTP.</strong> evic listens on Amazon EventBridge and SNS, Kafka, NATS, RabbitMQ or a webhook and keeps what it heard, so a test can say "this command caused that event" with any HTTP client.</p>
+<p align="center"><strong>Catch events, ask about them over HTTP.</strong> evic listens on Amazon EventBridge and SNS, Apache Kafka, NATS, RabbitMQ or a webhook and keeps what it heard, so a test can say "this command caused that event" with any HTTP client.</p>
 
 <div align="center">
 

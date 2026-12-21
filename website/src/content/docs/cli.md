@@ -30,7 +30,7 @@ interrupted, then cleans up and exits `0`.
 | `--sns` | none | Listen on this Amazon SNS topic, by its ARN, instead of `POST /v1/ingest`. See [Listening on an SNS topic](#listening-on-an-sns-topic) |
 | `--nats` | none | Listen on this NATS server (`nats://host:port` or `tls://host:port`) instead of `POST /v1/ingest`. See [Listening on NATS](#listening-on-nats) |
 | `--subject` | every subject | A NATS subject to listen on, wildcards allowed; repeat it for more. Needs `--nats` |
-| `--kafka` | none | Read from this Kafka cluster (`host:port` or `tls://host:port`, comma-separated) instead of `POST /v1/ingest`. See [Listening on Kafka](#listening-on-kafka) |
+| `--kafka` | none | Read from this Apache Kafka cluster (`host:port` or `tls://host:port`, comma-separated) instead of `POST /v1/ingest`. See [Listening on Kafka](#listening-on-kafka) |
 | `--topic` | none | A Kafka topic to read, from where it ends when evic starts; repeat it for more. Needs `--kafka`, which needs at least one |
 | `--rabbitmq` | none | Listen on this RabbitMQ broker (`amqp://host:port/vhost` or `amqps://host:port/vhost`) instead of `POST /v1/ingest`. See [Listening on RabbitMQ](#listening-on-rabbitmq) |
 | `--exchange` | none | A RabbitMQ exchange to bind evic's own queue to; repeat it for more. Needs `--rabbitmq`, which needs at least one |

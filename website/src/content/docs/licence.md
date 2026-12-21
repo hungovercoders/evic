@@ -9,7 +9,8 @@ the container image.
 
 In short: use it, change it, ship it inside your own products, commercial or
 not. Keep the copyright notice with any substantial copy of the source, and
-understand that it comes with no warranty.
+understand that it comes with no warranty: evic is provided as is, and the
+authors are not liable for any claim or damages arising from its use.
 
 ## Third-party code
 

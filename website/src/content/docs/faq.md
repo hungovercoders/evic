@@ -121,4 +121,7 @@ credentials are static keys only. Each adapter's section in
 
 Yes. evic is open source under the
 [MIT licence](https://github.com/hungovercoders/evic/blob/main/LICENSE).
-It sends nothing anywhere: no telemetry, no update check.
+It sends nothing anywhere: no telemetry, no update check. It is
+provided as is, without warranty of any kind, and the authors are not
+liable for any damages arising from its use: see the licence for the
+full terms.

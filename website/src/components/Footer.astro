@@ -1,6 +1,7 @@
 ---
-// Starlight's footer, plus the one-line privacy statement every page
-// carries. Keep the line and privacy.md true to the site: a third-party
+// Starlight's footer, plus the one-line privacy statement and the
+// trademark notice every page carries (Kafka's trademark page asks
+// clients for the notice). Keep the line and privacy.md true to the site: a third-party
 // script, a form or an analytics snippet means updating both (see
 // docs/docs-site.md).
 import Default from '@astrojs/starlight/components/Footer.astro';
@@ -12,13 +13,23 @@ import { base } from '../../site.mjs';
 	Hosted on Cloudflare, which keeps aggregate traffic statistics. No cookies, no tracking scripts, no
 	per-request logs. <a href={base + 'privacy/'}>Privacy</a>
 </p>
+<p class="notice">
+	Apache Kafka and Kafka are registered trademarks of The Apache Software Foundation. RabbitMQ, NATS,
+	Amazon Web Services, AWS, Amazon EventBridge, Amazon SNS and Amazon SQS are trademarks of their
+	respective owners. evic is not affiliated with or endorsed by any of them.
+</p>
 
 <style>
-	.privacy {
+	.privacy,
+	.notice {
 		margin-top: 1.5rem;
 		font-size: var(--sl-text-xs);
 		text-align: center;
 		color: var(--sl-color-gray-3);
+	}
+
+	.notice {
+		margin-top: 0.5rem;
 	}
 
 	.privacy a {
