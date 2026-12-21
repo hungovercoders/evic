@@ -425,15 +425,9 @@ func (c *conn) partitions(topics []string) (map[int32]string, map[int32][]*parti
 		return nil, nil, err
 	}
 	r.int32() // throttling
-	brokers := map[int32]string{}
-	n := r.count()
-	if n > maxBrokers {
-		return nil, nil, fmt.Errorf("the broker names %d brokers, more than the %d evic will keep", n, maxBrokers)
-	}
-	for ; n > 0 && r.err == nil; n-- {
-		id, host, port := r.int32(), r.str(), r.int32()
-		r.str() // the rack
-		brokers[id] = net.JoinHostPort(host, strconv.Itoa(int(port)))
+	brokers, err := readBrokers(r)
+	if err != nil {
+		return nil, nil, err
 	}
 	r.str()   // the cluster's ID
 	r.int32() // the controller
@@ -668,6 +662,21 @@ func (a *Adapter) Close(ctx context.Context) error {
 	case <-ctx.Done():
 		return ctx.Err()
 	}
+}
+
+// readBrokers reads the brokers a metadata answer names, by id.
+func readBrokers(r *reader) (map[int32]string, error) {
+	n := r.count()
+	if n > maxBrokers {
+		return nil, fmt.Errorf("the broker names %d brokers, more than the %d evic will keep", n, maxBrokers)
+	}
+	brokers := map[int32]string{}
+	for ; n > 0 && r.err == nil; n-- {
+		id, host, port := r.int32(), r.str(), r.int32()
+		r.str() // the rack
+		brokers[id] = net.JoinHostPort(host, strconv.Itoa(int(port)))
+	}
+	return brokers, nil
 }
 
 // maxBrokers is the most brokers a cluster's metadata may name. A
