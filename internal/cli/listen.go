@@ -464,7 +464,7 @@ func (a *App) listen(l listening) error {
 	}
 	tcp, _ := ln.Addr().(*net.TCPAddr)
 	httpServer := &http.Server{
-		Handler: server.Guard(l.routes(srv.Handler()), tcp != nil && tcp.IP.IsLoopback()),
+		Handler: server.Guard(l.routes(srv.Handler()), tcp != nil && tcp.IP.IsLoopback(), allowedHosts()...),
 		// A request is read within these, however slowly it is sent, and
 		// a connection nobody is using is closed. Nothing bounds the
 		// answer: an absent window holds one for minutes.
@@ -507,4 +507,10 @@ func (a *App) listen(l listening) error {
 		err = nil
 	}
 	return err
+}
+
+// allowedHosts is the names in EVIC_ALLOWED_HOSTS, separated by commas:
+// those evic answers to besides the ones no web page could own.
+func allowedHosts() []string {
+	return strings.Split(os.Getenv("EVIC_ALLOWED_HOSTS"), ",")
 }

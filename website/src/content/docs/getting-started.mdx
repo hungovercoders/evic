@@ -114,6 +114,9 @@ The image is the binary on `scratch`, for amd64 and arm64. With no
 arguments it runs `evic serve --addr 0.0.0.0:4010`, so the `-p` decides
 who can reach it; give it a command to run another, such as
 `ghcr.io/hungovercoders/evic serve --addr 0.0.0.0:4010 --nats nats://nats:4222`.
+Ask it by IP address, `localhost` or a compose service's name; any other
+name goes in `EVIC_ALLOWED_HOSTS` first, as
+[who may ask](http-api.md#who-may-ask) explains.
 
 </TabItem>
 
