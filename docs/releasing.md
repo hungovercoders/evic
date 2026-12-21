@@ -111,6 +111,11 @@ pins a version, `EVIC_INSTALL_DIR` chooses the directory and
 runner, for all three OSes, and caches the binary. It depends on the
 archive names and `checksums.txt` too. `action-test.yml` runs it on each
 OS on pull requests and pushes to `main` that touch `setup-evic/**`, the
-installers or the workflow, when a release is published, and by hand. It
-installs the latest release, so its steps may use only what that release
-has.
+installers or the workflow, and by hand. There it installs the latest
+release, so its steps may use only what that release has. `release.yml`
+also calls it as its `setup-evic` job once a release is out, with the
+tag, and checks that the version installed is that one. (A `release`
+trigger would never fire: the release is made with `GITHUB_TOKEN`, which
+starts no workflows.) A failure there marks the release run red with the
+release already published: fix the action and run `action-test.yml` by
+hand.

@@ -5,14 +5,22 @@ name: setup-evic
 #
 # The action installs a *released* evic, so the steps below may use only
 # what the latest release has.
+#
+# release.yml calls this once a release is out, with the tag it published.
+# A `release: published` trigger would not do: the release is created with
+# GITHUB_TOKEN, and GitHub starts no workflow for what that token does.
 on:
   pull_request:
     paths: [setup-evic/**, install.sh, install.ps1, .github/workflows/action-test.yml]
   push:
     branches: [main]
     paths: [setup-evic/**, install.sh, install.ps1, .github/workflows/action-test.yml]
-  release:
-    types: [published]
+  workflow_call:
+    inputs:
+      version:
+        description: Release tag to install, such as v0.1.1. Empty for "latest".
+        type: string
+        default: ""
   workflow_dispatch:
 
 permissions:
@@ -28,11 +36,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: evic
         uses: ./setup-evic
+        with:
+          version: ${{ inputs.version || 'latest' }}
       - shell: bash
         run: |
           test -n "${{ steps.evic.outputs.version }}"
           test -d "${{ steps.evic.outputs.path }}"
           evic version --json
+      # After a release, what was installed is that release.
+      - if: inputs.version != ''
+        shell: bash
+        env:
+          WANT: ${{ inputs.version }}
+        run: evic version | grep -Fx "evic ${WANT#v}"
       # A second call for the same version comes from the cache and must
       # still put a working binary on PATH.
       - uses: ./setup-evic
