@@ -396,7 +396,7 @@ func (c *conn) greet(secure bool) error {
 		return problem(code)
 	}
 	offered := map[int16][2]int16{}
-	for n := r.count(); n > 0; n-- {
+	for n := r.count(); n > 0 && r.err == nil; n-- {
 		api := r.int16()
 		offered[api] = [2]int16{r.int16(), r.int16()}
 	}
@@ -426,7 +426,11 @@ func (c *conn) partitions(topics []string) (map[int32]string, map[int32][]*parti
 	}
 	r.int32() // throttling
 	brokers := map[int32]string{}
-	for n := r.count(); n > 0; n-- {
+	n := r.count()
+	if n > maxBrokers {
+		return nil, nil, fmt.Errorf("the broker names %d brokers, more than the %d evic will keep", n, maxBrokers)
+	}
+	for ; n > 0 && r.err == nil; n-- {
 		id, host, port := r.int32(), r.str(), r.int32()
 		r.str() // the rack
 		brokers[id] = net.JoinHostPort(host, strconv.Itoa(int(port)))
@@ -665,3 +669,7 @@ func (a *Adapter) Close(ctx context.Context) error {
 		return ctx.Err()
 	}
 }
+
+// maxBrokers is the most brokers a cluster's metadata may name. A
+// count is all a hostile answer needs to have a map built of millions.
+const maxBrokers = 10_000
