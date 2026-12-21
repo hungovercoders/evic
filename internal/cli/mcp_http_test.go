@@ -71,6 +71,11 @@ func ask(t *testing.T, endpoint, body string, header ...string) (int, string) {
 func TestMCPOverHTTP(t *testing.T) {
 	evic, _, _, _ := start(t, "serve", "--quiet")
 	send(t, http.MethodPost, evic+"/v1/ingest", `{"specversion":"1.0","id":"e-1","type":"PaymentSettled","source":"t","data":{"paymentId":"p-1"}}`)
+	// An ingested event is queryable a moment later, not at once.
+	eventually(t, "the event is held", func() bool {
+		_, body := send(t, http.MethodGet, evic+"/v1/events?type=PaymentSettled", "")
+		return strings.Contains(body, "e-1")
+	})
 
 	endpoint, stdout, wait := startMCP(t, "--url", evic)
 	if !strings.Contains(stdout.String(), "listening on "+endpoint+", for this machine only") {
