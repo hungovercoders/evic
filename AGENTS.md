@@ -41,7 +41,7 @@ them), and the AsyncAPI reader is a hand-written walker, not a library.
 - `task race`, `task cover`, `task vuln`: the race detector, `coverage.out` with a per-package summary, govulncheck
 - `task check`: most of what CI runs — lint, test, race and licences
 - `task ss:hygiene:test`: the slopstopper hygiene suite, which the pre-push hook runs once `git config core.hooksPath .githooks` is set; `task --list` shows every `ss:*` check
-- Generated files each have a task and a test that fails when they are stale: `task docs:cli` (the last section of the site's `cli.md`), `task docs:errors` (the site's `errors.md`), `task docs:changelog` (the site's `changelog.md` and the version the docs' examples pin, after any edit to `CHANGELOG.md`), `task schemas`, `task skill` (the skill's cheat sheet)
+- Generated files each have a task and a test that fails when they are stale: `task docs:cli` (the last section of the site's `cli.md`), `task docs:errors` (the site's `errors.md`), `task docs:changelog` (the site's `changelog.md`, after any edit to `CHANGELOG.md`), `task schemas`, `task skill` (the skill's cheat sheet)
 - `task example:init`: rewrites `examples/payments/events.http` from `evic init --apic`; a test fails when it is stale
 
 ## Conventions
