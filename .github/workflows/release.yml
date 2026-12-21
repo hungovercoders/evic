@@ -197,6 +197,15 @@ jobs:
           git tag -f "$major" "$GITHUB_SHA"
           git push -f origin "refs/tags/$major"
 
+  # The release is out: install it with setup-evic on each runner OS, as a
+  # user's workflow will. A job of its own, so a failure here marks the run
+  # without undoing a release that has already been published.
+  setup-evic:
+    needs: goreleaser
+    uses: ./.github/workflows/action-test.yml
+    with:
+      version: ${{ github.ref_name }}
+
   # The MCP registry (registry.modelcontextprotocol.io) lists the server the
   # image provides as io.github.hungovercoders/evic, so an MCP client that
   # installs servers from a catalogue finds evic there. server.json at the
