@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hungovercoders/evic/internal/contracts"
 	"github.com/hungovercoders/evic/internal/envelope"
 	"github.com/hungovercoders/evic/internal/filter"
 )
@@ -263,6 +264,24 @@ func TestTheStoreKeepsToASize(t *testing.T) {
 	got, _, _, _ := one.Find(Query{})
 	if len(got) != 1 || got[0].ID != rec.ID {
 		t.Errorf("held %d events", len(got))
+	}
+}
+
+// An event's size is all of it: one with a long type and no payload
+// counts for what it holds.
+func TestTheSizeCountsTheEnvelopeAndTheProblems(t *testing.T) {
+	s := New(1000)
+	s.limit = 1 << 20
+	long := strings.Repeat("t", 100_000)
+	for range 40 {
+		s.Add(envelope.Event{Type: long, Source: long, Data: json.RawMessage("null")}, nil,
+			[]contracts.Problem{{Path: long, Message: long}})
+	}
+	if n := s.Len(); n < 1 || n > 3 {
+		t.Errorf("%d events of 400 kB held in a megabyte", n)
+	}
+	if rec := s.Add(envelope.Event{ID: "abc", Type: "T", Data: json.RawMessage("null")}, nil, nil); rec.Cost() < 4 {
+		t.Errorf("an event costs %d", rec.Cost())
 	}
 }
 

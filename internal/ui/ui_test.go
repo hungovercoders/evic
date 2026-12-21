@@ -311,3 +311,26 @@ func TestAnEventsTextCannotDriveTheTerminal(t *testing.T) {
 		t.Errorf("the frame is %d lines, want 24", got)
 	}
 }
+
+// The rows are a second copy of what the store holds, so they keep to
+// its size as well as to a count; the newest event always stays.
+func TestTheRowsKeepToASize(t *testing.T) {
+	st := store.New(1000)
+	big := json.RawMessage("[" + strings.Repeat("0,", 5_000) + "0]")
+	m := New(Info{})
+	m.budget = 1 << 20
+	for range 40 {
+		m.Update(Heard{st.Add(envelope.Event{Type: "Big", Data: big}, nil, nil)})
+	}
+	if m.held > m.budget || m.held != weight(m.rows) {
+		t.Errorf("the rows hold %d bytes of %d, and weigh %d", m.held, m.budget, weight(m.rows))
+	}
+	if n := len(m.rows); n < 1 || n >= 40 {
+		t.Errorf("%d rows held", n)
+	}
+	m.budget = 1
+	m.Update(Heard{st.Add(envelope.Event{ID: "last", Type: "Big", Data: big}, nil, nil)})
+	if len(m.rows) != 1 || m.rows[0].rec.ID != "last" {
+		t.Errorf("%d rows held", len(m.rows))
+	}
+}

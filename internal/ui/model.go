@@ -69,6 +69,8 @@ const (
 type Model struct {
 	info          Info
 	rows          []row
+	held          int   // what the rows' records cost to hold
+	budget        int   // the most held may be: store.MaxBytes, but for a test
 	shown         []int // the rows the filter lets through, as indices
 	cursor        int   // into shown
 	top           int   // the first of shown on screen
@@ -93,7 +95,7 @@ func New(info Info) *Model {
 	if info.Limit < 1 {
 		info.Limit = 1000
 	}
-	return &Model{info: info, follow: true, width: 80, height: 24}
+	return &Model{info: info, budget: store.MaxBytes, follow: true, width: 80, height: 24}
 }
 
 // Update takes one message and reports whether the UI should end.
@@ -134,8 +136,16 @@ func (m *Model) add(rec store.Record) {
 	selected := m.selected()
 	m.rows = append(m.rows, row{rec: rec, n: m.heard,
 		subject: filter.Subject{ID: rec.ID, Type: rec.Type, Source: rec.Source, Time: rec.Time, Data: data}})
-	if len(m.rows) > m.info.Limit {
-		m.rows = m.rows[len(m.rows)-m.info.Limit:]
+	m.held += rec.Cost()
+	// The oldest go once there are too many, or once they weigh more
+	// than the store itself would keep; the newest always stays.
+	drop := max(len(m.rows)-m.info.Limit, 0)
+	for drop < len(m.rows)-1 && m.held-weight(m.rows[:drop]) > m.budget {
+		drop++
+	}
+	if drop > 0 {
+		m.held -= weight(m.rows[:drop])
+		m.rows = append(m.rows[:0:0], m.rows[drop:]...)
 	}
 	m.refilter(selected)
 }
@@ -283,4 +293,13 @@ func (m *Model) move(k Key) {
 	if m.cursor != before {
 		m.detailTop = 0
 	}
+}
+
+// weight is what the rows' records cost to hold.
+func weight(rows []row) int {
+	total := 0
+	for _, r := range rows {
+		total += r.rec.Cost()
+	}
+	return total
 }
