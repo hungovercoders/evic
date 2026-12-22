@@ -1,7 +1,8 @@
-// Package contracts reads AsyncAPI 3 documents and checks an event's
-// payload against the schema of the message named after its type. The
-// reader is a hand-written walker over the parts evic needs (messages,
-// their payloads and local $refs), not an AsyncAPI library.
+// Package contracts reads AsyncAPI 3 documents and checks an event
+// against the schema of its message: the one named after its type, or
+// the one whose payload describes a CloudEvent of that type. The reader
+// is a hand-written walker over the parts evic needs (messages, their
+// payloads and $refs), not an AsyncAPI library.
 package contracts
 
 import (
@@ -12,7 +13,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/google/jsonschema-go/jsonschema"
@@ -29,17 +29,36 @@ type Problem struct {
 // Set is the message schemas found in a contracts directory, by event
 // type. A nil Set validates nothing.
 type Set struct {
-	schemas map[string]*jsonschema.Resolved
-	origin  map[string]string // event type -> where its message is defined
-	// What Example builds a payload from: each message's schema as it
+	entries map[string]*entry
+	files   *files // where a $ref to another file is read from
+}
+
+// entry is what the set holds for one event type.
+type entry struct {
+	// schema is what an event of the type is held to: its data, or for
+	// a CloudEvent entry the whole CloudEvent.
+	schema *jsonschema.Resolved
+	origin string // where its message is defined
+	// What Example builds a payload from: the message's schema as it
 	// was compiled, and the payloads of the examples it gives.
-	raw      map[string]map[string]any
-	examples map[string][]any
+	raw      map[string]any
+	examples []any
+	// cloudEvent marks an entry found by the type its payload fixes,
+	// whose payload describes the CloudEvent and not only its data.
+	// data is then the schema of the data property, for an event that
+	// came with no envelope to hold to the rest; nil when the payload
+	// says nothing of data.
+	cloudEvent bool
+	data       *jsonschema.Resolved
+	// fixes is the CloudEvent type the payload fixes, on the entry
+	// under the message's name; listed says that name is one of
+	// Types, which it is not once the message is listed by that type.
+	fixes  string
+	listed bool
 }
 
 func newSet() *Set {
-	return &Set{schemas: map[string]*jsonschema.Resolved{}, origin: map[string]string{},
-		raw: map[string]map[string]any{}, examples: map[string][]any{}}
+	return &Set{entries: map[string]*entry{}}
 }
 
 // Load reads every AsyncAPI 3 document (.yaml, .yml or .json) under dir.
@@ -47,6 +66,7 @@ func newSet() *Set {
 // no message with a payload is an error, since nothing would be checked.
 func Load(dir string) (*Set, error) {
 	set := newSet()
+	set.files = newFiles(dir)
 	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
@@ -60,20 +80,25 @@ func Load(dir string) (*Set, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(set.schemas) == 0 {
+	if len(set.entries) == 0 {
 		return nil, fmt.Errorf("%s holds no AsyncAPI 3 message with a payload", dir)
 	}
+	set.byType(nil)
 	return set, nil
 }
 
-// Types lists the event types the set can validate, sorted.
+// Types lists the event types the set can validate, sorted. A message
+// whose payload fixes a CloudEvent type is listed by that type, not by
+// its name.
 func (s *Set) Types() []string {
 	if s == nil {
 		return nil
 	}
-	types := make([]string, 0, len(s.schemas))
-	for t := range s.schemas {
-		types = append(types, t)
+	types := make([]string, 0, len(s.entries))
+	for t, e := range s.entries {
+		if e.listed {
+			types = append(types, t)
+		}
 	}
 	sort.Strings(types)
 	return types
@@ -82,22 +107,41 @@ func (s *Set) Types() []string {
 // Validate checks a payload against the contract for its event type. It
 // returns nil when no contract covers the type.
 func (s *Set) Validate(eventType string, data json.RawMessage) (*bool, []Problem) {
+	return s.ValidateEvent(eventType, data, nil)
+}
+
+// ValidateEvent checks an event against the contract for its type: its
+// data, and for a message whose payload describes a CloudEvent, the
+// CloudEvent it came as, when it came as one (nil otherwise). It returns
+// nil when no contract covers the type.
+func (s *Set) ValidateEvent(eventType string, data, cloudEvent json.RawMessage) (*bool, []Problem) {
 	if s == nil {
 		return nil, nil
 	}
-	schema, ok := s.schemas[eventType]
+	e, ok := s.entries[eventType]
 	if !ok {
 		return nil, nil
 	}
+	schema, subject, root := e.schema, data, "data"
+	if e.cloudEvent {
+		if cloudEvent != nil {
+			subject, root = cloudEvent, ""
+		} else {
+			schema = e.data
+		}
+	}
 	valid := true
 	var instance any
-	if err := json.Unmarshal(data, &instance); err != nil {
+	if err := json.Unmarshal(subject, &instance); err != nil {
 		valid = false
 		return &valid, []Problem{{Path: "data", Message: "the payload is not JSON"}}
 	}
+	if schema == nil {
+		return &valid, nil // a CloudEvent whose contract says nothing of its data
+	}
 	if err := schema.Validate(instance); err != nil {
 		valid = false
-		return &valid, []Problem{problem(err.Error())}
+		return &valid, []Problem{problem(root, err.Error())}
 	}
 	return &valid, nil
 }
@@ -109,9 +153,10 @@ func Parse(name string, raw []byte) (*Set, error) {
 	if err := set.add(name, raw, nil); err != nil {
 		return nil, err
 	}
-	if len(set.schemas) == 0 {
+	if len(set.entries) == 0 {
 		return nil, fmt.Errorf("%s holds no AsyncAPI 3 message with a payload", name)
 	}
+	set.byType(nil)
 	return set, nil
 }
 
@@ -126,11 +171,16 @@ func (s *Set) load(path string) error {
 // add reads one document's messages into the set. With no linter the
 // first thing wrong is returned as an error, which is what serving wants;
 // with one, each is noted and the reading goes on.
+//
+// A contracts directory holds other things too: an OpenAPI document, a
+// data contract, a list of fixtures. A file that is YAML or JSON and
+// not an AsyncAPI document is passed over.
 func (s *Set) add(path string, raw []byte, lint *linter) error {
-	var doc map[string]any
-	if err := yaml.Unmarshal(raw, &doc); err != nil {
+	var parsed any
+	if err := yaml.Unmarshal(raw, &parsed); err != nil {
 		return lint.note(path, "", RuleUnreadable, err.Error(), fmt.Errorf("%s: %w", path, err))
 	}
+	doc, _ := parsed.(map[string]any)
 	version, ok := doc["asyncapi"]
 	if !ok {
 		return nil
@@ -140,8 +190,9 @@ func (s *Set) add(path string, raw []byte, lint *linter) error {
 		return lint.note(path, "/asyncapi", RuleVersion, text, fmt.Errorf("%s: %s", path, text))
 	}
 	lint.document(path, raw)
+	src := &file{path: path, doc: doc}
 	for _, m := range messages(doc) {
-		if err := s.message(path, doc, m, lint); err != nil {
+		if err := s.message(src, m, lint); err != nil {
 			return err
 		}
 	}
@@ -149,42 +200,62 @@ func (s *Set) add(path string, raw []byte, lint *linter) error {
 }
 
 // message reads one message of a document into the set.
-func (s *Set) message(path string, doc map[string]any, m found, lint *linter) error {
-	msg, ref, err := deref(doc, m.node)
+func (s *Set) message(src *file, m found, lint *linter) error {
+	path := src.path
+	msg, at, ref, err := s.files.deref(src, m.node)
 	if err != nil {
 		return lint.note(path, m.where, RuleRef, err.Error(), fmt.Errorf("%s: %s: %w", path, m.where, err))
 	}
-	name, at := m.key, m.where
+	name, where := m.key, m.where
 	if ref != "" {
-		name, at = ref[strings.LastIndex(ref, "/")+1:], ref[1:]
+		name, where = refName(ref), m.where
+		if at == src {
+			where = ref[1:]
+		}
 	}
 	if n, _ := msg["name"].(string); n != "" {
 		name = n
 	}
 	payload, ok := msg["payload"]
 	if !ok {
-		lint.unchecked(path, at, name)
+		lint.unchecked(path, where, name)
 		return nil
 	}
 	origin := path + "#" + m.where
 	if ref != "" {
-		origin = path + ref
+		origin = at.path + ref[strings.Index(ref, "#"):]
 	}
-	if prev, seen := s.origin[name]; seen {
-		if prev == origin {
+	if prev, seen := s.entries[name]; seen {
+		if prev.origin == origin {
 			return nil
 		}
-		text := fmt.Sprintf("message %q is defined twice: %s and %s", name, prev, origin)
-		return lint.note(path, at, RuleDuplicate, text, errors.New(text))
+		text := fmt.Sprintf("message %q is defined twice: %s and %s", name, prev.origin, origin)
+		return lint.note(path, where, RuleDuplicate, text, errors.New(text))
 	}
-	schema, compiled, err := compile(doc, payload)
+	schema, compiled, err := s.files.compile(at, payload)
 	if err != nil {
-		return lint.note(path, at, RuleSchema, fmt.Sprintf("message %q: %v", name, err), fmt.Errorf("%s: message %q: %w", path, name, err))
+		return lint.note(path, where, RuleSchema, fmt.Sprintf("message %q: %v", name, err), fmt.Errorf("%s: message %q: %w", path, name, err))
 	}
-	s.schemas[name], s.origin[name] = schema, origin
-	s.raw[name], s.examples[name] = compiled, payloads(msg["examples"])
-	lint.examples(s, path, at, name)
+	e := &entry{schema: schema, origin: origin, raw: compiled, examples: payloads(msg["examples"]), listed: true}
+	contentType, _ := msg["contentType"].(string)
+	if contentType == "" {
+		contentType, _ = src.doc["defaultContentType"].(string)
+	}
+	e.fixes = cloudEventType(compiled, contentType)
+	s.entries[name] = e
+	lint.examples(s, path, where, name)
 	return nil
+}
+
+// refName is the name a reference gives what it points at: the last
+// step of its pointer, or the file's name when it has none.
+func refName(ref string) string {
+	file, pointer, _ := strings.Cut(ref, "#")
+	if i := strings.LastIndex(pointer, "/"); i >= 0 && pointer[i+1:] != "" {
+		return pointer[i+1:]
+	}
+	base := filepath.Base(filepath.FromSlash(file))
+	return strings.TrimSuffix(base, filepath.Ext(base))
 }
 
 type found struct {
@@ -224,144 +295,14 @@ func sortedKeys(m map[string]any) []string {
 	return keys
 }
 
-// deref follows a node's $ref, if it has one, and reports the pointer it
-// ended at.
-func deref(doc map[string]any, node any) (map[string]any, string, error) {
-	ref := ""
-	for range 16 {
-		obj, ok := node.(map[string]any)
-		if !ok {
-			return nil, "", fmt.Errorf("expected an object")
-		}
-		next, isRef := obj["$ref"].(string)
-		if !isRef {
-			return obj, ref, nil
-		}
-		target, err := lookup(doc, next)
-		if err != nil {
-			return nil, "", err
-		}
-		node, ref = target, next
-	}
-	return nil, "", fmt.Errorf("$ref %s goes round in a circle", ref)
-}
-
-// lookup resolves a JSON pointer within the document.
-func lookup(doc map[string]any, ref string) (any, error) {
-	if !strings.HasPrefix(ref, "#/") {
-		return nil, fmt.Errorf("$ref %q: only references within the document (#/...) are supported", ref)
-	}
-	var node any = doc
-	for _, part := range strings.Split(ref[2:], "/") {
-		part = strings.NewReplacer("~1", "/", "~0", "~").Replace(part)
-		obj, ok := node.(map[string]any)
-		if !ok {
-			return nil, fmt.Errorf("$ref %q points at nothing", ref)
-		}
-		if node, ok = obj[part]; !ok {
-			return nil, fmt.Errorf("$ref %q points at nothing", ref)
-		}
-	}
-	return node, nil
-}
-
-// compile turns a message payload into a self-contained JSON Schema: each
-// schema it references elsewhere in the document is copied under $defs.
-func compile(doc map[string]any, payload any) (*jsonschema.Resolved, map[string]any, error) {
-	if multi, ok := payload.(map[string]any); ok {
-		if format, has := multi["schemaFormat"].(string); has {
-			if !strings.Contains(format, "asyncapi") && !strings.Contains(format, "schema+json") && !strings.Contains(format, "schema+yaml") {
-				return nil, nil, fmt.Errorf("schemaFormat %q is not supported: evic validates JSON Schema payloads", format)
-			}
-			payload = multi["schema"]
-		}
-	}
-	b := bundler{doc: doc, names: map[string]string{}, defs: map[string]any{}}
-	root, err := b.rewrite(payload)
-	if err != nil {
-		return nil, nil, err
-	}
-	top := map[string]any{"allOf": []any{root}}
-	if len(b.defs) > 0 {
-		top["$defs"] = b.defs
-	}
-	text, err := json.Marshal(top)
-	if err != nil {
-		return nil, nil, fmt.Errorf("the payload schema is not JSON-compatible: %w", err)
-	}
-	var schema jsonschema.Schema
-	if err := json.Unmarshal(text, &schema); err != nil {
-		return nil, nil, err
-	}
-	resolved, err := schema.Resolve(nil)
-	return resolved, top, err
-}
-
-type bundler struct {
-	doc   map[string]any
-	names map[string]string // pointer -> name under $defs
-	defs  map[string]any
-}
-
-func (b *bundler) rewrite(node any) (any, error) {
-	switch n := node.(type) {
-	case map[string]any:
-		if ref, ok := n["$ref"].(string); ok {
-			name, err := b.define(ref)
-			if err != nil {
-				return nil, err
-			}
-			return map[string]any{"$ref": "#/$defs/" + name}, nil
-		}
-		out := make(map[string]any, len(n))
-		for k, v := range n {
-			r, err := b.rewrite(v)
-			if err != nil {
-				return nil, err
-			}
-			out[k] = r
-		}
-		return out, nil
-	case []any:
-		out := make([]any, len(n))
-		for i, v := range n {
-			r, err := b.rewrite(v)
-			if err != nil {
-				return nil, err
-			}
-			out[i] = r
-		}
-		return out, nil
-	}
-	return node, nil
-}
-
-// define copies the schema a pointer names under $defs once, however many
-// times it is referenced, itself included.
-func (b *bundler) define(ref string) (string, error) {
-	if name, ok := b.names[ref]; ok {
-		return name, nil
-	}
-	target, err := lookup(b.doc, ref)
-	if err != nil {
-		return "", err
-	}
-	name := "d" + strconv.Itoa(len(b.names))
-	b.names[ref] = name
-	b.defs[name] = true // holds the place while a recursive schema refers to itself
-	def, err := b.rewrite(target)
-	if err != nil {
-		return "", err
-	}
-	b.defs[name] = def
-	return name, nil
-}
-
 // problem turns the validator's error, a chain of schema locations ending
 // in the rule that failed, into a path in the event and a message.
-func problem(text string) Problem {
+//
+// root is what the schema was held against: data, or nothing for a
+// whole CloudEvent, whose paths then start at its attributes.
+func problem(root, text string) Problem {
 	const lead = "validating "
-	path, prev := "data", ""
+	path, prev := root, ""
 	for strings.HasPrefix(text, lead) {
 		loc, rest, ok := strings.Cut(text[len(lead):], ": ")
 		if !ok {
@@ -372,7 +313,7 @@ func problem(text string) Problem {
 		}
 		prev, text = loc, rest
 	}
-	return Problem{Path: path, Message: text}
+	return Problem{Path: strings.TrimPrefix(path, "."), Message: text}
 }
 
 // steps converts the part of a schema pointer below its parent into path

@@ -34,7 +34,7 @@ components:
         type: object
         required: [id]
         properties:
-          id: {type: string, pattern: "^x-[0-9]+$"}
+          id: {type: array, minItems: 2, uniqueItems: true, items: {type: string, pattern: "^x-[0-9]+$"}}
     Broken:
       payload:
         type: 12

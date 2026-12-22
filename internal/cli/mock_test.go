@@ -20,7 +20,7 @@ func TestMockPublishesWhenAsked(t *testing.T) {
 	code, body := send(t, "GET", url+"/v1/mock", "")
 	wantTypes := `{"types":[{"type":"OrderPlaced","data":{"channel":"web","code":"stringxx","currency":"GBP","customer":{"contact":{"email":"someone@example.com"},"name":"string","referredBy":{"name":"string"}},"gift":true,"lines":[{"sku":"A1"},{"sku":"A1"}],"note":"string","orderId":"00000000-0000-4000-8000-000000000000","placedAt":"2026-01-01T00:00:00Z","quantity":4,"short":"str","status":"placed","total":0.5},"valid":true,"errors":[]},` +
 		`{"type":"OrderShipped","data":{"carrier":"Royal Mail","orderId":"o-1"},"valid":true,"errors":[]},` +
-		`{"type":"OrderTagged","data":{"tag":"string"},"valid":false,"errors":[{"path":"data.tag","message":"pattern: \"string\" does not match regular expression \"^t-[0-9]+$\""}]}]}`
+		`{"type":"OrderTagged","data":{"labels":["string","string"],"tag":"t-0"},"valid":false,"errors":[{"path":"data.labels","message":"uniqueItems: array items 1 and 0 are equal"}]}]}`
 	if code != 200 || strings.TrimSpace(body) != wantTypes {
 		t.Errorf("GET /v1/mock:\n got %d %s\nwant 200 %s", code, body, wantTypes)
 	}
@@ -81,7 +81,7 @@ func TestMockPublishesWhenAsked(t *testing.T) {
 	}
 	log := stderr.String()
 	for _, want := range []string{"publishes when asked", "curl -d '{\"type\":\"OrderPlaced\"}' " + url + "/v1/mock",
-		"the payload built for OrderTagged (data.tag:", "give the message an example", "OrderShipped  mock-1 · valid"} {
+		"the payload built for OrderTagged (data.labels:", "give the message an example", "OrderShipped  mock-1 · valid"} {
 		if !strings.Contains(log, want) {
 			t.Errorf("the log lacks %q:\n%s", want, log)
 		}
@@ -153,7 +153,7 @@ func TestMockPublishesInTurnAndToAConsumer(t *testing.T) {
 			t.Errorf("line %d of the log is not JSON: %s", i+1, line)
 		}
 	}
-	if !strings.Contains(stderr.String(), `{"mock":"invalid","types":["OrderTagged (data.tag:`) {
+	if !strings.Contains(stderr.String(), `{"mock":"invalid","types":["OrderTagged (data.labels:`) {
 		t.Errorf("the log does not say which payload breaks its contract: %s", stderr.String())
 	}
 }

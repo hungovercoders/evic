@@ -38,11 +38,17 @@ components:
     OrderTagged:
       payload:
         type: object
-        required: [tag]
+        required: [tag, labels]
         properties:
           tag:
             type: string
             pattern: "^t-[0-9]+$"
+          labels:
+            type: array
+            minItems: 2
+            uniqueItems: true
+            items:
+              type: string
   schemas:
     Order:
       allOf:

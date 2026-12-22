@@ -34,6 +34,7 @@ const (
 	RuleNoPayload  = "no-payload"        // a message whose events get no verdict
 	RuleExample    = "bad-example"       // an example that breaks its own schema
 	RuleBuilt      = "example-needed"    // a schema evic mock cannot build a valid payload from
+	RuleAmbiguous  = "ambiguous-type"    // a CloudEvent type that more than one message fixes
 )
 
 // Finding is one thing wrong, or probably wrong, with a file.
@@ -51,6 +52,7 @@ type Finding struct {
 // directory itself not being readable.
 func Lint(dir string) (set *Set, documents int, findings []Finding, err error) {
 	set = newSet()
+	set.files = newFiles(dir)
 	lint := &linter{seen: map[string]bool{}}
 	err = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
@@ -69,7 +71,8 @@ func Lint(dir string) (set *Set, documents int, findings []Finding, err error) {
 	if err != nil {
 		return nil, 0, nil, err
 	}
-	if len(set.schemas) == 0 && !lint.failed() {
+	set.byType(lint)
+	if len(set.entries) == 0 && !lint.failed() {
 		lint.add(Finding{File: dir, Severity: Error, Rule: RuleNoMessages,
 			Message: "no AsyncAPI 3 message with a payload: there is nothing to check an event against"})
 	}
@@ -142,7 +145,7 @@ func (l *linter) examples(s *Set, path, pointer, name string) {
 	if l == nil {
 		return
 	}
-	given := s.examples[name]
+	given := s.entries[name].examples
 	for i := range given {
 		data, _ := s.Example(name, i)
 		if valid, problems := s.Validate(name, data); valid != nil && !*valid {

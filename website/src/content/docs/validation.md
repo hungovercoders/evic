@@ -21,9 +21,9 @@ topic's name, and a RabbitMQ message its routing key.
 
 | `valid` | Means | `errors` |
 | --- | --- | --- |
-| `true` | The payload satisfies its message's schema | `[]` |
+| `true` | The event satisfies its message's schema | `[]` |
 | `false` | It does not | What broke |
-| `null` | No message is named after this type, the message has no payload, or evic was started without `--contracts` | `[]` |
+| `null` | No message covers this type, the message has no payload, or evic was started without `--contracts` | `[]` |
 
 `null` rather than `true` for an unchecked event, so `valid == true`
 cannot pass by accident; assert `valid != false` to accept unchecked
@@ -41,10 +41,85 @@ element of" (`data.lines[].sku`). `message` is the rule that failed, for a
 person to read. The validator stops at the first failure, so there is one
 entry today; treat `errors` as a list all the same.
 
-Payload schemas are JSON Schema (2020-12 or draft-07). `$ref`s within the
-document are followed; a `$ref` to another file, and a `schemaFormat`
-that is not JSON Schema (Avro, say), stop evic at start-up with a message
-naming them.
+## A message that describes the whole CloudEvent
+
+A contract may give a message the schema of the whole CloudEvent, the
+envelope's attributes and `data` together, and name the message after
+what happened rather than after the event's type:
+
+```yaml
+beer_created_v1:
+  contentType: application/cloudevents+json
+  payload:
+    allOf:
+      - $ref: ../../tools/asyncapi/cloudevent.yaml#/CloudEvent
+      - type: object
+        required: [data]
+        properties:
+          type: { const: com.example.beer.created.v1 }
+          data: { $ref: "#/components/schemas/Beer" }
+```
+
+When no message is named after an event's type, evic looks for the
+message whose payload **fixes the CloudEvent `type`** to it: a `type`
+property with a `const`, or an `enum` of one value, at the top of the
+payload or in a member of its `allOf`, through any `$ref`. Only a payload
+that describes a CloudEvent is read this way: one whose message has the
+content type `application/cloudevents+json` (its own `contentType`, or
+the document's `defaultContentType`), or whose schema requires
+`specversion`. A data schema that happens to have a `type` property
+fixes nothing.
+
+An event found this way is held to the schema as the CloudEvent it came
+as: its `data` against the `data` property, and its other attributes
+against the rest. `path` reads as it does everywhere: `data.abv` for
+something in the data, the attribute's name (`traceparent`) for an
+attribute, and an empty string for the event as a whole, which is where
+a required attribute that is missing is reported.
+
+| The event arrived as | Held to the schema |
+| --- | --- |
+| A structured CloudEvent, or one in an EventBridge `detail` | The CloudEvent as it was sent |
+| A binary-mode CloudEvent | Its `ce-` attributes, each a string as a header is, its content type as `datacontenttype`, and its body as `data` |
+| Anything else (a bare message, a plain EventBridge event) | Its payload, against the `data` property alone: there is no envelope to check |
+
+Three things follow from "only when no message is named after the type":
+
+- A message named after its type is read as it always was, its payload
+  against the event's `data`, even when that payload describes a
+  CloudEvent. Name such a message after what happened, as above, to have
+  it read as one.
+- A message is still found by its name. `beer_created_v1` as an event's
+  type gets the verdict it got before, but `evic mock`, `evic check` and
+  the start-up line list the message by the type it fixes.
+- A type that two messages fix is left unchecked (`null`), since nothing
+  says which is meant; [`evic check`](cli.md#evic-check) reports it as
+  `ambiguous-type`.
+
+## Which documents are read
+
+Payload schemas are JSON Schema (2020-12 or draft-07). A `schemaFormat`
+that is not JSON Schema (Avro, say) stops evic at start-up with a
+message naming it.
+
+A `$ref` is followed within its document (`#/components/schemas/Beer`)
+and to another file, by a path relative to the file the `$ref` is in
+(`../../tools/asyncapi/cloudevent.yaml#/CloudEvent`); what that file
+refers to is read from where it is. A message may itself be a `$ref` to
+another file. The file must be inside the git repository the contracts
+directory is in, or inside the contracts directory itself when it is in
+no repository: a contract is as often someone else's, and what it refers
+to ends up in schemas, error messages and what `evic mock` publishes. A
+`$ref` to a file outside that, to a URL, or to more than 64 files stops
+evic at start-up, naming it. Where there is no repository (a container
+image, say), point `--contracts` at a directory that holds everything
+the documents refer to.
+
+A contracts directory may hold other documents: an OpenAPI document, a
+data contract, a file of fixtures. Any `.yaml`, `.yml` or `.json` file
+that is not an AsyncAPI document is passed over without a word. A file
+with one of those extensions that is not YAML or JSON at all stops evic,
+since it cannot tell what it was meant to be.
 
 ## Checking the contracts themselves
 

@@ -20,7 +20,7 @@ contracts a change is checked against.
 | `internal/safetext` | Text from outside evic (an event's type, a broker's error) made safe to print to a terminal | nothing of evic's |
 | `internal/store` | The events held, cursors, queries and absent windows | `envelope`, `filter`, `contracts` |
 | `internal/filter` | The `where` syntax: parsing and matching | nothing of evic's |
-| `internal/contracts` | AsyncAPI 3 documents and payload validation; `Lint`, which reports every problem where `Load` stops at the first, and `Declares`, which says whether a schema has a path | nothing of evic's |
+| `internal/contracts` | AsyncAPI 3 documents, their `$ref`s to other files (`files.go`, confined to the repository), messages that describe a whole CloudEvent (`cloudevent.go`) and payload validation; `Lint`, which reports every problem where `Load` stops at the first, and `Declares`, which says whether a schema has a path | nothing of evic's |
 | `internal/envelope` | Reading a message as an event: CloudEvents, EventBridge, a bare message on a subject | `broker` |
 | `internal/broker` | `Adapter` and `Message`: the seam a bus sits behind | nothing of evic's |
 | `internal/broker/webhook` | The adapter with no bus: events delivered to `POST /v1/ingest` | `broker`, `envelope` |

@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/hungovercoders/evic/internal/broker"
@@ -23,6 +24,12 @@ type Event struct {
 	Time string
 	// Data is the payload as JSON; "null" when the event has none.
 	Data json.RawMessage
+	// CloudEvent is the CloudEvent the message was, as a JSON object:
+	// as it was sent in structured mode, and put together from its
+	// headers and its body in binary mode. Nil for a message that was
+	// not one. It is what a contract that describes the whole CloudEvent
+	// is held against, and is not kept once that is done.
+	CloudEvent json.RawMessage
 }
 
 // ErrUnknown reports a message that is neither a CloudEvent nor an
@@ -45,6 +52,7 @@ func Read(m broker.Message) (Event, error) {
 	switch {
 	case fields["specversion"] != nil:
 		ev = cloudEvent(fields)
+		ev.CloudEvent = bytes.TrimSpace(m.Body)
 	case fields["detail-type"] != nil && fields["detail"] != nil:
 		ev = eventBridge(fields)
 	case m.Attributes[broker.AttrSubject] != "":
@@ -84,6 +92,7 @@ func eventBridge(f map[string]json.RawMessage) Event {
 		return outer
 	}
 	inner := cloudEvent(detail)
+	inner.CloudEvent = f["detail"]
 	if inner.ID == "" {
 		inner.ID = outer.ID
 	}
@@ -100,15 +109,43 @@ func eventBridge(f map[string]json.RawMessage) Event {
 }
 
 func binaryCloudEvent(m broker.Message) Event {
-	return Event{ID: ce(m, "id"), Type: ce(m, "type"), Source: ce(m, "source"), Time: normaliseTime(ce(m, "time"), m.Received), Data: payload(m.Body)}
+	ev := Event{ID: ce(m, "id"), Type: ce(m, "type"), Source: ce(m, "source"), Time: normaliseTime(ce(m, "time"), m.Received), Data: payload(m.Body)}
+	ev.CloudEvent = structured(m, ev.Data)
+	return ev
+}
+
+// cePrefixes are what a binary-mode CloudEvent's attributes are carried
+// under: ce-<name> over HTTP and NATS, ce_<name> on Kafka, and
+// cloudEvents:<name> or cloudEvents_<name> over AMQP, which RabbitMQ
+// hands on as headers. Adapters lower-case header names.
+var cePrefixes = []string{"ce-", "ce_", "cloudevents:", "cloudevents_"}
+
+// structured is a binary-mode CloudEvent as the object it would be in
+// structured mode: each attribute its headers carry, as the string a
+// header is, its content type and its data.
+func structured(m broker.Message, data json.RawMessage) json.RawMessage {
+	event := map[string]any{"data": data}
+	for name, value := range m.Attributes {
+		for _, prefix := range cePrefixes {
+			if attribute, ok := strings.CutPrefix(name, prefix); ok && attribute != "" && value != "" {
+				event[attribute] = value
+			}
+		}
+	}
+	if contentType := m.Attributes["content-type"]; contentType != "" {
+		event["datacontenttype"] = contentType
+	}
+	raw, err := json.Marshal(event)
+	if err != nil {
+		return nil
+	}
+	return raw
 }
 
 // ce reads an attribute of a binary-mode CloudEvent from the headers
-// that carry it: ce-<name> over HTTP and NATS, ce_<name> on Kafka, and
-// cloudEvents:<name> or cloudEvents_<name> over AMQP, which RabbitMQ
-// hands on as headers. Adapters lower-case header names.
+// that carry it.
 func ce(m broker.Message, name string) string {
-	for _, prefix := range []string{"ce-", "ce_", "cloudevents:", "cloudevents_"} {
+	for _, prefix := range cePrefixes {
 		if v := m.Attributes[prefix+name]; v != "" {
 			return v
 		}

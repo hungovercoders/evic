@@ -30,7 +30,7 @@ func (s *Set) Knows(eventType string) bool {
 	if s == nil {
 		return false
 	}
-	_, ok := s.raw[eventType]
+	_, ok := s.entries[eventType]
 	return ok
 }
 
@@ -46,12 +46,16 @@ func (s *Set) Declares(eventType string, path []Step) (answer Answer, near []str
 	if s == nil {
 		return Open, nil
 	}
-	schema, ok := s.raw[eventType]
+	e, ok := s.entries[eventType]
 	if !ok {
 		return Open, nil
 	}
-	defs, _ := schema["$defs"].(map[string]any)
-	return reader{defs: defs}.declares(schema, path)
+	if e.cloudEvent {
+		// The payload describes the CloudEvent: a path into data starts there.
+		path = append([]Step{{Key: "data"}}, path...)
+	}
+	defs, _ := e.raw["$defs"].(map[string]any)
+	return reader{defs: defs}.declares(e.raw, path)
 }
 
 type reader struct{ defs map[string]any }

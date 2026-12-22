@@ -73,7 +73,8 @@ func (a *App) pump(ctx context.Context, adapter broker.Adapter, set *contracts.S
 				skipped(err)
 				continue
 			}
-			valid, problems := set.Validate(ev.Type, ev.Data)
+			valid, problems := set.ValidateEvent(ev.Type, ev.Data, ev.CloudEvent)
+			ev.CloudEvent = nil // held to its contract, and not kept: the store has its parts
 			heard(st.Add(ev, valid, problems))
 		}
 	}

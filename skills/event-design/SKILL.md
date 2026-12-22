@@ -146,8 +146,9 @@ one message per event whose key (or `name`) is exactly the event's
 type. Each message gets a `summary`, a JSON Schema `payload` with
 `required` and types, and an `examples` entry: `evic mock` publishes the
 example, and `evic check` fails one that breaks its own schema. Share
-schemas under `components.schemas` with `$ref`s inside the document;
-evic does not follow a `$ref` to another file. Keep the document in the
+schemas under `components.schemas` with `$ref`s, or in a file beside the
+document: evic follows a `$ref` to a file in the same repository, and
+not to a URL. Keep the document in the
 repository beside the code, and treat a diff to it as the review.
 
 ## Before you call it done

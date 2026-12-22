@@ -3,6 +3,7 @@ package contracts
 import (
 	"encoding/json"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -67,16 +68,51 @@ func TestExampleUsesTheMessagesExamples(t *testing.T) {
 	}
 }
 
-// A pattern is not followed, and Validate says so: the caller is told
-// rather than publishing something that looks like a good event.
-func TestExampleDoesNotFollowAPattern(t *testing.T) {
+// A pattern is followed where it can be written out. uniqueItems is
+// not, and Validate says so: the caller is told rather than publishing
+// something that looks like a good event.
+func TestExampleFollowsAPatternAndNotUniqueItems(t *testing.T) {
 	set := mockSet(t)
 	data, ok := set.Example("OrderTagged", 0)
-	if !ok || string(data) != `{"tag":"string"}` {
+	if !ok || string(data) != `{"labels":["string","string"],"tag":"t-0"}` {
 		t.Fatalf("got %s %v", data, ok)
 	}
-	if valid, _ := set.Validate("OrderTagged", data); valid == nil || *valid {
-		t.Error("a payload that breaks its pattern was called valid")
+	valid, problems := set.Validate("OrderTagged", data)
+	if valid == nil || *valid || len(problems) != 1 || problems[0].Path != "data.labels" {
+		t.Errorf("a payload that repeats an item where none may: %v", problems)
+	}
+}
+
+func TestMatchingWritesOutAPattern(t *testing.T) {
+	for pattern, want := range map[string]string{
+		"^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$": "aa-" + strings.Repeat("a", 32) + "-" + strings.Repeat("a", 16) + "-aa",
+		"^t-[0-9]+$":         "t-0",
+		"^(GB|FR)[0-9]{2}$":  "GB00",
+		`^\d{4}-\d{2}$`:      "0000-00",
+		`^[^/]+/v[1-9]\.x?$`: "a/v1.",
+		"colou?r":            "color",
+		"^[A-Z]{3}$":         "AAA",
+	} {
+		got, ok := matching(pattern)
+		if !ok || got != want || !regexp.MustCompile(pattern).MatchString(got) {
+			t.Errorf("matching(%q) = %q %v, want %q", pattern, got, ok, want)
+		}
+	}
+	for _, pattern := range []string{"^(?=a)a$", "^a{2000}$", `^(a)\1$`} {
+		if got, ok := matching(pattern); ok {
+			t.Errorf("matching(%q) = %q, want none", pattern, got)
+		}
+	}
+	// A string is left as it was built when the pattern cannot be met
+	// within its length, or is already met by its format.
+	for want, schema := range map[string]map[string]any{
+		"str":        {"type": "string", "pattern": "^[a-z]{5}$", "maxLength": 3},
+		"2026-01-01": {"type": "string", "format": "date", "pattern": "^[0-9-]+$"},
+		"aaaaa":      {"type": "string", "pattern": "^[a-z]{5}$"},
+	} {
+		if got := text(schema); got != want {
+			t.Errorf("text(%v) = %q, want %q", schema, got, want)
+		}
 	}
 }
 

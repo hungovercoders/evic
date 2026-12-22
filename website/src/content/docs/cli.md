@@ -596,10 +596,18 @@ Where a payload comes from:
    A `const`, `default`, `enum` or schema-level `examples` gives the
    value; a `format` gives one in that format; `minimum`, `maximum`,
    `minLength`, `maxLength` and `minItems` are kept to; the first of a
-   `oneOf` or `anyOf` is taken; an `allOf` is merged.
+   `oneOf` or `anyOf` is taken; an `allOf` is merged. A string's
+   `pattern` is met by the shortest text that matches it
+   (`^[0-9a-f]{2}-[0-9a-f]{4}$` gives `aa-aaaa`), when the pattern is one
+   that can be written out: not a lookahead or a backreference.
 
-A built payload does not follow a `pattern` or a condition (`if`, `not`,
-`dependentRequired`). `mock` checks each payload against its own
+A message whose payload [describes the whole CloudEvent](validation.md#a-message-that-describes-the-whole-cloudevent)
+is published as the CloudEvent its contract has, with the attributes the
+schema asks for beside `data`, the mock's own `id` and `time`, and
+`--source` unless the contract fixes another.
+
+A built payload does not follow `uniqueItems`, `minProperties` or a
+condition (`if`, `not`, `dependentRequired`). `mock` checks each payload against its own
 contract when it starts and names those that do not hold; they are
 published all the same, and marked `INVALID` like any event that breaks
 its contract. Give those messages an example.
@@ -685,13 +693,14 @@ the same way and goes on:
 | --- | --- | --- |
 | `unreadable` | error | A `.yaml`, `.yml` or `.json` file is not YAML or JSON |
 | `asyncapi-version` | error | A document's `asyncapi` version is not 3 |
-| `bad-ref` | error | A message's `$ref` leads nowhere, out of the document or round in a circle |
+| `bad-ref` | error | A `$ref` leads nowhere, round in a circle, or to a file [evic does not follow it to](validation.md#which-documents-are-read) |
 | `bad-schema` | error | A payload schema does not compile, or is in a `schemaFormat` evic does not validate |
 | `duplicate-message` | error | Two messages have one name, so an event's type would not say which it is |
 | `no-messages` | error | Nothing under `--contracts` has a message with a payload |
 | `bad-example` | error | One of a message's examples breaks the message's own schema |
 | `no-payload` | warning | A message has no payload: its events get no verdict |
-| `example-needed` | warning | A message gives no example and [`evic mock`](#evic-mock) cannot build a valid payload from its schema, usually because of a `pattern` |
+| `example-needed` | warning | A message gives no example and [`evic mock`](#evic-mock) cannot build a valid payload from its schema, usually because of `uniqueItems`, a condition or a `pattern` that cannot be written out |
+| `ambiguous-type` | warning | Two messages fix the same CloudEvent `type`: its events get no verdict |
 
 ### The project
 
