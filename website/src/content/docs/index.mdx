@@ -28,31 +28,10 @@ hero:
       variant: secondary
 ---
 
-import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+import { Tabs, TabItem, CardGrid, LinkCard } from '@astrojs/starlight/components';
 import { base } from '../../../site.mjs';
 
 {/* Links are built on the site's base path, which a relative link in a component would not follow. */}
-
-## Watch it catch one
-
-evic starts listening and logs each event as a service publishes it,
-one that breaks its contract included. A test asks the two questions it
-has: was it published, and did nothing go wrong? Then `evic tail` shows
-the same events arriving, one line each.
-
-![evic serve logs two delivered events, one valid and one invalid against its contract; the first is asked for over HTTP, a second question confirms no failure event turned up, and evic tail prints three events as they arrive](assets/evic-demo.svg)
-
-To see that for yourself with no bus and no service, `evic demo` starts
-evic with a made-up payments service publishing to it.
-
-## Or watch them on a screen
-
-`evic ui` is `evic serve` with a terminal UI: every event as it
-arrives, marked against its contract, and the one under the cursor
-opened beside the list. Tests run against it as they do against
-`serve`.
-
-![evic ui starts with an empty screen; three events arrive in its list, one marked as breaking its contract; a filter narrows the list to one type, another shows only the invalid event, and the cursor opens that event with its envelope, the contract error and its payload beside the list](assets/evic-ui.svg)
 
 ## An event is something a test can ask about
 
@@ -97,6 +76,88 @@ your agent can already make.
 	<LinkCard title="Works for agents" href={base + 'getting-started/#for-agents'} description="An MCP server, Agent Skills and --json on every command but ui, with a stable code on every error." />
 </CardGrid>
 
+## 30 seconds to an event
+
+<Tabs>
+<TabItem label="Homebrew">
+
+```sh
+brew install hungovercoders/tap/evic
+evic demo --ui
+```
+
+</TabItem>
+<TabItem label="Go">
+
+```sh
+go install github.com/hungovercoders/evic/cmd/evic@latest
+evic demo --ui
+```
+
+</TabItem>
+<TabItem label="Linux / macOS">
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/hungovercoders/evic/main/install.sh | sh
+evic demo --ui
+```
+
+</TabItem>
+<TabItem label="Windows">
+
+```powershell
+irm https://raw.githubusercontent.com/hungovercoders/evic/main/install.ps1 | iex
+evic demo --ui
+```
+
+</TabItem>
+</Tabs>
+
+`evic demo` starts evic with a made-up payments service publishing to
+it, so there is no bus to set up and no service to write, and `--ui`
+puts the events on the screen as they arrive. Nothing is left behind
+when you quit. [Getting started](getting-started.mdx#install) has the
+packages, the Docker image and the GitHub Action.
+
+## Watch it catch one
+
+evic starts listening and logs each event as a service publishes it,
+one that breaks its contract included. A test asks the two questions it
+has: was it published, and did nothing go wrong? Then `evic tail` shows
+the same events arriving, one line each.
+
+![evic serve logs two delivered events, one valid and one invalid against its contract; the first is asked for over HTTP, a second question confirms no failure event turned up, and evic tail prints three events as they arrive](assets/evic-demo.svg)
+
+## Or watch them on a screen
+
+`evic ui` is `evic serve` with a terminal UI: every event as it
+arrives, marked against its contract, and the one under the cursor
+opened beside the list. Tests run against it as they do against
+`serve`.
+
+![evic ui starts with an empty screen; three events arrive in its list, one marked as breaking its contract; a filter narrows the list to one type, another shows only the invalid event, and the cursor opens that event with its envelope, the contract error and its payload beside the list](assets/evic-ui.svg)
+
+## The rest, from the command line
+
+With `evic demo` running, every command here runs as written:
+
+```sh
+# terminal 1: evic, and a made-up service publishing to it
+evic demo
+
+# terminal 2: was the event published?
+curl 'http://127.0.0.1:4010/v1/events?type=PaymentSettled'
+
+# did nothing go wrong? watch for three seconds
+curl 'http://127.0.0.1:4010/v1/events?type=PaymentFailed&absent=3s'
+
+# which events broke their contract?
+curl -s http://127.0.0.1:4010/v1/events | jq '.events[] | select(.valid == false)'
+
+# hand the same questions to an agent as tools
+claude mcp add evic -- evic mcp
+```
+
 ## Works with apic
 
 [apic](https://apic.sh/) runs `.http` request files and Gherkin features
@@ -132,3 +193,9 @@ has the steps.
 	<LinkCard title="For agents and scripts" href={base + 'agents/'} description="Exit codes, --json on every command but ui, the MCP server and the skill." />
 	<LinkCard title="Cheat sheet" href={base + 'cheatsheet/'} description="evic on one page, for people and for agents." />
 </CardGrid>
+
+:::note[Reading this as an agent?]
+[llms.txt](https://evic.sh/llms.txt) maps every page with a summary, and
+[llms-full.txt](https://evic.sh/llms-full.txt) is the whole site as one
+Markdown document. [For agents and scripts](agents.md) is the contract.
+:::
