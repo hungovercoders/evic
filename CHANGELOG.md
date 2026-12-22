@@ -4,6 +4,8 @@ What changed in each release of evic, newest first. A release's notes on GitHub 
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-22
+
 ### Added
 
 - A contract that describes whole CloudEvents is read as it stands. A message whose payload describes a CloudEvent (its schema requires `specversion`, or its content type is `application/cloudevents+json` and the schema declares `specversion` or fixes `type`) is found by the `type` it fixes with a `const`, or an `enum` of one, as well as by its name, so it can be named after what happened (`beer_created_v1`). Its events are held to the schema as CloudEvents: `data` against the `data` property, with paths still reading `data.…`, and the envelope's attributes against the rest. `evic mock` publishes such a message as the CloudEvent its contract has, and `evic check` holds conditions to its data.
