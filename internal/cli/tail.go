@@ -27,8 +27,9 @@ bus, as serve --bus does; given --sns it subscribes a queue to that SNS
 topic, as serve --sns does; given --nats it subscribes on that NATS server, as
 serve --nats does; given --kafka it reads that cluster's topics, as serve
 --kafka does; given --rabbitmq it binds a queue to that broker's exchanges,
-as serve --rabbitmq does; given none of them it listens for deliveries to
-POST /v1/ingest. Nothing is kept and there is no /v1/events to ask. It runs
+as serve --rabbitmq does; given --cloudflare-queue it pulls that Cloudflare
+Queue, as serve --cloudflare-queue does, taking what it hears off the queue;
+given none of them it listens for deliveries to POST /v1/ingest. Nothing is kept and there is no /v1/events to ask. It runs
 until interrupted, and its output is the same with or without --json.`,
 		Example: `  evic tail
   evic tail payments
@@ -36,6 +37,7 @@ until interrupted, and its output is the same with or without --json.`,
   evic tail --nats nats://localhost:4222 --subject 'payments.>'
   evic tail --kafka localhost:9092 --topic payments
   evic tail --rabbitmq amqp://localhost --exchange payments
+  evic tail --cloudflare-queue payments-evic
   evic tail payments --contracts ./asyncapi | jq 'select(.valid == false)'`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -79,6 +81,7 @@ until interrupted, and its output is the same with or without --json.`,
 	cmd.Flags().StringVar(&from.rabbit, "rabbitmq", "", "listen on this RabbitMQ broker (amqp://host:port/vhost or amqps://host:port/vhost) instead of a bus or POST /v1/ingest")
 	cmd.Flags().StringArrayVar(&from.exchange, "exchange", nil, "RabbitMQ exchange to bind a queue of evic's own to; repeat for more (with --rabbitmq)")
 	cmd.Flags().StringArrayVar(&from.keys, "routing-key", nil, "binding key for each exchange, * and # allowed; repeat for more (with --rabbitmq; default #, every message on a topic exchange)")
+	cmd.Flags().StringVar(&from.cfqueue, "cloudflare-queue", "", "listen on this Cloudflare Queue, by name or ID, instead of for deliveries; it must be set up for HTTP pull, and evic takes what it hears off the queue (needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN)")
 	cmd.Flags().DurationVar(&reconnect, "reconnect", 0, "keep trying this long to listen again when the connection to NATS, Kafka or RabbitMQ ends, such as 30s; the default is to stop with E203")
 	cmd.Flags().StringVar(&addr, "addr", DefaultAddr, "address to listen on (port 0 picks a free one)")
 	cmd.Flags().StringVar(&contractsDir, "contracts", "", "directory of AsyncAPI 3 documents to validate payloads against")

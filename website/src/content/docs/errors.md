@@ -38,6 +38,7 @@ and are listed with [the API](http-api.md#errors).
 | [E109](#e109) | 2 | not a terminal |
 | [E110](#e110) | 2 | RabbitMQ broker or exchange cannot be used |
 | [E111](#e111) | 2 | SNS topic cannot be used |
+| [E113](#e113) | 2 | Cloudflare queue cannot be used |
 | [E200](#e200) | 1 | failed |
 | [E201](#e201) | 1 | AWS settings are incomplete |
 | [E202](#e202) | 1 | could not start listening |
@@ -150,6 +151,14 @@ The command line could not be read: an unknown command or flag, a flag given a v
 
 *What to do:* Give --sns a topic's ARN, such as arn:aws:sns:eu-west-2:123456789012:orders, and no other bus with it.
 
+## E113
+
+**Cloudflare queue cannot be used.** Exit 2.
+
+`--cloudflare-queue` is not a queue's name or ID, `CLOUDFLARE_ACCOUNT_ID` or `CLOUDFLARE_API_TOKEN` is not set or is not what its name says, `CLOUDFLARE_API_BASE_URL` is not an address or would send the token unencrypted to another machine, or the flag was given together with a bus, `--sns`, `--nats`, `--kafka` or `--rabbitmq`, or with a flag that chooses on one of them. Nothing has been asked of Cloudflare when this is reported; a queue that does not exist, a token Cloudflare refuses or a queue that is not set up to be pulled is [E202](#e202).
+
+*What to do:* Give --cloudflare-queue a queue's name, set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN, and give no other bus with it.
+
 ## E200
 
 **Failed.** Exit 1.
@@ -170,7 +179,7 @@ evic could not do what was asked, without a more specific code. It should be rar
 
 **Could not start listening.** Exit 1.
 
-The adapter could not be opened. With `--nats` that is the server not answering at that address, refusing evic's credentials or its subscription, or not offering the TLS that `tls://` asks for; the message carries the server's own words. With `--kafka` that is no broker answering, a broker refusing the username and password, a topic that does not exist or may not be read, or a partition without a leader. With `--rabbitmq` that is the broker not answering, refusing the username and password or the virtual host, or having no such exchange; the message carries the broker's own words. With `--bus` that is AWS refusing a call (the bus does not exist in this account and region, the credentials are wrong or lack a permission, the event pattern is not one EventBridge accepts), the endpoint not answering, or the rule not delivering a probe event to its queue within a minute. With `--sns` that is AWS refusing a call: the topic does not exist, or the credentials may not subscribe to it or create a queue. The message carries AWS's own error code. evic removes what it created before it reports this; if that failed too, the message says so and names what to look for.
+The adapter could not be opened. With `--nats` that is the server not answering at that address, refusing evic's credentials or its subscription, or not offering the TLS that `tls://` asks for; the message carries the server's own words. With `--kafka` that is no broker answering, a broker refusing the username and password, a topic that does not exist or may not be read, or a partition without a leader. With `--rabbitmq` that is the broker not answering, refusing the username and password or the virtual host, or having no such exchange; the message carries the broker's own words. With `--cloudflare-queue` that is the account having no such queue, Cloudflare refusing the token, which needs Queues read and write, or the queue not being one to pull: a Worker consumes it, or it has no pull consumer (`wrangler queues consumer http add` gives it one). With `--bus` that is AWS refusing a call (the bus does not exist in this account and region, the credentials are wrong or lack a permission, the event pattern is not one EventBridge accepts), the endpoint not answering, or the rule not delivering a probe event to its queue within a minute. With `--sns` that is AWS refusing a call: the topic does not exist, or the credentials may not subscribe to it or create a queue. The message carries AWS's own error code. evic removes what it created before it reports this; if that failed too, the message says so and names what to look for.
 
 *What to do:* Check the bus's name and region, or the server's address and the topic or exchange, and the credentials and permissions the message names; evic has removed what it created.
 
@@ -178,7 +187,7 @@ The adapter could not be opened. With `--nats` that is the server not answering 
 
 **Stopped listening.** Exit 1.
 
-evic was listening and had to stop. With `--nats` the connection to the server ended: evic does not reconnect unless asked, because events published while it was away would be missing without a word. With `--kafka` a broker's connection ended, a partition's leader moved, or a message is compressed with zstd, which evic does not read. With `--rabbitmq` the connection ended, the broker closed it, or evic's queue was deleted, which goes with the connection. With `--reconnect` evic listens again and records what it missed, and this is reported only when the bus did not come back in the time the flag gives: see [reconnecting](cli.md#reconnecting). With `--bus` or `--sns`, three polls of the queue in a row failed, the queue was deleted underneath it, or a message could not be deleted. evic removes what it created on the way out. Events published while it was not listening were not caught.
+evic was listening and had to stop. With `--nats` the connection to the server ended: evic does not reconnect unless asked, because events published while it was away would be missing without a word. With `--kafka` a broker's connection ended, a partition's leader moved, or a message is compressed with zstd, which evic does not read. With `--rabbitmq` the connection ended, the broker closed it, or evic's queue was deleted, which goes with the connection. With `--cloudflare-queue` three pulls in a row failed, or three acknowledgements, or Cloudflare refused one outright: the queue was deleted, its pull consumer removed or the token revoked. With `--reconnect` evic listens again and records what it missed, and this is reported only when the bus did not come back in the time the flag gives: see [reconnecting](cli.md#reconnecting). With `--bus` or `--sns`, three polls of the queue in a row failed, the queue was deleted underneath it, or a message could not be deleted. evic removes what it created on the way out. Events published while it was not listening were not caught.
 
 *What to do:* Start evic again, with --reconnect if the bus is expected to come and go; if it keeps happening, the message says which call failed.
 

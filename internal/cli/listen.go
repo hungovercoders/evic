@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/hungovercoders/evic/internal/broker"
+	"github.com/hungovercoders/evic/internal/broker/cloudflare"
 	"github.com/hungovercoders/evic/internal/broker/eventbridge"
 	"github.com/hungovercoders/evic/internal/broker/kafka"
 	"github.com/hungovercoders/evic/internal/broker/nats"
@@ -200,8 +201,8 @@ func (a *App) closeAdapter(adapter broker.Adapter) {
 }
 
 // source says where events come from: an EventBridge bus, an SNS topic,
-// a NATS server, a Kafka cluster, a RabbitMQ broker, or deliveries over
-// HTTP when none is named.
+// a NATS server, a Kafka cluster, a RabbitMQ broker, a Cloudflare Queue,
+// or deliveries over HTTP when none is named.
 type source struct {
 	bus      string
 	pattern  string   // a file holding an EventBridge event pattern
@@ -213,6 +214,7 @@ type source struct {
 	rabbit   string   // a RabbitMQ broker's address
 	exchange []string // the RabbitMQ exchanges to bind to
 	keys     []string // the binding keys; none is "#"
+	cfqueue  string   // a Cloudflare Queue's name or ID
 	// resume is where an earlier Kafka adapter stopped, for the one
 	// that replaces it.
 	resume *kafka.Position
@@ -222,7 +224,7 @@ type source struct {
 // leaves it (--nats "$NATS_URL"): read as not given, that would listen
 // for deliveries over HTTP and hear nothing, without a word.
 func named(cmd *cobra.Command, args []string) error {
-	for _, flag := range []string{"bus", "sns", "nats", "kafka", "rabbitmq"} {
+	for _, flag := range []string{"bus", "sns", "nats", "kafka", "rabbitmq", "cloudflare-queue"} {
 		if f := cmd.Flags().Lookup(flag); f != nil && f.Changed && f.Value.String() == "" {
 			return usagef(CodeFlag, "--%s was given an empty value: name what to listen on, or leave the flag out", flag)
 		}
@@ -235,8 +237,8 @@ func named(cmd *cobra.Command, args []string) error {
 
 // reconnects reports whether the source has a connection to lose:
 // NATS, Kafka and RabbitMQ. Deliveries over HTTP have none, and the
-// EventBridge and SNS adapters poll, and try a failed poll again
-// themselves.
+// EventBridge, SNS and Cloudflare adapters poll, and try a failed poll
+// again themselves.
 func (s source) reconnects() bool {
 	return s.nats != "" || s.kafka != "" || s.rabbit != ""
 }
@@ -245,6 +247,8 @@ func (s source) reconnects() bool {
 // leaves the NATS and RabbitMQ addresses out: they may hold a password.
 func (s source) what(url string) string {
 	switch {
+	case s.cfqueue != "":
+		return "the Cloudflare queue " + s.cfqueue
 	case s.rabbit != "":
 		return "RabbitMQ " + strings.Join(s.exchange, " ")
 	case s.bus != "":
@@ -276,6 +280,23 @@ func (s source) natsAdapter() (broker.Adapter, http.Handler, error) {
 		return nil, nil, usagef(CodeNATS, "--nats: %v", err)
 	}
 	return server, nil, nil
+}
+
+// cloudflareAdapter builds the adapter for --cloudflare-queue.
+func (s source) cloudflareAdapter() (broker.Adapter, http.Handler, error) {
+	switch {
+	case s.bus != "" || s.sns != "" || s.nats != "" || s.kafka != "" || s.rabbit != "":
+		return nil, nil, usagef(CodeCloudflare, "--cloudflare-queue was given with a bus, --sns, --nats, --kafka or --rabbitmq: evic listens to one of them")
+	case s.pattern != "":
+		return nil, nil, usagef(CodePattern, "--pattern filters an EventBridge bus: with --cloudflare-queue, every message on the queue is caught")
+	case len(s.subjects) > 0 || len(s.topics) > 0 || len(s.exchange) > 0 || len(s.keys) > 0:
+		return nil, nil, usagef(CodeCloudflare, "--subject, --topic, --exchange and --routing-key choose on other buses: --cloudflare-queue names the one queue to listen to")
+	}
+	queue, err := cloudflare.New(cloudflare.Options{Queue: s.cfqueue})
+	if err != nil {
+		return nil, nil, usagef(CodeCloudflare, "--cloudflare-queue: %v", err)
+	}
+	return queue, nil, nil
 }
 
 // snsAdapter builds the adapter for --sns.
@@ -339,7 +360,10 @@ func (s source) kafkaAdapter() (broker.Adapter, http.Handler, error) {
 // adapter builds the source's adapter, and the handler for POST
 // /v1/ingest when it has one.
 func (s source) adapter() (broker.Adapter, http.Handler, error) {
-	if s.sns != "" {
+	switch {
+	case s.cfqueue != "":
+		return s.cloudflareAdapter()
+	case s.sns != "":
 		return s.snsAdapter()
 	}
 	if s.rabbit != "" {
@@ -367,6 +391,11 @@ func (s source) adapter() (broker.Adapter, http.Handler, error) {
 		hook := webhook.New()
 		return hook, hook.Handler(), nil
 	}
+	return s.busAdapter()
+}
+
+// busAdapter builds the adapter for an EventBridge bus.
+func (s source) busAdapter() (broker.Adapter, http.Handler, error) {
 	var pattern []byte
 	if s.pattern != "" {
 		raw, err := os.ReadFile(s.pattern)

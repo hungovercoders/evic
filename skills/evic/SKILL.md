@@ -67,6 +67,11 @@ needs a terminal, so do not start it yourself: use `evic serve`.
   queue of its own to those RabbitMQ exchanges (`--routing-key` narrows
   it; the default is `#`), and the broker deletes it when evic stops. A
   message that is not a CloudEvent has its routing key as its `type`.
+- `evic serve --cloudflare-queue <queue>`: evic pulls that Cloudflare
+  Queue and takes what it hears off it, so use a queue of evic's own,
+  set up for HTTP pull; never one a service consumes. Needs
+  `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. A message that is
+  not a CloudEvent has the queue's name as its `type`.
 - `evic serve --sns <topic-arn>`: evic subscribes a temporary SQS queue
   named `evic-…` to that Amazon SNS topic, with the same AWS settings as
   `--bus`. A message that is not a CloudEvent or an EventBridge event

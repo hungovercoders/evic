@@ -26,7 +26,7 @@ licence, and all of them are permissive:
 | MIT and Apache-2.0 | `gopkg.in/yaml.v3` (the parts ported from libyaml are MIT, the rest Apache-2.0) |
 
 Nothing here is copyleft, so none of it reaches your use of evic or your own
-code. The adapters for EventBridge, SNS, NATS, Kafka and RabbitMQ add nothing
+code. The adapters for EventBridge, SNS, NATS, Kafka, RabbitMQ and Cloudflare Queues add nothing
 to the list: each speaks its bus's protocol with code of evic's own, in place
 of an SDK.
 

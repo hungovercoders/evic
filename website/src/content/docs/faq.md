@@ -31,12 +31,17 @@ group; on NATS it subscribes; on RabbitMQ it binds a queue of its own to
 your exchanges. Your services and their consumers see no difference,
 and no message is taken from them.
 
+A Cloudflare Queue is the exception. A queue hands each message to one
+consumer, so evic pulling it takes what it hears: point
+`--cloudflare-queue` at a queue of evic's own, never at one a service
+depends on. evic refuses a queue that a Worker consumes.
+
 ## What does it leave behind?
 
 Nothing. The EventBridge rule and queue, and the SNS subscription and
 queue, are removed when evic stops,
-the RabbitMQ queue goes with the connection, and Kafka and NATS never
-had anything created on them. Stop evic with Ctrl-C or `SIGTERM` and not
+the RabbitMQ queue goes with the connection, and Kafka, NATS and
+Cloudflare Queues never had anything created on them. Stop evic with Ctrl-C or `SIGTERM` and not
 `SIGKILL`, so that it can clean up; if it was killed on an EventBridge
 bus or an SNS topic, look for a rule, a queue and a subscription named
 `evic-…`.
@@ -103,8 +108,8 @@ to say "nothing was published" across it. See
 
 ## Which buses, and which is next?
 
-Amazon EventBridge, Amazon SNS, Kafka, NATS and RabbitMQ, and
-deliveries over HTTP for everything else: an EventBridge API
+Amazon EventBridge, Amazon SNS, Kafka, NATS, RabbitMQ and Cloudflare
+Queues, and deliveries over HTTP for everything else: an EventBridge API
 destination or the service under test can post to `/v1/ingest`. There is
 no client SDK for any of them in the binary; each protocol is spoken
 directly. Ask for another in
@@ -113,7 +118,8 @@ directly. Ask for another in
 ## What does it not read?
 
 Avro and Protobuf payloads (no schema registry), zstd-compressed Kafka
-batches, NATS JetStream streams, RabbitMQ streams and AMQP 1.0. AWS
+batches, NATS JetStream streams, RabbitMQ streams and AMQP 1.0, and
+the body of a Cloudflare Queues message sent as `v8`. AWS
 credentials are static keys only. Each adapter's section in
 [the commands](cli.md) lists its own limits.
 

@@ -4,6 +4,10 @@ What changed in each release of evic, newest first. A release's notes on GitHub 
 
 ## Unreleased
 
+### Added
+
+- `evic serve --cloudflare-queue <queue>`, and the same on `tail` and `ui`, listens to a Cloudflare Queue over its HTTP pull API, with the account and an API token from `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. Pulling is consuming, so evic takes what it hears off the queue and says so when it starts: give it a queue of its own. It creates nothing, refuses a queue a Worker consumes or one not set up to be pulled, and reports a setting it cannot use as the new `E113`. `/v1/health` names the adapter `cloudflare`.
+
 ## 0.1.2 - 2026-12-21
 
 ### Security

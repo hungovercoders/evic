@@ -278,18 +278,22 @@ evic serve --sns arn:aws:sns:eu-west-2:123456789012:orders    # Amazon SNS
 evic serve --kafka localhost:9092 --topic payments            # Kafka
 evic serve --nats nats://localhost:4222 --subject 'payments.>'  # NATS
 evic serve --rabbitmq amqp://localhost --exchange payments    # RabbitMQ
+evic serve --cloudflare-queue payments-evic                   # Cloudflare Queues
 ```
 
 Whichever it is, the questions do not change: the tests above work
-against any of them. On SNS, Kafka, NATS and RabbitMQ a message that is
-not a CloudEvent takes its topic, subject or routing key as its `type`.
-[The commands](cli.md) has what each needs and what it leaves behind
-(nothing).
+against any of them. On SNS, Kafka, NATS, RabbitMQ and Cloudflare Queues
+a message that is not a CloudEvent takes its topic, subject, routing key
+or queue as its `type`. [The commands](cli.md) has what each needs and
+what it leaves behind (nothing). A Cloudflare Queue is the one evic
+takes messages from: give it [a queue of its own](cli.md#listening-on-a-cloudflare-queue).
 
 ## Catch what a Cloudflare Queue carries
 
-evic has no adapter for Cloudflare Queues, but a consumer Worker can hand
-each batch to `/v1/ingest`. This one wraps every message as a CloudEvent,
+`evic serve --cloudflare-queue` pulls a queue itself, but only one that
+is evic's to consume: see [Listening on a Cloudflare Queue](cli.md#listening-on-a-cloudflare-queue).
+For a queue a Worker consumes, or one simulated by `wrangler dev`, the
+consumer Worker can hand each batch to `/v1/ingest`. This one wraps every message as a CloudEvent,
 taking the `type` from the message when it has one and the queue's name
 when it does not:
 

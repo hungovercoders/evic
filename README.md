@@ -29,7 +29,7 @@ brew install hungovercoders/tap/evic
 
 - **`evic serve --bus payments`** listens on an Amazon EventBridge bus,
   `--sns` on an SNS topic, `--kafka` on Kafka topics, `--nats` on NATS subjects, `--rabbitmq` on
-  RabbitMQ exchanges; with none, events are posted to `/v1/ingest`.
+  RabbitMQ exchanges, `--cloudflare-queue` on a Cloudflare Queue; with none, post to `/v1/ingest`.
 - **`/v1/events`** answers by `type`, `where=<path>:<value>` and since
   a cursor; `absent=3s` asks that nothing matching turns up.
 - **One shape.** CloudEvents and EventBridge events both put the

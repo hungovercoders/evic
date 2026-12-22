@@ -28,6 +28,7 @@ contracts a change is checked against.
 | `internal/broker/eventbridge` | The EventBridge adapter: a temporary rule with an SQS queue as its target | `broker`, `broker/aws` |
 | `internal/broker/sns` | The SNS adapter: a temporary SQS queue subscribed to a topic | `broker`, `broker/aws` |
 | `internal/broker/kafka` | The Kafka adapter: a reader of topics over its own client for the Kafka protocol, with its own snappy and lz4 decoders; `kafkatest` beneath it is the fake cluster the tests use | `broker` |
+| `internal/broker/cloudflare` | The Cloudflare Queues adapter: pulls and acknowledges a queue set up for HTTP pull, over four HTTPS calls; `cloudflaretest` beneath it is the stand-in the tests use | `broker` |
 | `internal/broker/rabbitmq` | The RabbitMQ adapter: a queue of its own bound to exchanges, over its own client for AMQP 0-9-1; `rabbitmqtest` beneath it is the fake broker the tests use | `broker` |
 | `internal/broker/nats` | The NATS adapter: a subscriber over its own client for the NATS protocol; `natstest` beneath it is the fake server the tests use | `broker` |
 

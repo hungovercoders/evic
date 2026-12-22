@@ -18,6 +18,7 @@ evic serve --sns topic-arn [--addr …] [--contracts dir] [--buffer 1000] [--qui
 evic serve --nats url [--subject subject]... [--reconnect 30s] [--addr …] [--contracts dir] [--buffer 1000] [--quiet]
 evic serve --kafka brokers --topic topic... [--reconnect 30s] [--addr …] [--contracts dir] [--buffer 1000] [--quiet]
 evic serve --rabbitmq url --exchange exchange... [--routing-key key]... [--reconnect 30s] [--addr …] [--contracts dir] [--buffer 1000] [--quiet]
+evic serve --cloudflare-queue queue [--addr …] [--contracts dir] [--buffer 1000] [--quiet]
 ```
 
 Listens for events and serves the [HTTP API](http-api.md) until
@@ -35,6 +36,7 @@ interrupted, then cleans up and exits `0`.
 | `--rabbitmq` | none | Listen on this RabbitMQ broker (`amqp://host:port/vhost` or `amqps://host:port/vhost`) instead of `POST /v1/ingest`. See [Listening on RabbitMQ](#listening-on-rabbitmq) |
 | `--exchange` | none | A RabbitMQ exchange to bind evic's own queue to; repeat it for more. Needs `--rabbitmq`, which needs at least one |
 | `--routing-key` | `#` | A binding key, used with every `--exchange`, `*` and `#` allowed; repeat it for more. Needs `--rabbitmq` |
+| `--cloudflare-queue` | none | Pull this Cloudflare Queue, by name or ID, instead of `POST /v1/ingest`. See [Listening on a Cloudflare Queue](#listening-on-a-cloudflare-queue) |
 | `--reconnect` | off | How long to keep trying to listen again when the connection to NATS, Kafka or RabbitMQ ends, such as `30s`. See [Reconnecting](#reconnecting) |
 | `--addr` | `127.0.0.1:4010` | Where to listen. Port `0` picks a free one; the first line on stderr says which |
 | `--contracts` | none | A directory of AsyncAPI 3 documents to [validate payloads](validation.md) against |
@@ -48,9 +50,9 @@ are coloured (set `NO_COLOR` to stop it). With `--json` each of those is
 a JSON object instead, the first being
 `{"listening": "http://127.0.0.1:4010", "adapter": "webhook", "contracts": [...]}`;
 `adapter` is `eventbridge` with `--bus`, `sns` with `--sns`, `nats` with `--nats`, `kafka`
-with `--kafka` and `rabbitmq` with `--rabbitmq`. That line is written only once events will be caught.
+with `--kafka`, `rabbitmq` with `--rabbitmq` and `cloudflare` with `--cloudflare-queue`. That line is written only once events will be caught.
 
-Without `--bus`, `--sns`, `--nats`, `--kafka` or `--rabbitmq`, events reach it at
+Without `--bus`, `--sns`, `--nats`, `--kafka`, `--rabbitmq` or `--cloudflare-queue`, events reach it at
 `POST /v1/ingest`: see [Ingest](http-api.md#ingest). With any of them
 there is no `/v1/ingest`.
 
@@ -338,6 +340,82 @@ What it does not do:
 
 evic holds no AMQP client library: it speaks the protocol itself.
 
+## Listening on a Cloudflare Queue
+
+```sh
+export CLOUDFLARE_ACCOUNT_ID=…  CLOUDFLARE_API_TOKEN=…
+evic serve --cloudflare-queue payments-evic
+```
+
+`--cloudflare-queue` pulls a Cloudflare Queue over its HTTP pull API,
+and acknowledges what it took. It is the one adapter that is not a
+bystander: **pulling is consuming**. A queue hands each message to one
+consumer, so what evic hears is gone from the queue, and anything else
+pulling it will not see those messages. evic says so on stderr when it
+starts. Give it a queue of its own:
+
+- **A queue for evic**, which the publisher writes to as well as the
+  real one, in the environments where evic runs. This is the
+  arrangement to prefer.
+- **The real queue, in a test environment**, where evic is the only
+  consumer and the test is the only thing that cares what was sent.
+
+To hear a queue that a Worker consumes, leave the queue alone and have
+the Worker post to evic: [the cookbook](cookbook.md#catch-what-a-cloudflare-queue-carries)
+has it.
+
+evic creates nothing and changes nothing on the account. The queue must
+already be set up to be pulled:
+
+```sh
+npx wrangler queues create payments-evic
+npx wrangler queues consumer http add payments-evic
+```
+
+A queue with a consumer Worker is refused, and so is one with no
+consumer: evic does not turn pulling on, because a queue has one kind of
+consumer and that would take it from whatever was to consume it.
+
+| Setting | From |
+| --- | --- |
+| Queue | `--cloudflare-queue`: the queue's name, or its 32-character ID |
+| Account | `CLOUDFLARE_ACCOUNT_ID` |
+| Token | `CLOUDFLARE_API_TOKEN`: an API token with **Queues: Edit** on the account. Reading alone is not enough: acknowledging a message writes to the queue. There is no flag for it, so it stays out of the shell's history and the process list |
+| API address | `CLOUDFLARE_API_BASE_URL`, for a stand-in for the API; `https://api.cloudflare.com/client/v4` unless given. Over `http://` only to the same machine |
+
+What a message becomes:
+
+- A CloudEvent, structured (JSON with `specversion`), is read as one, as
+  on any other bus. A queue's messages carry no headers, so there is no
+  binary mode.
+- Anything else is read whole as the payload, and **the queue's name is
+  its type**: a message on `payments-evic` is asked for with
+  `type=payments-evic` and a `where` on its fields. A body that is not
+  JSON becomes a JSON string.
+- A message sent as `json` (the default), `bytes` or `text` is read. One
+  sent as `v8` holds what only the Workers runtime can decode: its
+  `data` is a string of base64 that says nothing. Have the producer
+  send it as `json`.
+
+What to expect of it:
+
+- **It asks once a second.** The pull API answers at once when the
+  queue is empty, so an event is heard up to a second after it is sent,
+  and evic asks about 86,400 times a day. Cloudflare bills each pull as
+  an operation.
+- **At least once.** A message is acknowledged after it is pulled; if
+  the acknowledgement fails it is kept all the same, and the queue hands
+  it over again after thirty seconds, so it is heard twice.
+- **A failed pull is tried again.** Three in a row, three failed
+  acknowledgements, or a refusal that will not change (the queue
+  deleted, the token revoked) stop evic with [E203](errors.md#e203).
+  `--reconnect` is not for this adapter: there is no connection to lose.
+- **Nothing from before is skipped.** A queue keeps what was sent while
+  nobody pulled, so evic hears the backlog first. On a queue of its own
+  that is what the last run did not take.
+
+evic holds no Cloudflare SDK: it makes the four HTTPS calls itself.
+
 ## Reconnecting
 
 By default a lost connection to NATS, Kafka or RabbitMQ ends the run
@@ -385,6 +463,7 @@ evic tail --sns topic-arn [--addr …] [--contracts dir]
 evic tail --nats url [--subject subject]... [--reconnect 30s] [--addr …] [--contracts dir]
 evic tail --kafka brokers --topic topic... [--reconnect 30s] [--addr …] [--contracts dir]
 evic tail --rabbitmq url --exchange exchange... [--routing-key key]... [--reconnect 30s] [--addr …] [--contracts dir]
+evic tail --cloudflare-queue queue [--addr …] [--contracts dir]
 evic tail payments | jq 'select(.valid == false)'
 ```
 
@@ -394,7 +473,9 @@ Writes each event to stdout as one line of JSON, in the shape
 queue to the topic exactly as `serve --sns` does; with `--nats` it subscribes
 exactly as `serve --nats` does; with `--kafka` it reads the topics
 exactly as `serve --kafka` does; with `--rabbitmq` it binds a queue
-exactly as `serve --rabbitmq` does; with none of them it listens for
+exactly as `serve --rabbitmq` does; with `--cloudflare-queue` it pulls
+the queue exactly as `serve --cloudflare-queue` does, taking what it
+hears off it; with none of them it listens for
 deliveries to `POST /v1/ingest`. Nothing is kept: there is `/v1/health` (and
 `/v1/ingest` when there is no bus or server), and no `/v1/events`. It runs
 until interrupted, then cleans up and exits `0`.
@@ -406,7 +487,7 @@ evic ui [the flags of evic serve, bar --quiet]
 ```
 
 `ui` is `serve` with a screen. It listens exactly as `serve` does, on
-`POST /v1/ingest`, a bus, an SNS topic, NATS, Kafka or RabbitMQ, and answers the same
+`POST /v1/ingest`, a bus, an SNS topic, NATS, Kafka, RabbitMQ or a Cloudflare Queue, and answers the same
 [HTTP API](http-api.md) at the same address, so tests run against it
 unchanged. What it adds is something to watch:
 
@@ -940,6 +1021,7 @@ evic serve [flags]
 | `--addr` | `127.0.0.1:4010` | address to listen on (port 0 picks a free one) |
 | `--buffer` | `1000` | how many events to keep; the oldest are dropped first |
 | `--bus` |  | listen on this EventBridge bus (a name or an ARN) instead of POST /v1/ingest |
+| `--cloudflare-queue` |  | listen on this Cloudflare Queue, by name or ID, instead of for deliveries; it must be set up for HTTP pull, and evic takes what it hears off the queue (needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN) |
 | `--contracts` |  | directory of AsyncAPI 3 documents to validate payloads against |
 | `--exchange` | `[]` | RabbitMQ exchange to bind a queue of evic's own to; repeat for more (with --rabbitmq) |
 | `--kafka` |  | read from this Kafka cluster (host:port or `tls://host:port`, comma-separated) instead of POST /v1/ingest |
@@ -985,6 +1067,7 @@ evic tail [bus] [flags]
 | Flag | Default | Means |
 | --- | --- | --- |
 | `--addr` | `127.0.0.1:4010` | address to listen on (port 0 picks a free one) |
+| `--cloudflare-queue` |  | listen on this Cloudflare Queue, by name or ID, instead of for deliveries; it must be set up for HTTP pull, and evic takes what it hears off the queue (needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN) |
 | `--contracts` |  | directory of AsyncAPI 3 documents to validate payloads against |
 | `--exchange` | `[]` | RabbitMQ exchange to bind a queue of evic's own to; repeat for more (with --rabbitmq) |
 | `--kafka` |  | read from this Kafka cluster (host:port or `tls://host:port`, comma-separated) instead of a bus or POST /v1/ingest |
@@ -1010,6 +1093,7 @@ evic ui [flags]
 | `--addr` | `127.0.0.1:4010` | address to listen on (port 0 picks a free one) |
 | `--buffer` | `1000` | how many events to keep; the oldest are dropped first |
 | `--bus` |  | listen on this EventBridge bus (a name or an ARN) instead of POST /v1/ingest |
+| `--cloudflare-queue` |  | listen on this Cloudflare Queue, by name or ID, instead of for deliveries; it must be set up for HTTP pull, and evic takes what it hears off the queue (needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN) |
 | `--contracts` |  | directory of AsyncAPI 3 documents to validate payloads against |
 | `--exchange` | `[]` | RabbitMQ exchange to bind a queue of evic's own to; repeat for more (with --rabbitmq) |
 | `--kafka` |  | read from this Kafka cluster (host:port or `tls://host:port`, comma-separated) instead of POST /v1/ingest |

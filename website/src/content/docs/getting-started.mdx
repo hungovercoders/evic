@@ -274,12 +274,21 @@ The queue goes when evic does, and no other consumer loses a message to
 it. A message that is not a CloudEvent is named after its routing key:
 see [Listening on RabbitMQ](cli.md#listening-on-rabbitmq).
 
+On Cloudflare Queues, it pulls a queue that is evic's own to consume:
+
+```sh
+evic serve --cloudflare-queue payments-evic
+```
+
+Unlike the others, this one takes what it hears off the queue:
+see [Listening on a Cloudflare Queue](cli.md#listening-on-a-cloudflare-queue).
+
 `evic ui` takes the same flags as `evic serve`, bar `--quiet`, and does the same job
 with a screen: events are listed as they arrive, and the one under the
 cursor is opened beside them. See [the terminal UI](tui.md).
 
 `evic tail payments`, `evic tail --sns …`, `evic tail --nats …`,
-`evic tail --kafka …` or `evic tail --rabbitmq …` prints events as JSON lines, for looking rather than testing.
+`evic tail --kafka …`, `evic tail --rabbitmq …` or `evic tail --cloudflare-queue …` prints events as JSON lines, for looking rather than testing.
 
 ## Assert on events from apic
 
