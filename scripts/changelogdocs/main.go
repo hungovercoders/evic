@@ -52,7 +52,8 @@ func main() {
 }
 
 // Markdown renders the page: the changelog without its heading, which
-// the site draws from the page's title.
+// the site draws from the page's title, and without its Unreleased
+// section.
 func Markdown() (string, error) {
 	raw, err := gen.Read(Source)
 	if err != nil {
@@ -67,7 +68,25 @@ func render(raw string) (string, error) {
 	if !ok || !strings.HasPrefix(heading, "# ") {
 		return "", errors.New(Source + " does not start with its heading")
 	}
-	return front + strings.TrimLeft(body, "\n"), nil
+	return front + releasedOnly(strings.TrimLeft(body, "\n")), nil
+}
+
+var unreleased = regexp.MustCompile(`(?m)^## \[?Unreleased\]?[ \t]*\n`)
+
+// releasedOnly drops the Unreleased section, heading and all: the site
+// says what a reader can install, and what is merged but not released
+// is in the repository's CHANGELOG.md.
+func releasedOnly(body string) string {
+	at := unreleased.FindStringIndex(body)
+	if at == nil {
+		return body
+	}
+	rest := body[at[1]:]
+	next := regexp.MustCompile(`(?m)^## `).FindStringIndex(rest)
+	if next == nil {
+		return strings.TrimRight(body[:at[0]], "\n") + "\n"
+	}
+	return body[:at[0]] + rest[next[0]:]
 }
 
 // A Pin is a place the docs name one release in an example: a line a

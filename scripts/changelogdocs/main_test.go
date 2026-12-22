@@ -17,14 +17,22 @@ func TestChangelogPageIsCurrent(t *testing.T) {
 	}
 }
 
-func TestRenderDropsTheHeadingAndKeepsTheRest(t *testing.T) {
-	page, err := render("# Changelog\r\n\r\nNewest first.\r\n\r\n## Unreleased\r\n\r\n- A thing.\r\n")
+func TestRenderDropsTheHeadingAndWhatIsUnreleased(t *testing.T) {
+	page, err := render("# Changelog\r\n\r\nNewest first.\r\n\r\n## Unreleased\r\n\r\n- A thing.\r\n\r\n## 0.1.0 - 2026-12-20\r\n\r\n- The first.\r\n")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.HasPrefix(page, "---\ntitle: Changelog\n") || strings.Contains(page, "# Changelog") ||
-		!strings.HasSuffix(page, "-->\n\nNewest first.\n\n## Unreleased\n\n- A thing.\n") {
+		!strings.HasSuffix(page, "-->\n\nNewest first.\n\n## 0.1.0 - 2026-12-20\n\n- The first.\n") {
 		t.Errorf("the page:\n%s", page)
+	}
+	for raw, want := range map[string]string{
+		"# Changelog\n\nNewest first.\n\n## [Unreleased]\n\n- A thing.\n": "Newest first.\n",
+		"# Changelog\n\nNewest first.\n\n## 0.1.0 - 2026-12-20\n":         "Newest first.\n\n## 0.1.0 - 2026-12-20\n",
+	} {
+		if page, err := render(raw); err != nil || !strings.HasSuffix(page, "-->\n\n"+want) {
+			t.Errorf("render(%q) = %q, %v", raw, page, err)
+		}
 	}
 	if _, err := render("Newest first.\n"); err == nil {
 		t.Error("a changelog with no heading was rendered")

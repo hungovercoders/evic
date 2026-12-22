@@ -8,8 +8,6 @@ file and run task docs:changelog. -->
 
 What changed in each release of evic, newest first. A release's notes on GitHub are its section here, as written. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html): the HTTP API under `/v1`, the `where` syntax, `--json` output and exit codes are the public contract.
 
-## Unreleased
-
 ## 0.1.2 - 2026-12-21
 
 ### Security
