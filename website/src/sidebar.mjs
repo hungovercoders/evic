@@ -44,7 +44,7 @@ export const sidebar = [
 			{ label: 'Commands', slug: 'cli' },
 			{ label: 'Errors', slug: 'errors' },
 			{ label: 'Changelog', slug: 'changelog' },
-			{ label: 'Questions', slug: 'faq' },
+			{ label: 'FAQ', slug: 'faq' },
 			{ label: 'evic and the alternatives', slug: 'comparison' },
 			{ label: 'Verifying a release', slug: 'verifying' },
 			{ label: 'Licence', slug: 'licence' },

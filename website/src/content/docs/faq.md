@@ -1,5 +1,5 @@
 ---
-title: Questions
+title: FAQ
 description: "Common questions about evic: what it is for, what it keeps, how it relates to apic and to your broker, and what it does not do."
 ---
 
