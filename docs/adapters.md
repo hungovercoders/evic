@@ -172,6 +172,40 @@ what a user sees.
   virtual host, TLS, a body in several frames, an idle connection); CI
   runs it against `rabbitmqtest` only.
 
+## The Cloudflare Queues adapter
+
+`evic serve --cloudflare-queue <queue>` and the same on `tail` and `ui`
+select it;
+[cli.md](../website/src/content/docs/cli.md#listening-on-a-cloudflare-queue)
+has what a user sees.
+
+- **Four HTTPS calls**, in `cloudflare.go`, written from the API
+  reference: list queues (to find one by name), describe one (by ID),
+  `messages/pull` and `messages/ack`. The token is a bearer token from
+  the environment; a redirect is not followed, an answer over 32 MiB is
+  not read, and the queue's ID is checked before it goes in a path.
+- **It consumes.** There is no way to read a queue and leave it as it
+  was: `messages/peek` does not lease, but it only ever shows the head
+  of the queue, so it cannot say what arrived. The adapter therefore
+  pulls and acknowledges, implements `broker.Cautioner` to say so, and
+  `Open` refuses any queue without an `http_pull` consumer. It never
+  adds one: a queue has one kind of consumer, and adding it would take
+  the queue from a Worker.
+- **Open creates nothing**, so `Close` removes nothing.
+- **Short polling.** The API answers an empty queue at once, so
+  `Receive` waits a second between pulls. A failed pull is retried
+  after a second; three in a row, three failed acknowledgements, or a
+  4xx other than 408 and 429 end the adapter (E203). It is not
+  reconnectable.
+- Bodies sent as `json` or `bytes` arrive in base64 and are decoded;
+  `text` is as sent; `v8` is passed on undecoded, so it is a string of
+  base64 under `data`. A message's metadata becomes attributes, and
+  `broker.AttrSubject` is the queue's name.
+- There is no emulator of the pull API (Wrangler simulates queues for
+  Workers only), so the tests, and CI, run against `cloudflaretest`, a
+  stand-in written from the reference. It has not been run against a
+  real queue.
+
 ## Reconnecting
 
 An adapter never reconnects: one that has stopped is closed and another

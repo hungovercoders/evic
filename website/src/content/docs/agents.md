@@ -50,7 +50,7 @@ major version a change here may only add.
 | `evic mcp --http … --json` | `{"listening": "http://…/mcp", "auth": "none"}` once it is listening; `auth` is `bearer` when a token is wanted. The protocol itself is on that address | nothing |
 | `evic mcp install --json` | `{"written": ["…/.mcp.json"], "unchanged": []}` | nothing |
 
-`adapter` is `webhook`, `eventbridge`, `sns`, `nats`, `kafka` or `rabbitmq`.
+`adapter` is `webhook`, `eventbridge`, `sns`, `nats`, `kafka`, `rabbitmq` or `cloudflare`.
 `contracts` is the event types that will be validated, and `null`
 without `--contracts`.
 

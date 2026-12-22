@@ -79,12 +79,13 @@ Whatever carried the event, its payload is under `data` and its name under
 | A NATS message that is none of these | its subject | the body |
 | A Kafka message that is none of these | its topic | the value |
 | A RabbitMQ message that is none of these | its routing key, or its exchange when it has none | the body |
+| A Cloudflare Queues message that is none of these | its queue's name | the body |
 
 A CloudEvent carried in `detail` is unwrapped, and takes whatever it lacks
 (`id`, `source`, `time`) from the EventBridge envelope around it.
 
-An SNS, NATS, Kafka or RabbitMQ message with no envelope has only its
-topic, subject or routing key to go by, so
+An SNS, NATS, Kafka, RabbitMQ or Cloudflare Queues message with no
+envelope has only its topic, subject, routing key or queue to go by, so
 `source` is empty, `id` is one evic gives it and `time` is when it
 arrived; a body that is not JSON is a JSON string under `data`.
 
@@ -300,9 +301,10 @@ excludes nothing, so a file can default its cursor variable to it.
 { "status": "ok", "version": "0.1.0", "adapter": "webhook", "buffered": 3 }
 ```
 
-`adapter` is `webhook`, or `eventbridge`, `sns`, `nats`, `kafka` or
-`rabbitmq` when evic is listening on a bus (`evic serve --bus`, `--sns`,
-`--nats`, `--kafka` or `--rabbitmq`).
+`adapter` is `webhook`, or `eventbridge`, `sns`, `nats`, `kafka`,
+`rabbitmq` or `cloudflare` when evic is listening on a bus (`evic serve
+--bus`, `--sns`, `--nats`, `--kafka`, `--rabbitmq` or
+`--cloudflare-queue`).
 
 `200` with `"status": "ok"` once evic is listening for events; `503` with
 `"status": "starting"` before that. Wait for `200` before running tests:

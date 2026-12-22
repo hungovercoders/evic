@@ -15,6 +15,7 @@ evic serve --sns arn:aws:sns:eu-west-2:123456789012:orders   # listen on an SNS 
 evic serve --nats nats://localhost:4222 --subject 'payments.>'   # listen on NATS subjects instead
 evic serve --kafka localhost:9092 --topic payments   # read Kafka topics instead
 evic serve --rabbitmq amqp://localhost --exchange payments   # bind a queue to RabbitMQ exchanges instead
+evic serve --cloudflare-queue payments-evic   # pull a Cloudflare Queue of evic's own instead
 evic serve --contracts ./asyncapi            # check each payload against its AsyncAPI 3 message
 evic serve --addr 127.0.0.1:0 --json         # a free port; the first stderr line is {"listening": …}
 evic serve --nats nats://localhost:4222 --reconnect 30s   # ride out a lost connection; gaps are reported
@@ -127,3 +128,11 @@ stops. Credentials go in the address (`amqp://user:password@host/vhost`)
 or in `RABBITMQ_USER` and `RABBITMQ_PASSWORD`; `amqps://` asks for TLS.
 A message that is not a CloudEvent takes its routing key as its `type`.
 More in [the commands](https://evic.sh/cli/#listening-on-rabbitmq).
+
+`--cloudflare-queue` pulls a Cloudflare Queue, by name or ID, once a
+second, and takes what it hears off the queue: give it a queue of its
+own, set up with `wrangler queues consumer http add`. The account and a
+token with Queues: Edit come from `CLOUDFLARE_ACCOUNT_ID` and
+`CLOUDFLARE_API_TOKEN`. A message that is not a CloudEvent takes the
+queue's name as its `type`.
+More in [the commands](https://evic.sh/cli/#listening-on-a-cloudflare-queue).
