@@ -147,13 +147,18 @@ heading needs the same care as renaming a flag.
 - `task skill` copies `cheatsheet.md` into the skill, with absolute
   links.
 - `changelog.md` is written whole by `task docs:changelog` from
-  `CHANGELOG.md`, less its heading: a line added there needs the task
-  run, and the test says so. The same task moves the version the
+  `CHANGELOG.md`, less its heading, its Unreleased section and any
+  release above the one `website/released-version` names: the page
+  lists what can be installed, so a line under Unreleased or a newly
+  dated section leaves it alone. The same task sets the version the
   examples pin (`Pins` in `scripts/changelogdocs`: the package install,
-  the verifying page and `setup-evic/README.md`) to the changelog's
-  newest dated release, so they change in the pull request that dates
-  it. An example reworded so its pin no longer matches fails the test
-  until `Pins` is reworded too.
+  the verifying page and `setup-evic/README.md`) to the newest stable
+  release at or below the published one. `release.yml`'s `docs` job
+  runs `go run ./scripts/changelogdocs -publish <tag>` once a release
+  is out, which moves `released-version` and regenerates both, and
+  commits the result to `main`; editing a published section by hand
+  still needs the task. An example reworded so its pin no longer
+  matches fails the test until `Pins` is reworded too.
 
 Each has a test that fails when the committed copy is stale, so `go test
 ./...` catches a forgotten run.
