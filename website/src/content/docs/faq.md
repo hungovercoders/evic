@@ -72,7 +72,8 @@ loop. The other causes, in the order worth checking:
 ## Why is `valid` `null`?
 
 No contract covers that event's type: either evic was started without
-`--contracts`, or no AsyncAPI message is named after the type. `null` is
+`--contracts`, or no AsyncAPI message is named after the type or fixes
+it as a CloudEvent's `type`. `null` is
 "nobody checked", which is not a pass. See [validation](validation.md).
 
 ## Can it check that events arrive in order, or exactly once?

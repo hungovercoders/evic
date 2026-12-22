@@ -5,6 +5,7 @@
 package contracts
 
 import (
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"os"
@@ -34,6 +35,7 @@ const (
 	RuleNoPayload  = "no-payload"        // a message whose events get no verdict
 	RuleExample    = "bad-example"       // an example that breaks its own schema
 	RuleBuilt      = "example-needed"    // a schema evic mock cannot build a valid payload from
+	RuleAmbiguous  = "ambiguous-type"    // a CloudEvent type that more than one message fixes
 )
 
 // Finding is one thing wrong, or probably wrong, with a file.
@@ -51,6 +53,7 @@ type Finding struct {
 // directory itself not being readable.
 func Lint(dir string) (set *Set, documents int, findings []Finding, err error) {
 	set = newSet()
+	set.files = newFiles(dir)
 	lint := &linter{seen: map[string]bool{}}
 	err = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
@@ -69,7 +72,8 @@ func Lint(dir string) (set *Set, documents int, findings []Finding, err error) {
 	if err != nil {
 		return nil, 0, nil, err
 	}
-	if len(set.schemas) == 0 && !lint.failed() {
+	set.byType(lint)
+	if len(set.entries) == 0 && !lint.failed() {
 		lint.add(Finding{File: dir, Severity: Error, Rule: RuleNoMessages,
 			Message: "no AsyncAPI 3 message with a payload: there is nothing to check an event against"})
 	}
@@ -142,10 +146,9 @@ func (l *linter) examples(s *Set, path, pointer, name string) {
 	if l == nil {
 		return
 	}
-	given := s.examples[name]
+	given := s.entries[name].examples
 	for i := range given {
-		data, _ := s.Example(name, i)
-		if valid, problems := s.Validate(name, data); valid != nil && !*valid {
+		if valid, problems := s.holds(name, i); valid != nil && !*valid {
 			l.add(Finding{File: path, Line: l.line(fmt.Sprintf("%s/examples/%d", pointer, i)), Severity: Error, Rule: RuleExample,
 				Message: fmt.Sprintf("example %d of %s breaks its own schema: %s", i+1, name, reason(problems))})
 		}
@@ -153,11 +156,22 @@ func (l *linter) examples(s *Set, path, pointer, name string) {
 	if len(given) > 0 {
 		return
 	}
-	data, _ := s.Example(name, 0)
-	if valid, problems := s.Validate(name, data); valid != nil && !*valid {
+	if valid, problems := s.holds(name, 0); valid != nil && !*valid {
 		l.add(Finding{File: path, Line: l.line(pointer), Severity: Warning, Rule: RuleBuilt,
 			Message: fmt.Sprintf("the payload evic mock builds for %s breaks its schema (%s): give the message an example", name, reason(problems))})
 	}
+}
+
+// holds checks the nth payload a message gives, or the one built for
+// it, against the message's schema: as a whole CloudEvent when that is
+// what the payload describes.
+func (s *Set) holds(name string, n int) (*bool, []Problem) {
+	data, _ := s.Example(name, n)
+	var whole json.RawMessage
+	if event, ok := s.CloudEvent(name, n); ok {
+		whole, _ = json.Marshal(event)
+	}
+	return s.ValidateEvent(name, data, whole)
 }
 
 func reason(problems []Problem) string {

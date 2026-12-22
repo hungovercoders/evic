@@ -84,11 +84,16 @@ What evic takes from it:
 - A message with no envelope on NATS, Kafka, SNS or RabbitMQ has its
   subject, topic or routing key for a type, so name the message that
   (`name: payments.settled`).
-- `$ref`s inside the document are followed. A `$ref` to another file,
-  or a `schemaFormat` that is not JSON Schema (Avro, say), stops evic.
+- A message whose payload describes the whole CloudEvent (a schema
+  requiring `specversion`) has the event held to it envelope and all,
+  and may be named after what happened: it is also found by the `type`
+  its payload fixes with a `const`.
+- `$ref`s are followed inside the document and to a file beside it,
+  within the repository the contracts are in. A `$ref` to a URL, or a
+  `schemaFormat` that is not JSON Schema (Avro, say), stops evic.
 - `evic mock` publishes a message's example when it has one, and builds
-  a payload from the schema when it has none. It cannot build from a
-  `pattern`, so a field with one needs an example.
+  a payload from the schema when it has none. It cannot build for
+  `uniqueItems` or a condition, so a message with one needs an example.
 
 ## Proving it
 

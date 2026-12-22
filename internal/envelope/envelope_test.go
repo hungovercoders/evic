@@ -112,3 +112,30 @@ func TestReadNamesABareMessageAfterItsSubject(t *testing.T) {
 		t.Errorf("a bare object with no subject: %v", err)
 	}
 }
+
+// A message that was a CloudEvent keeps it whole, for a contract that
+// describes more than its data; one that was not has none.
+func TestReadKeepsTheCloudEvent(t *testing.T) {
+	const inner = `{"specversion":"1.0","id":"e-1","type":"beer.created","source":"/beers","traceparent":"00-ab","data":{"name":"Citra"}}`
+	cases := map[string]struct {
+		body  string
+		attrs map[string]string
+		want  string
+	}{
+		"structured":             {" " + inner + "\n", nil, inner},
+		"inside EventBridge":     {`{"id":"outer","detail-type":"beer.created","source":"bus","detail":` + inner + `}`, nil, inner},
+		"binary":                 {`{"name":"Citra"}`, map[string]string{"ce-specversion": "1.0", "ce-id": "e-1", "ce-type": "beer.created", "ce-traceparent": "00-ab", "content-type": "application/json", "x-other": "no"}, `{"data":{"name":"Citra"},"datacontenttype":"application/json","id":"e-1","specversion":"1.0","traceparent":"00-ab","type":"beer.created"}`},
+		"an EventBridge event":   {`{"id":"e-1","detail-type":"beer.created","source":"bus","detail":{"name":"Citra"}}`, nil, ""},
+		"a message on a subject": {`{"name":"Citra"}`, map[string]string{broker.AttrSubject: "beer.created"}, ""},
+	}
+	for name, c := range cases {
+		got, err := read(t, c.body, c.attrs)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if string(got.CloudEvent) != c.want {
+			t.Errorf("%s: CloudEvent = %s, want %s", name, got.CloudEvent, c.want)
+		}
+	}
+}

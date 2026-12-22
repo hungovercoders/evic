@@ -7,7 +7,10 @@ package contracts
 import (
 	"encoding/json"
 	"math"
+	"regexp"
+	"regexp/syntax"
 	"strings"
+	"unicode/utf8"
 )
 
 // depth is how many objects and arrays Example goes into, one inside
@@ -43,30 +46,64 @@ func payloads(node any) []any {
 // gives none. ok is false when no contract covers the type.
 //
 // A built payload follows the schema's types, required properties,
-// enums, constants, defaults, formats and bounds. It does not follow a
-// pattern, uniqueItems, minProperties or a condition (if, not,
-// dependentRequired), so it is checked by whoever publishes it: Validate
-// says whether it holds.
+// enums, constants, defaults, formats and bounds, and a string's pattern
+// where one can be written out (see matching). It does not follow
+// uniqueItems, minProperties or a condition (if, not, dependentRequired),
+// so it is checked by whoever publishes it: Validate says whether it
+// holds.
 func (s *Set) Example(eventType string, n int) (data json.RawMessage, ok bool) {
-	if s == nil {
+	payload, e := s.example(eventType, n)
+	if e == nil {
 		return nil, false
 	}
-	schema, ok := s.raw[eventType]
-	if !ok {
-		return nil, false
-	}
-	var payload any
-	if given := s.examples[eventType]; len(given) > 0 {
-		payload = given[((n%len(given))+len(given))%len(given)]
-	} else {
-		defs, _ := schema["$defs"].(map[string]any)
-		payload = builder{defs: defs, within: map[string]bool{}, built: new(int)}.build(schema, depth)
+	if e.cloudEvent {
+		// The message's payload is the CloudEvent: its data is the event's.
+		event, _ := payload.(map[string]any)
+		payload = event["data"]
 	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		return nil, false
 	}
 	return raw, true
+}
+
+// CloudEvent is the whole CloudEvent of a message whose payload
+// describes one, chosen or built as Example chooses a payload: the
+// attributes the contract asks for beside the data. ok is false for a
+// type whose message describes only its data.
+func (s *Set) CloudEvent(eventType string, n int) (event map[string]any, ok bool) {
+	payload, e := s.example(eventType, n)
+	if e == nil || !e.cloudEvent {
+		return nil, false
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return nil, false
+	}
+	// A copy: what comes back is changed by whoever publishes it.
+	if json.Unmarshal(raw, &event) != nil || event == nil {
+		event = map[string]any{}
+	}
+	return event, true
+}
+
+// example is the nth payload of the type's message, as the message
+// gives it or as its schema builds it, and the entry it came from; nil
+// when no contract covers the type.
+func (s *Set) example(eventType string, n int) (any, *entry) {
+	if s == nil {
+		return nil, nil
+	}
+	e, ok := s.entries[eventType]
+	if !ok {
+		return nil, nil
+	}
+	if given := e.examples; len(given) > 0 {
+		return given[((n%len(given))+len(given))%len(given)], e
+	}
+	defs, _ := e.raw["$defs"].(map[string]any)
+	return builder{defs: defs, within: map[string]bool{}, built: new(int)}.build(e.raw, depth), e
 }
 
 // builder makes a value a schema allows.
@@ -323,9 +360,28 @@ var formats = map[string]string{
 	"ipv4": "192.0.2.1", "ipv6": "2001:db8::1",
 }
 
-// text is a string of a length the schema allows, in its format when it
-// names one.
+// text is a string the schema allows: of its format when it names one,
+// of a length within its bounds, and matching its pattern when one can
+// be written out.
 func text(schema map[string]any) string {
+	out := plain(schema)
+	pattern, _ := schema["pattern"].(string)
+	if pattern == "" {
+		return out
+	}
+	re, err := regexp.Compile(pattern)
+	if err != nil || re.MatchString(out) {
+		return out // not a pattern Go reads, which the validator will say
+	}
+	if made, ok := matching(pattern); ok && re.MatchString(made) && within(schema, made) {
+		return made
+	}
+	return out
+}
+
+// plain is a string of the schema's format and length, whatever its
+// pattern says.
+func plain(schema map[string]any) string {
 	if format, _ := schema["format"].(string); formats[format] != "" {
 		return formats[format]
 	}
@@ -337,6 +393,87 @@ func text(schema map[string]any) string {
 		out = out[:int(most)]
 	}
 	return out
+}
+
+// within reports whether a string is of a length the schema allows.
+func within(schema map[string]any, s string) bool {
+	n := float64(utf8.RuneCountInString(s))
+	if least, ok := float(schema["minLength"]); ok && n < least {
+		return false
+	}
+	if most, ok := float(schema["maxLength"]); ok && n > most {
+		return false
+	}
+	return true
+}
+
+// matching writes out a string a pattern matches: the shortest way
+// through it, taking the first of each choice and a letter or a digit
+// from each class where it holds one. ok is false for a pattern Go's
+// syntax does not read (a lookahead, a backreference) or one that
+// needs more than longest characters; whoever calls checks the result,
+// since an anchor or a word boundary is taken on trust.
+func matching(pattern string) (string, bool) {
+	re, err := syntax.Parse(pattern, syntax.Perl)
+	if err != nil {
+		return "", false
+	}
+	var out strings.Builder
+	if !spell(&out, re.Simplify()) {
+		return "", false
+	}
+	return out.String(), true
+}
+
+// spell adds what one node of a pattern matches, and reports whether
+// the whole is still short enough to be worth having.
+func spell(out *strings.Builder, re *syntax.Regexp) bool {
+	switch re.Op {
+	case syntax.OpLiteral:
+		out.WriteString(string(re.Rune))
+	case syntax.OpCharClass:
+		out.WriteRune(member(re.Rune))
+	case syntax.OpAnyChar, syntax.OpAnyCharNotNL:
+		out.WriteByte('x')
+	case syntax.OpCapture, syntax.OpPlus:
+		return spell(out, re.Sub[0])
+	case syntax.OpRepeat:
+		for range re.Min {
+			if !spell(out, re.Sub[0]) {
+				return false
+			}
+		}
+	case syntax.OpConcat:
+		for _, sub := range re.Sub {
+			if !spell(out, sub) {
+				return false
+			}
+		}
+	case syntax.OpAlternate:
+		return spell(out, re.Sub[0])
+	case syntax.OpNoMatch:
+		return false
+	}
+	// A star, a question mark and an empty match are met by nothing; an
+	// anchor and a word boundary take no characters.
+	return out.Len() <= longest
+}
+
+// member picks a character from a class, given as pairs of bounds: a
+// letter or a digit when it holds one, since those read as a value,
+// and its first character otherwise.
+func member(ranges []rune) rune {
+	for _, want := range "a0Ax-_ " {
+		for i := 0; i+1 < len(ranges); i += 2 {
+			if ranges[i] <= want && want <= ranges[i+1] {
+				return want
+			}
+		}
+	}
+	if len(ranges) > 0 {
+		return ranges[0]
+	}
+	return 'x'
 }
 
 // number is a number within the schema's bounds: its minimum when it

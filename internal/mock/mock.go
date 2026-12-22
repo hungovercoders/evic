@@ -76,28 +76,81 @@ type Delivery struct {
 }
 
 // Example is what the mock would publish for a type: its payload, and
-// whether that payload holds to the contract it was made from.
+// whether the event holds to the contract it was made from.
 func (m *Mock) Example(eventType string, n int, changes map[string]any) (json.RawMessage, *bool, []contracts.Problem, error) {
+	made, err := m.make(eventType, n, changes, "mock-0")
+	return made.data, made.valid, made.problems, err
+}
+
+// made is one event as the mock would publish it.
+type made struct {
+	data     json.RawMessage
+	body     []byte // the CloudEvent, as it is posted
+	source   string
+	time     string
+	valid    *bool
+	problems []contracts.Problem
+}
+
+// make builds the nth event of a type, with changes laid over its
+// payload. A message that describes its data is wrapped in a CloudEvent
+// of the mock's own; one that describes the whole CloudEvent is
+// published as its contract has it, attributes and all, with the
+// mock's id and time.
+func (m *Mock) make(eventType string, n int, changes map[string]any, id string) (made, error) {
 	data, ok := m.Set.Example(eventType, n)
 	if !ok {
-		return nil, nil, nil, ErrNoContract
+		return made{}, ErrNoContract
 	}
 	if len(changes) > 0 {
 		var payload any
 		if err := json.Unmarshal(data, &payload); err != nil {
-			return nil, nil, nil, err
+			return made{}, err
 		}
 		merged, err := json.Marshal(merge(payload, changes))
 		if err != nil {
-			return nil, nil, nil, err
+			return made{}, err
 		}
 		data = merged
 	}
-	valid, problems := m.Set.Validate(eventType, data)
-	if problems == nil {
-		problems = []contracts.Problem{}
+	now := time.Now
+	if m.Now != nil {
+		now = m.Now
 	}
-	return data, valid, problems, nil
+	out := made{data: data, source: m.Source, time: now().UTC().Format(time.RFC3339)}
+	if out.source == "" {
+		out.source = DefaultSource
+	}
+	event, described := m.Set.CloudEvent(eventType, n)
+	if !described {
+		event = map[string]any{}
+	}
+	theirs, _ := event["source"].(string)
+	event["specversion"], event["id"], event["type"], event["time"], event["data"] = "1.0", id, eventType, out.time, data
+	for _, source := range []string{out.source, theirs} {
+		if source == "" {
+			continue
+		}
+		event["source"] = source
+		body, err := json.Marshal(event)
+		if err != nil {
+			return made{}, err
+		}
+		out.body, out.source = body, source
+		if !described {
+			out.valid, out.problems = m.Set.Validate(eventType, data)
+			break
+		}
+		// The contract may fix the source: the mock's own is used unless
+		// only the contract's holds.
+		if out.valid, out.problems = m.Set.ValidateEvent(eventType, data, body); out.valid == nil || *out.valid {
+			break
+		}
+	}
+	if out.problems == nil {
+		out.problems = []contracts.Problem{}
+	}
+	return out, nil
 }
 
 // merge lays changes over a payload: an object is merged key by key,
@@ -132,33 +185,22 @@ func (m *Mock) Publish(ctx context.Context, eventType string, changes map[string
 	}
 	round := m.rounds[eventType]
 	m.mu.Unlock()
-	data, valid, problems, err := m.Example(eventType, round, changes)
+	// The id is taken only once the type is known to be one a contract
+	// names, so asking for made-up ones neither fills the map nor skips
+	// a number.
+	if !m.Set.Knows(eventType) {
+		return Published{}, ErrNoContract
+	}
+	id := "mock-" + strconv.FormatInt(m.count.Add(1), 10)
+	made, err := m.make(eventType, round, changes, id)
 	if err != nil {
 		return Published{}, err
 	}
-	// Counted only now: a type no contract names is never remembered,
-	// so asking for made-up ones cannot fill the map.
 	m.mu.Lock()
 	m.rounds[eventType]++
 	m.mu.Unlock()
-	now := time.Now
-	if m.Now != nil {
-		now = m.Now
-	}
-	source := m.Source
-	if source == "" {
-		source = DefaultSource
-	}
-	event := server.Event{
-		ID: "mock-" + strconv.FormatInt(m.count.Add(1), 10), Type: eventType, Source: source,
-		Time: now().UTC().Format(time.RFC3339), Data: data, Valid: valid, Errors: problems,
-	}
-	body, err := json.Marshal(map[string]any{
-		"specversion": "1.0", "id": event.ID, "type": event.Type, "source": event.Source, "time": event.Time, "data": event.Data,
-	})
-	if err != nil {
-		return Published{}, err
-	}
+	body := made.body
+	event := server.Event{ID: id, Type: eventType, Source: made.source, Time: made.time, Data: made.data, Valid: made.valid, Errors: made.problems}
 	if status, err := m.post(ctx, *base+"/v1/ingest", body); err != nil || status >= 300 {
 		return Published{}, fmt.Errorf("evic did not take the event (status %d): %w", status, errors.Join(err, errRefused))
 	}

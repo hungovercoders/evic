@@ -59,7 +59,7 @@ curl 'http://127.0.0.1:4010/v1/events?type=PaymentSettled&where=data.paymentId:p
 | `events[].time` | RFC 3339, UTC: the event's own time, or when evic received it if it carries none |
 | `events[].data` | The payload: a CloudEvent's `data`, an EventBridge event's `detail`; `null` when there is none |
 | `events[].valid` | `true` or `false` against the event's contract; `null` when no contract covers its type (see [validation.md](validation.md)) |
-| `events[].errors` | Why `valid` is `false`, as `{path, message}`; always an array |
+| `events[].errors` | Why `valid` is `false`, as `{path, message}`; always an array. `path` is a `where` path into the event (`data.amount`); for a message that [describes the whole CloudEvent](validation.md#a-message-that-describes-the-whole-cloudevent) it may also be an attribute's name, or empty for the event as a whole |
 
 With apic's selectors that reads `body.$.count`, `body.$.events[0].data.paymentId`
 and `body.$.events[-1].valid`.
@@ -383,7 +383,7 @@ own contract.
 ```
 
 `valid` is `false`, with `errors`, when the payload was built from a
-schema it could not satisfy (a `pattern`, say): give that message an
+schema it could not satisfy (`uniqueItems`, say): give that message an
 example.
 
 `POST /v1/mock` publishes one event now and answers with it:

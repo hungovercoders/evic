@@ -43,7 +43,8 @@ a service that handles the events can be run before the one that publishes
 them exists.
 
 A payload built from a schema follows its types, required properties, enums,
-defaults, formats and bounds, but not a pattern. mock checks each against
+defaults, formats, bounds and a pattern that can be written out. A message
+that describes a whole CloudEvent is published as one. mock checks each against
 its own contract when it starts and says which do not hold: give those
 messages an example.
 
