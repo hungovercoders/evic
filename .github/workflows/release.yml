@@ -221,6 +221,54 @@ jobs:
     with:
       version: ${{ github.ref_name }}
 
+  # Once the release is out, the site names it: record it as published
+  # (website/released-version), regenerate the changelog page and the
+  # version pins (scripts/changelogdocs -publish) and commit the result to
+  # main. The release pull request left them alone, so the site never names
+  # a version whose archives do not exist yet. Pushed with GITHUB_TOKEN, the
+  # commit starts no workflow; the site deploys from it as from any push to
+  # main. A re-run of a release already recorded changes nothing. A
+  # prerelease is for those who ask for it by name, and its heading is
+  # renamed for the release after it: the site stays on the last stable one.
+  docs:
+    needs: goreleaser
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the docs commit to main
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Name the release in the docs
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # main may move while this runs: regenerate on the newest main and
+          # try again if the push loses the race.
+          for attempt in 1 2 3; do
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            go run ./scripts/changelogdocs -publish "$TAG"
+            if git diff --quiet; then
+              echo "the docs name $TAG already"
+              exit 0
+            fi
+            git add -A
+            git commit -q -m "docs: name $TAG, which is released" -m "Recorded by release.yml's docs job after the release published: website/released-version, the site's changelog page and the docs' version pins (scripts/changelogdocs -publish)."
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            sleep $((attempt * 5))
+          done
+          echo "::error::could not push the docs for $TAG to main; run go run ./scripts/changelogdocs -publish $TAG on main and commit the result"
+          exit 1
+
   # The MCP registry (registry.modelcontextprotocol.io) lists the server the
   # image provides as io.github.hungovercoders/evic, so an MCP client that
   # installs servers from a catalogue finds evic there. server.json at the

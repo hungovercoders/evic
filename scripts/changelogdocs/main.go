@@ -1,9 +1,13 @@
 // Command changelogdocs writes the site's changelog page from
 // CHANGELOG.md, so the site and the repository say the same thing and a
 // release's notes are written once, and moves the version the docs pin
-// in their examples to the changelog's newest release. Run it with
-// `task docs:changelog`; TestChangelogPageIsCurrent and
-// TestPinsNameTheNewestRelease fail when either is stale.
+// in their examples. Both follow the published release, the one
+// website/released-version names, so the site never names a version
+// before it can be installed: release.yml's docs job runs
+// `changelogdocs -publish <tag>` once a release is out and commits the
+// result. Run it by hand with `task docs:changelog`;
+// TestChangelogPageIsCurrent and TestPinsNameThePublishedRelease fail
+// when either is stale.
 package main
 
 import (
@@ -12,6 +16,7 @@ import (
 	"fmt"
 	"log"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/hungovercoders/evic/scripts/internal/gen"
@@ -22,6 +27,10 @@ const (
 	Source = "CHANGELOG.md"
 	// Page is the site's copy of it.
 	Page = "website/src/content/docs/changelog.md"
+	// Released names the newest published release, the one the page and
+	// the pins follow. A release pull request dates its section and
+	// leaves this alone; -publish moves it.
+	Released = "website/released-version"
 )
 
 const front = `---
@@ -36,57 +45,124 @@ file and run task docs:changelog. -->
 
 func main() {
 	check := flag.Bool("check", false, "fail if the page is stale instead of writing it")
+	publish := flag.String("publish", "", "record this tag as published, then write the page and the pins for it")
 	flag.Parse()
-	page, err := Markdown()
+	changelog, err := gen.Read(Source)
 	if err != nil {
 		log.Fatal(err)
 	}
-	files, err := Pinned()
+	recorded, err := gen.Read(Released)
 	if err != nil {
 		log.Fatal(err)
 	}
-	files[Page] = page
+	published := strings.TrimSpace(recorded)
+	if *publish != "" {
+		if published, err = Publish(changelog, published, *publish); err != nil {
+			log.Fatal(err)
+		}
+	}
+	files, err := Files(changelog, published)
+	if err != nil {
+		log.Fatal(err)
+	}
 	if err := gen.Sync(files, *check, "task docs:changelog"); err != nil {
 		log.Fatal(err)
 	}
 }
 
-// Markdown renders the page: the changelog without its heading, which
-// the site draws from the page's title, and without its Unreleased
-// section.
-func Markdown() (string, error) {
-	raw, err := gen.Read(Source)
-	if err != nil {
-		return "", err
+// Publish answers the version to record for tag: tag's own, without
+// its v. The tag needs a dated section and is not a prerelease, whose
+// heading is renamed for the release after it; and one older than the release
+// already recorded is refused, since the docs would then name an older
+// release than the newest one out.
+func Publish(changelog, published, tag string) (string, error) {
+	v := strings.TrimPrefix(tag, "v")
+	if strings.Contains(v, "-") {
+		return "", fmt.Errorf("%s is a prerelease: the site names stable releases only", v)
 	}
-	return render(raw)
+	if !dated(changelog)[v] {
+		return "", fmt.Errorf("%s has no dated section for %s", Source, v)
+	}
+	if compare(v, published) < 0 {
+		return "", fmt.Errorf("%s records %s already; %s is older", Released, published, v)
+	}
+	return v, nil
 }
 
-func render(raw string) (string, error) {
+// Files is every generated file for the published release: the record,
+// the page and each file with a pin in it.
+func Files(changelog, published string) (map[string]string, error) {
+	if !dated(changelog)[published] {
+		return nil, fmt.Errorf("%s names %q, which has no dated section in %s", Released, published, Source)
+	}
+	page, err := render(changelog, published)
+	if err != nil {
+		return nil, err
+	}
+	files, err := Pinned(Stable(changelog, published))
+	if err != nil {
+		return nil, err
+	}
+	files[Page], files[Released] = page, published+"\n"
+	return files, nil
+}
+
+// section is a second-level heading of the changelog: Unreleased, or a
+// version with its date.
+var section = regexp.MustCompile(`(?m)^## \[?(Unreleased|` + version + `)\]?(?: - [0-9]{4}-[0-9]{2}-[0-9]{2})?[ \t]*$`)
+
+// render is the page: the changelog without its heading, which the
+// site draws from the page's title, and without Unreleased or any
+// release above published. The page lists what a reader can install,
+// so neither a line under Unreleased nor a release pull request's newly
+// dated section changes it; publishing does.
+func render(raw, published string) (string, error) {
 	raw = strings.ReplaceAll(raw, "\r\n", "\n")
 	heading, body, ok := strings.Cut(raw, "\n")
 	if !ok || !strings.HasPrefix(heading, "# ") {
 		return "", errors.New(Source + " does not start with its heading")
 	}
-	return front + releasedOnly(strings.TrimLeft(body, "\n")), nil
+	body = strings.TrimLeft(body, "\n")
+	var page strings.Builder
+	at := 0
+	heads := section.FindAllStringSubmatchIndex(body, -1)
+	for i, h := range heads {
+		page.WriteString(body[at:h[0]])
+		at = len(body)
+		if i+1 < len(heads) {
+			at = heads[i+1][0]
+		}
+		if name := body[h[2]:h[3]]; name != "Unreleased" && compare(name, published) <= 0 {
+			page.WriteString(body[h[0]:at])
+		}
+	}
+	page.WriteString(body[at:])
+	return front + strings.TrimRight(page.String(), "\n") + "\n", nil
 }
 
-var unreleased = regexp.MustCompile(`(?m)^## \[?Unreleased\]?[ \t]*\n`)
-
-// releasedOnly drops the Unreleased section, heading and all: the site
-// says what a reader can install, and what is merged but not released
-// is in the repository's CHANGELOG.md.
-func releasedOnly(body string) string {
-	at := unreleased.FindStringIndex(body)
-	if at == nil {
-		return body
+// compare orders two versions: negative when a is the older. A
+// prerelease is older than the release it leads to, and two
+// prereleases of one release compare as text.
+func compare(a, b string) int {
+	an, ap, _ := strings.Cut(a, "-")
+	bn, bp, _ := strings.Cut(b, "-")
+	as, bs := strings.Split(an, "."), strings.Split(bn, ".")
+	for i := 0; i < 3 && i < len(as) && i < len(bs); i++ {
+		x, _ := strconv.Atoi(as[i])
+		y, _ := strconv.Atoi(bs[i])
+		if x != y {
+			return x - y
+		}
 	}
-	rest := body[at[1]:]
-	next := regexp.MustCompile(`(?m)^## `).FindStringIndex(rest)
-	if next == nil {
-		return strings.TrimRight(body[:at[0]], "\n") + "\n"
+	switch {
+	case ap == bp:
+		return 0
+	case ap == "":
+		return 1
+	case bp == "":
+		return -1
 	}
-	return body[:at[0]] + rest[next[0]:]
+	return strings.Compare(ap, bp)
 }
 
 // A Pin is a place the docs name one release in an example: a line a
@@ -112,33 +188,41 @@ var Pins = []Pin{
 // version matches what {v} stands for: a release, or a prerelease of one.
 const version = `[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.]+)?`
 
-var released = regexp.MustCompile(`(?m)^## \[?([0-9]+\.[0-9]+\.[0-9]+)\]? - [0-9]{4}-[0-9]{2}-[0-9]{2}$`)
+var released = regexp.MustCompile(`(?m)^## \[?(` + version + `)\]? - [0-9]{4}-[0-9]{2}-[0-9]{2}[ \t]*$`)
 
-// Newest is the changelog's newest release: the first section with a
-// version and a date. A prerelease is passed over, since the installers'
-// "latest" passes over it too. It is empty before the first release.
-func Newest(changelog string) string {
-	if m := released.FindStringSubmatch(strings.ReplaceAll(changelog, "\r\n", "\n")); m != nil {
-		return m[1]
+// dated is every version the changelog has a dated section for.
+func dated(changelog string) map[string]bool {
+	out := map[string]bool{}
+	for _, m := range released.FindAllStringSubmatch(strings.ReplaceAll(changelog, "\r\n", "\n"), -1) {
+		out[m[1]] = true
+	}
+	return out
+}
+
+// Stable is the newest release at or below published that is not a
+// prerelease: what the pins name, since the installers' "latest" passes
+// over a prerelease too. It is empty when there is none.
+func Stable(changelog, published string) string {
+	for _, m := range released.FindAllStringSubmatch(strings.ReplaceAll(changelog, "\r\n", "\n"), -1) {
+		if !strings.Contains(m[1], "-") && compare(m[1], published) <= 0 {
+			return m[1]
+		}
 	}
 	return ""
 }
 
-// Pinned returns each file with a pin in it, naming the newest release.
-func Pinned() (map[string]string, error) {
-	raw, err := gen.Read(Source)
-	if err != nil {
-		return nil, err
-	}
+// Pinned returns each file with a pin in it, naming the release.
+func Pinned(newest string) (map[string]string, error) {
 	files := map[string]string{}
-	newest := Newest(raw)
 	for _, pin := range Pins {
 		text, ok := files[pin.File]
 		if !ok {
+			var err error
 			if text, err = gen.Read(pin.File); err != nil {
 				return nil, err
 			}
 		}
+		var err error
 		if files[pin.File], err = repin(text, pin, newest); err != nil {
 			return nil, err
 		}

@@ -1,8 +1,7 @@
 # Releasing
 
 The pipeline is apic's; apic's `docs/releasing.md` has the reason for
-each choice, though evic has no `docs` job: the release pull request
-moves the site's changelog page itself. The goreleaser job refuses a tag
+each choice. The goreleaser job refuses a tag
 whose commit is not on `main`, builds without the Go cache, and runs an
 exact goreleaser version that is moved by hand, in `release.yml` and in
 `ci.yml`'s snapshot job together.
@@ -20,11 +19,10 @@ Merging the release pull request is the release.
 
 1. In `CHANGELOG.md`, rename `## Unreleased` to `## 0.1.0 - 2027-01-15`
    (the version and the date) and add a fresh, empty `## Unreleased` above
-   it. Run `task docs:changelog`, so the site's page follows and the
-   examples that name a release (`V=0.1.0` in the install page, the
-   commands in the verifying page, `version:` in `setup-evic/README.md`)
-   name this one; a prerelease leaves them where they are. Open that as
-   a pull request and merge it.
+   it. Touch nothing else: the site's changelog page and the examples
+   that name a release follow `website/released-version`, which still
+   names the last one, so the site does not name a version before its
+   archives exist. Open that as a pull request and merge it.
 2. The push to `main` runs `release.yml`'s `tag` job. It reads the
    newest dated section (`scripts/notes.sh --latest`), and when no tag
    has that version it tags the commit that dated the section
@@ -39,6 +37,14 @@ Merging the release pull request is the release.
    `scripts/notes.sh --release`, which also refuses a tag whose section
    is not the changelog's newest, has no date, or is lower than a
    version already tagged. The `tag` job asks the same before it tags.
+4. Once the release is published, the `docs` job records it in
+   `website/released-version`, regenerates the site's changelog page and
+   the examples that name a release (`V=0.1.0` in the install page, the
+   commands in the verifying page, `version:` in `setup-evic/README.md`)
+   with `go run ./scripts/changelogdocs -publish <tag>`, and commits the
+   result to `main`. If its push fails, run that command on `main` and
+   commit what it changes. A prerelease skips this job, so the site
+   stays on the last stable release.
 
 A prerelease is cut the same way, with `## 0.1.0-rc.1 - 2027-01-10` as
 the heading; for the release after it, rename that heading to the stable
