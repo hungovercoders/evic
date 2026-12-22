@@ -1,6 +1,6 @@
 ---
 title: Cookbook
-description: "Recipes for common jobs with evic: waiting until it listens, asserting an event was or was not published, from a shell, pytest, JavaScript, apic and GitHub Actions."
+description: "Recipes for common jobs with evic: waiting until it listens, asserting an event was or was not published, from a shell, pytest, JavaScript, apic, GitHub Actions and a Cloudflare Worker."
 ---
 
 Short answers to "how do I…". Each one stands alone. To try any of them
@@ -251,6 +251,56 @@ against any of them. On SNS, Kafka, NATS and RabbitMQ a message that is
 not a CloudEvent takes its topic, subject or routing key as its `type`.
 [The commands](cli.md) has what each needs and what it leaves behind
 (nothing).
+
+## Catch what a Cloudflare Queue carries
+
+evic has no adapter for Cloudflare Queues, but a consumer Worker can hand
+each batch to `/v1/ingest`. This one wraps every message as a CloudEvent,
+taking the `type` from the message when it has one and the queue's name
+when it does not:
+
+```js
+export default {
+  async queue(batch, env) {
+    const events = batch.messages.map((message) => ({
+      specversion: "1.0",
+      id: message.id,
+      type: message.body.type ?? batch.queue,
+      source: batch.queue,
+      time: message.timestamp.toISOString(),
+      data: message.body,
+    }));
+    const answer = await fetch(`${env.EVIC_URL}/v1/ingest`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(events),
+    });
+    if (!answer.ok) throw new Error(`evic answered ${answer.status}`);
+  },
+};
+```
+
+Throwing has the queue deliver the batch again, so nothing is lost while
+evic is not there. In the Worker's Wrangler configuration, `EVIC_URL` is
+a variable and the queue is one it consumes:
+
+```json
+{
+  "vars": { "EVIC_URL": "http://127.0.0.1:4010" },
+  "queues": { "consumers": [{ "queue": "payments", "max_batch_timeout": 1 }] }
+}
+```
+
+Under `wrangler dev` the queue is simulated on your machine, so
+`evic serve` beside it hears everything the Worker's producers send,
+with no account and no network. A Worker that publishes without a queue
+can post to `/v1/ingest` the same way from wherever it publishes.
+
+A deployed Worker cannot reach a loopback address. To let one in, give
+evic a name with Cloudflare Tunnel and start evic with that name in
+`EVIC_ALLOWED_HOSTS`, as [Who may ask](http-api.md#who-may-ask) says.
+evic has no authentication and the name is public, so put Cloudflare
+Access in front of it and take the tunnel down afterwards.
 
 ## Ask about a nested field, or a value with spaces
 
