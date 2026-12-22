@@ -214,6 +214,40 @@ Or as a code scanning upload, which needs `security-events: write`:
     sarif_file: evic.sarif
 ```
 
+## In GitHub Actions, on an AWS role
+
+evic reads AWS's static keys and nothing else, and a role assumed
+through GitHub's OIDC provider arrives as exactly those: the
+`aws-actions/configure-aws-credentials` action exports
+`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` and
+`AWS_REGION` to the steps after it. So no long-lived key is stored in
+the repository, and evic needs nothing more:
+
+```yaml
+permissions:
+  id-token: write   # lets the job ask GitHub for an OIDC token
+  contents: read
+
+steps:
+  - uses: actions/checkout@v7
+  - uses: aws-actions/configure-aws-credentials@v6
+    with:
+      role-to-assume: arn:aws:iam::123456789012:role/evic-ci
+      aws-region: eu-west-2
+  - uses: hungovercoders/evic/setup-evic@v0
+  - run: |
+      evic serve --bus payments --quiet &
+      curl --retry 60 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:4010/v1/health
+      npm test
+      kill %1; wait
+```
+
+Give the role [the permissions evic needs](cli.md#listening-on-a-bus)
+and no more. evic reads the credentials once, as it starts, and the
+role's last an hour unless `role-duration-seconds` says otherwise: a
+job that outlives them leaves evic unable to hear events or to remove
+its rule and queue, so set it longer than the job.
+
 ## Deliver an event by hand
 
 With no bus, anything can post to `/v1/ingest`. A structured CloudEvent:
