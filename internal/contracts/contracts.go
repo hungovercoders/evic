@@ -43,8 +43,8 @@ type entry struct {
 	// was compiled, and the payloads of the examples it gives.
 	raw      map[string]any
 	examples []any
-	// cloudEvent marks an entry found by the type its payload fixes,
-	// whose payload describes the CloudEvent and not only its data.
+	// cloudEvent marks a message whose payload describes the whole
+	// CloudEvent and not only its data, whatever it is named.
 	// data is then the schema of the data property, for an event that
 	// came with no envelope to hold to the rest; nil when the payload
 	// says nothing of data.
@@ -241,7 +241,13 @@ func (s *Set) message(src *file, m found, lint *linter) error {
 	if contentType == "" {
 		contentType, _ = src.doc["defaultContentType"].(string)
 	}
-	e.fixes = cloudEventType(compiled, contentType)
+	if e.cloudEvent, e.fixes = cloudEvent(compiled, contentType); e.cloudEvent {
+		if data := dataSchema(compiled); data != nil {
+			if resolved, err := resolve(data); err == nil {
+				e.data = resolved
+			}
+		}
+	}
 	s.entries[name] = e
 	lint.examples(s, path, where, name)
 	return nil

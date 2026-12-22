@@ -164,36 +164,62 @@ func TestACloudEventIsHeldToItsMessage(t *testing.T) {
 	}
 }
 
-// What an event got before this reading it gets still: a message found
-// by its name has its payload held against the data, whatever the
-// payload describes.
-func TestAMessageFoundByNameIsReadAsBefore(t *testing.T) {
-	set := beers(t)
+// A payload that describes a CloudEvent is read as one whatever its
+// message is named: one named after its type gets the verdict the event
+// deserves, where its data alone could never satisfy the schema.
+func TestAMessageNamedAfterItsTypeIsReadAsACloudEvent(t *testing.T) {
 	const good = `{"name":"Citra","abv":5.2}`
-	if valid, _ := set.ValidateEvent("beer_created_v1", json.RawMessage(good), event("beer_created_v1", good, "")); valid == nil || *valid {
-		t.Error("data held against a CloudEvent's schema by the message's name passed, which it did not before")
-	}
-	if valid, _ := set.Validate("beer_created_v1", event(created, good, "")); valid == nil || !*valid {
-		t.Error("a CloudEvent as the data of the message's name failed, which it did not before")
-	}
-
-	// A message that is named after its type keeps the reading it had,
-	// though its payload describes a CloudEvent.
 	named := strings.ReplaceAll(beersYAML, "name: beer_created_v1", "name: "+created)
-	root := tree(t, true, map[string]string{"c/a.yaml": named, "tools/asyncapi/cloudevent.yaml": envelopeYAML})
-	root2 := filepath.Join(root, "specs", "contracts")
-	if err := os.MkdirAll(root2, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Rename(filepath.Join(root, "c", "a.yaml"), filepath.Join(root2, "a.yaml")); err != nil {
-		t.Fatal(err)
-	}
-	set, err := Load(root2)
+	root := tree(t, true, map[string]string{"specs/contracts/a.yaml": named, "tools/asyncapi/cloudevent.yaml": envelopeYAML})
+	set, err := Load(filepath.Join(root, "specs", "contracts"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if valid, _ := set.ValidateEvent(created, json.RawMessage(good), event(created, good, "")); valid == nil || *valid {
-		t.Error("a message named after its type was read as a CloudEvent")
+	if valid, problems := set.ValidateEvent(created, json.RawMessage(good), event(created, good, "")); valid == nil || !*valid {
+		t.Errorf("a good event of a message named after its type: %v", problems)
+	}
+	if valid, problems := set.ValidateEvent(created, json.RawMessage(`{"name":"Citra"}`), event(created, `{"name":"Citra"}`, "")); valid == nil || *valid || problems[0].Path != "data" {
+		t.Errorf("an event lacking abv: %v", problems)
+	}
+	if valid, problems := set.Validate(created, json.RawMessage(good)); valid == nil || !*valid {
+		t.Errorf("its data, come with no envelope: %v", problems)
+	}
+
+	// The message's own name is no type the schema allows.
+	set = beers(t)
+	if valid, _ := set.ValidateEvent("beer_created_v1", json.RawMessage(good), event("beer_created_v1", good, "")); valid == nil || *valid {
+		t.Error("an event typed with the message's name passed a schema that fixes another type")
+	}
+}
+
+// The content type alone does not make a payload a CloudEvent's: it is
+// as often given beside a schema of the data, which is read as it was.
+func TestACloudEventsContentTypeBesideADataSchema(t *testing.T) {
+	set, err := Parse("a.yaml", []byte(`asyncapi: 3.0.0
+info: {title: t, version: "1"}
+defaultContentType: application/cloudevents+json
+components:
+  messages:
+    BeerCreated:
+      payload:
+        type: object
+        required: [name]
+        properties:
+          name: {type: string}
+          type: {type: string}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	whole := json.RawMessage(`{"specversion":"1.0","id":"1","source":"/s","type":"BeerCreated","data":{"name":"Citra"}}`)
+	if valid, problems := set.ValidateEvent("BeerCreated", json.RawMessage(`{"name":"Citra"}`), whole); valid == nil || !*valid {
+		t.Errorf("data against a data schema: %v", problems)
+	}
+	if valid, problems := set.ValidateEvent("BeerCreated", json.RawMessage(`{}`), whole); valid == nil || *valid || problems[0].Path != "data" {
+		t.Errorf("data lacking name: %v", problems)
+	}
+	if _, ok := set.CloudEvent("BeerCreated", 0); ok {
+		t.Error("a data schema gave a CloudEvent")
 	}
 }
 
@@ -277,9 +303,6 @@ func TestACloudEventMessageBuildsAndDeclares(t *testing.T) {
 	raw, _ := json.Marshal(whole)
 	if valid, problems := set.ValidateEvent(created, data, raw); valid == nil || !*valid {
 		t.Errorf("the CloudEvent built for a message breaks it: %v", problems)
-	}
-	if _, ok := set.CloudEvent("beer_created_v1", 0); ok {
-		t.Error("a message read by its name gave a CloudEvent")
 	}
 	if answer, _ := set.Declares(created, []Step{{Key: "abv"}}); answer != Declared {
 		t.Errorf("data.abv: %v", answer)

@@ -60,22 +60,25 @@ beer_created_v1:
           data: { $ref: "#/components/schemas/Beer" }
 ```
 
-When no message is named after an event's type, evic looks for the
-message whose payload **fixes the CloudEvent `type`** to it: a `type`
-property with a `const`, or an `enum` of one value, at the top of the
-payload or in a member of its `allOf`, through any `$ref`. Only a payload
-that describes a CloudEvent is read this way: one whose message has the
-content type `application/cloudevents+json` (its own `contentType`, or
-the document's `defaultContentType`), or whose schema requires
-`specversion`. A data schema that happens to have a `type` property
-fixes nothing.
+A payload **describes a CloudEvent** when its schema requires
+`specversion`, or when its message has the content type
+`application/cloudevents+json` (its own `contentType`, or the document's
+`defaultContentType`) and the schema declares `specversion` or fixes
+`type`. The content type alone is not enough: it is as often written
+beside a schema of the data, which is read as data.
 
-An event found this way is held to the schema as the CloudEvent it came
-as: its `data` against the `data` property, and its other attributes
-against the rest. `path` reads as it does everywhere: `data.abv` for
-something in the data, the attribute's name (`traceparent`) for an
-attribute, and an empty string for the event as a whole, which is where
-a required attribute that is missing is reported.
+Such a message is found by its name, as any message is, and also by the
+CloudEvent `type` its payload **fixes**: a `type` property with a
+`const`, or an `enum` of one value, at the top of the payload or in a
+member of its `allOf`, through any `$ref`. So it may be named after
+what happened.
+
+Its events are held to the schema as the CloudEvents they came as:
+`data` against the `data` property, and the other attributes against
+the rest. `path` reads as it does everywhere: `data.abv` for something
+in the data, the attribute's name (`traceparent`) for an attribute, and
+an empty string for the event as a whole, which is where a required
+attribute that is missing is reported.
 
 | The event arrived as | Held to the schema |
 | --- | --- |
@@ -83,18 +86,19 @@ a required attribute that is missing is reported.
 | A binary-mode CloudEvent | Its `ce-` attributes, each a string as a header is, its content type as `datacontenttype`, and its body as `data` |
 | Anything else (a bare message, a plain EventBridge event) | Its payload, against the `data` property alone: there is no envelope to check |
 
-Three things follow from "only when no message is named after the type":
+Two things to know:
 
-- A message named after its type is read as it always was, its payload
-  against the event's `data`, even when that payload describes a
-  CloudEvent. Name such a message after what happened, as above, to have
-  it read as one.
-- A message is still found by its name. `beer_created_v1` as an event's
-  type gets the verdict it got before, but `evic mock`, `evic check` and
-  the start-up line list the message by the type it fixes.
+- A type that is some message's name is that message's, even when
+  another message fixes it. `evic mock`, `evic check` and the start-up
+  line list a message by the type it fixes, not by its name.
 - A type that two messages fix is left unchecked (`null`), since nothing
   says which is meant; [`evic check`](cli.md#evic-check) reports it as
   `ambiguous-type`.
+
+Before this reading (evic 0.1.2 and earlier), a message named after its
+type had its whole payload held against the event's `data`, so a
+payload that described a CloudEvent failed every event. Those events
+now get the verdict they deserve.
 
 ## Which documents are read
 

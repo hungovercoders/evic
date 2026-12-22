@@ -32,21 +32,25 @@ func members(node any, defs map[string]any, left int, out *[]map[string]any) {
 	}
 }
 
-// cloudEventType is the CloudEvent type a compiled payload fixes, when
-// the payload describes a CloudEvent: its message's content type is
-// application/cloudevents+json, or the schema requires specversion. ""
-// when it describes only data, or fixes no type.
-func cloudEventType(compiled map[string]any, contentType string) string {
+// cloudEvent says whether a compiled payload describes a CloudEvent
+// and not only its data, and the CloudEvent type it fixes, if any. It
+// describes one when the schema requires specversion, or when its
+// message's content type is application/cloudevents+json and the schema
+// declares specversion or fixes the type: the content type alone is not
+// enough, since it is as often given beside a schema of the data.
+func cloudEvent(compiled map[string]any, contentType string) (describes bool, fixed string) {
 	defs, _ := compiled["$defs"].(map[string]any)
 	var all []map[string]any
 	members(compiled, defs, hops, &all)
-	describes := strings.HasPrefix(strings.ToLower(strings.TrimSpace(contentType)), "application/cloudevents")
-	fixed := ""
+	requires, declares := false, false
 	for _, schema := range all {
 		for _, name := range list(schema["required"]) {
-			describes = describes || name == "specversion"
+			requires = requires || name == "specversion"
 		}
 		properties, _ := schema["properties"].(map[string]any)
+		if _, has := properties["specversion"]; has {
+			declares = true
+		}
 		var one []map[string]any
 		members(properties["type"], defs, hops, &one)
 		for _, t := range one {
@@ -59,10 +63,12 @@ func cloudEventType(compiled map[string]any, contentType string) string {
 			}
 		}
 	}
+	typed := strings.HasPrefix(strings.ToLower(strings.TrimSpace(contentType)), "application/cloudevents")
+	describes = requires || typed && (declares || fixed != "")
 	if !describes {
-		return ""
+		fixed = ""
 	}
-	return fixed
+	return describes, fixed
 }
 
 // dataSchema is what a payload that describes a CloudEvent says of its
@@ -90,7 +96,7 @@ func dataSchema(compiled map[string]any) map[string]any {
 }
 
 // byType lists each message that fixes a CloudEvent type under that
-// type as well, once every document is read. A type that is already a
+// type as well as its name, once every document is read. A type that is already a
 // message's name stays that message's, and one that two messages fix
 // is left to neither: an event must not get its verdict from whichever
 // was read first.
@@ -111,13 +117,8 @@ func (s *Set) byType(lint *linter) {
 			continue
 		}
 		named := s.entries[names[0]]
-		e := &entry{schema: named.schema, origin: named.origin, raw: named.raw, examples: named.examples, cloudEvent: true, listed: true}
-		if data := dataSchema(named.raw); data != nil {
-			if resolved, err := resolve(data); err == nil {
-				e.data = resolved
-			}
-		}
-		s.entries[eventType], named.listed = e, false
+		e := *named
+		s.entries[eventType], named.listed = &e, false
 	}
 }
 

@@ -5,6 +5,7 @@
 package contracts
 
 import (
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"os"
@@ -147,8 +148,7 @@ func (l *linter) examples(s *Set, path, pointer, name string) {
 	}
 	given := s.entries[name].examples
 	for i := range given {
-		data, _ := s.Example(name, i)
-		if valid, problems := s.Validate(name, data); valid != nil && !*valid {
+		if valid, problems := s.holds(name, i); valid != nil && !*valid {
 			l.add(Finding{File: path, Line: l.line(fmt.Sprintf("%s/examples/%d", pointer, i)), Severity: Error, Rule: RuleExample,
 				Message: fmt.Sprintf("example %d of %s breaks its own schema: %s", i+1, name, reason(problems))})
 		}
@@ -156,11 +156,22 @@ func (l *linter) examples(s *Set, path, pointer, name string) {
 	if len(given) > 0 {
 		return
 	}
-	data, _ := s.Example(name, 0)
-	if valid, problems := s.Validate(name, data); valid != nil && !*valid {
+	if valid, problems := s.holds(name, 0); valid != nil && !*valid {
 		l.add(Finding{File: path, Line: l.line(pointer), Severity: Warning, Rule: RuleBuilt,
 			Message: fmt.Sprintf("the payload evic mock builds for %s breaks its schema (%s): give the message an example", name, reason(problems))})
 	}
+}
+
+// holds checks the nth payload a message gives, or the one built for
+// it, against the message's schema: as a whole CloudEvent when that is
+// what the payload describes.
+func (s *Set) holds(name string, n int) (*bool, []Problem) {
+	data, _ := s.Example(name, n)
+	var whole json.RawMessage
+	if event, ok := s.CloudEvent(name, n); ok {
+		whole, _ = json.Marshal(event)
+	}
+	return s.ValidateEvent(name, data, whole)
 }
 
 func reason(problems []Problem) string {
