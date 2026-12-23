@@ -8,6 +8,19 @@ file and run task docs:changelog. -->
 
 What changed in each release of evic, newest first. A release's notes on GitHub are its section here, as written. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html): the HTTP API under `/v1`, the `where` syntax, `--json` output and exit codes are the public contract.
 
+## 0.2.0 - 2026-12-22
+
+### Added
+
+- A contract that describes whole CloudEvents is read as it stands. A message whose payload describes a CloudEvent (its schema requires `specversion`, or its content type is `application/cloudevents+json` and the schema declares `specversion` or fixes `type`) is found by the `type` it fixes with a `const`, or an `enum` of one, as well as by its name, so it can be named after what happened (`beer_created_v1`). Its events are held to the schema as CloudEvents: `data` against the `data` property, with paths still reading `data.…`, and the envelope's attributes against the rest. `evic mock` publishes such a message as the CloudEvent its contract has, and `evic check` holds conditions to its data.
+- A `$ref` to another file is followed, by a path relative to the file it is in, inside the git repository the contracts directory is in (or the directory itself when it is in none). It used to stop evic with E102.
+- `evic mock` builds a string that matches its `pattern`, where the pattern can be written out, so a field such as a `traceparent` no longer needs an example. `evic check` reports a CloudEvent `type` that two messages fix as `ambiguous-type`.
+- `evic serve --cloudflare-queue <queue>`, and the same on `tail` and `ui`, listens to a Cloudflare Queue over its HTTP pull API, with the account and an API token from `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. Pulling is consuming, so evic takes what it hears off the queue and says so when it starts: give it a queue of its own. It creates nothing, refuses a queue a Worker consumes or one not set up to be pulled, and reports a setting it cannot use as the new `E113`. `/v1/health` names the adapter `cloudflare`.
+
+### Changed
+
+- A message that is named after its event's type and whose payload describes a whole CloudEvent used to have that payload held against the event's `data`, which failed every event. It is now read as a CloudEvent, so such events can be `valid: true`. A payload that describes only data is read as before.
+
 ## 0.1.2 - 2026-12-21
 
 ### Security
