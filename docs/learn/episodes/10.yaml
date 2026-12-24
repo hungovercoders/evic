@@ -1,0 +1,131 @@
+# Lesson 10's episode. No demo: the contract is lesson 5's, written by
+# that lesson's block as setup, and the request with a slip in it and the
+# step are this page's own blocks. The evic the step starts on 4011 is on
+# camera, and the step stops it.
+lesson: 10
+summary: Run evic in a pipeline, with evic check failing the build first and a step that starts evic, waits, asks and stops it.
+thumbnail:
+  words: "Run it in\na pipeline"
+  clip: step
+
+shots:
+  - chapter: Check the contracts
+    card:
+      series: From zero to evic · lesson 10
+      title: "Run it in\na pipeline"
+      text: "$ `evic check --contracts ./asyncapi --strict`"
+    say:
+      - This is lesson ten of From zero to evic. A pipeline has nobody watching it and no second terminal. This lesson runs evic there.
+
+  - chapter: Check the contracts
+    clip: contracts
+    setup:
+      - lesson: "05"
+        blocks: [2]
+    tape: |
+      Type "evic check --contracts ./asyncapi" Enter Sleep 4s
+    say:
+      - evic check listens to nothing and sends nothing. It reads the contracts and says what is wrong with them, which is the cheapest thing a pipeline can do first.
+      - No problems, and it exits zero, so the pipeline goes on.
+
+  - chapter: Check what the tests ask
+    clip: slip
+    setup:
+      - blocks: [2]
+    tape: |
+      Type "cat shop-tests/orders.http" Enter Sleep 4s
+      Type "evic check --contracts ./asyncapi -C shop-tests" Enter Sleep 5s
+    say:
+      - A test asks evic a question, and a question can be wrong in a way no test run shows. This one has a slip in the type's name.
+      - A test that waits for that event times out with nothing to say why, and one that asks for none passes for ever.
+      - Dash capital C has check read the project's files against the contracts. It names the file, the line and the rule, and suggests the type you meant.
+
+  - chapter: Fail the build
+    clip: strict
+    tape: |
+      Type `evic check --contracts ./asyncapi -C shop-tests --strict --format github || echo "exit $?"` Enter Sleep 6s
+    say:
+      - That was a warning, so it still exited zero. In a pipeline a slip should stop the build. Dash dash strict exits one on a warning.
+      - Dash dash format github prints each finding as GitHub Actions reads it, to show on the pull request at its line.
+
+  - chapter: Fail the build
+    clip: fixed
+    tape: |
+      Type "sed -i.bak 's/OrderPlcaed/OrderPlaced/' shop-tests/orders.http" Enter Sleep 1s
+      Type "evic check --contracts ./asyncapi -C shop-tests --strict --format github" Enter Sleep 4s
+    say:
+      - Fix the slip, and the same command passes.
+
+  - chapter: Start, wait, ask, stop
+    clip: step
+    setup:
+      - blocks: [6]
+    tape: |
+      Type "cat step.sh" Enter Sleep 6s
+      Type "sh -e step.sh" Enter Sleep 6s
+    say:
+      - Now the step that runs the tests. It starts evic behind it and keeps its process id. Dash dash quiet stops evic logging every event into the job's output.
+      - curl retries the health route until evic answers. An event published before then may not be caught.
+      - Then the tests. Here an event delivered by hand and a question stand in for them.
+      - Run it as a pipeline runs a step, with dash e. evic starts, answers, hears the event, and the question finds it, valid.
+
+  - chapter: Start, wait, ask, stop
+    card:
+      heading: Stop it, do not only end
+      text: |-
+        `kill $pid; wait $pid`
+
+        SIGTERM, then wait for evic to finish.
+
+        On a real bus that is when it removes
+        the rule and the queue it made.
+      foot: A step that only ends leaves them behind
+    say:
+      - The last line matters most. kill sends SIGTERM, and wait lets evic finish. On a real bus that is when it removes the rule and the queue it made, so a step that only ends leaves them behind.
+
+  - chapter: In a workflow
+    card:
+      heading: In GitHub Actions
+      text: |-
+        - uses: `hungovercoders/evic/setup-evic@v0`
+        - run: `evic check --contracts ./asyncapi -C . --strict --format github`
+        - run: |
+            evic serve --contracts ./asyncapi --quiet &
+            pid=$!
+            curl --retry 20 … http://127.0.0.1:4010/v1/health
+            npm test
+            kill $pid; wait $pid
+      foot: "`setup-evic` installs a release, checked against its published checksums"
+    say:
+      - In GitHub Actions the same commands sit in a workflow. The setup action installs a release, checked against its published checksums.
+      - Then check, from the root of the repository, so the files it names are the ones the pull request shows. Then the step.
+
+  - chapter: Checkpoint and exercise
+    clip: checkpoint
+    tape: |
+      Type `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:4011/v1/health || true` Enter Sleep 4s
+    say:
+      - The checkpoint. Ask the port evic was on. No answer. The step stopped the evic it started, and the next job finds the port free.
+
+  - chapter: Checkpoint and exercise
+    card:
+      heading: Exercise
+      text: |-
+        A test that fails ends the step before `kill`, and evic is left running.
+
+        Change `step.sh` so that evic is stopped however the step ends.
+      foot: Solution on the lesson page · `evic.sh/learn/10-ci/`
+    say:
+      - Your exercise. A test that fails ends the step there, before kill, and evic is left running. Change the step so that evic is stopped however it ends, and prove it with a test that fails.
+
+  - chapter: Checkpoint and exercise
+    card:
+      series: From zero to evic
+      title: "That is\nthe course"
+      text: |-
+        Recipes: `evic.sh/cookbook/`
+        For agents and scripts: `evic.sh/agents/`
+        evic on one page: `evic.sh/cheatsheet/`
+    say:
+      - That is the course. You can catch events, ask which were published and which were not, check them against their contracts, mock a publisher, hand all of it to an agent, and run it where nobody is watching.
+      - The cookbook has recipes, and the cheat sheet is evic on one page. Thank you for watching.

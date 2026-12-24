@@ -157,11 +157,9 @@ be repeated. Every other server already in that file is kept.
 
 </details>
 
-## Where next
+## Going further
 
-That is the course. From here:
-
-- [The cookbook](../cookbook.md), for recipes
 - [For agents and scripts](../agents.md), the contract in full: exit
   codes, `--json` shapes, MCP over HTTP and the schemas
-- [The cheat sheet](../cheatsheet.md), evic on one page
+- [Lesson 10](10-ci.md) runs evic in a pipeline, where nobody is
+  watching it

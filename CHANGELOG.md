@@ -4,6 +4,10 @@ What changed in each release of evic, newest first. A release's notes on GitHub 
 
 ## Unreleased
 
+### Added
+
+- The course has a tenth lesson, [Run it in a pipeline](https://evic.sh/learn/10-ci/): `evic check` failing the build before anything runs, and a step that starts evic, waits for it, asks and stops it, as a script and as a GitHub Actions workflow.
+
 ## 0.2.0 - 2026-12-22
 
 ### Added
