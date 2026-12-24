@@ -21,7 +21,7 @@
 		"unist-util-visit": "^5.2.0"
 	},
 	"devDependencies": {
-		"wrangler": "^4.170.0"
+		"wrangler": "^4.176.1"
 	},
 	"overrides": {
 		"css-what": "^8.1.0",
