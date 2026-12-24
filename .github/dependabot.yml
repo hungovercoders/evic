@@ -11,12 +11,14 @@ updates:
       prefix: "chore"
 
   # The workflows pin actions by commit, so this is what keeps them current.
-  # setup-evic and the quality suite's local actions pin theirs too.
+  # setup-evic pins its own too. The quality suite's local actions under
+  # .github/actions/ss-* are left out: slopstopper's installer refreshes
+  # them wholesale, so a bump made here is undone by the next refresh, and
+  # their pins move in slopstopper (docs/ci.md).
   - package-ecosystem: github-actions
     directories:
       - /
       - /setup-evic
-      - /.github/actions/*
     schedule:
       interval: weekly
     commit-message:
