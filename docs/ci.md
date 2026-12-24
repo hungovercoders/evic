@@ -58,8 +58,10 @@ integration job.
   release, so the integration test still follows apic, one reviewed
   pull request at a time.
 - CodeQL runs weekly and per pull request. Dependabot watches `gomod`,
-  `github-actions` (the workflows, `setup-evic` and the local actions),
-  `docker` and the site's `npm` weekly. What it cannot move is pinned by
+  `github-actions` (the workflows and `setup-evic`), `docker` and the
+  site's `npm` weekly. It leaves the suite's local actions under
+  `.github/actions/ss-*/` alone: the installer would undo a bump there,
+  so their pins move in slopstopper. What it cannot move is pinned by
   hand: goreleaser's version in `release.yml`, `govulncheck` in `ci.yml`,
   vale and its checksum in `docs.yml` and Claude Code in `agent-eval.yml`.
 - `release.yml` tags a release when a dated section of `CHANGELOG.md`
