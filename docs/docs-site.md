@@ -18,8 +18,9 @@ that depend on it, and how it is built and published.
   section heading. The landing page's hero is a terminal written as
   HTML under the hero's image in `index.mdx`. `src/assets/logo.svg` is
   the mark in the header and the README, with `public/favicon.svg` a
-  copy of it; `scripts/shot/svg.go` holds the same window colours for
-  the recordings.
+  copy of it and `public/apple-touch-icon.png` it at 180px with square
+  corners, for Safari's home-screen bookmarks; `scripts/shot/svg.go`
+  holds the same window colours for the recordings.
 - `public/assets/evic-demo.svg` is the animated terminal recording on
   the landing page and the README, with `evic-demo-poster.svg` its last
   frame. `task shots` (`scripts/shot`) writes both from a real `evic
