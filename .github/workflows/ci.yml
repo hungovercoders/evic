@@ -104,7 +104,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - uses: hungovercoders/apic/setup-apic@df8a34c831e87bb01268ccad758c20b1214606ea # v0.4.0
+      - uses: hungovercoders/apic/setup-apic@6637a8112596467bb9f984e3ae23a6cd300553bb # v0.6.0
       - run: go run ./scripts/learncheck
 
   # The course's VHS tapes parse, the lesson tapes and the ones embedded in
@@ -143,7 +143,7 @@ jobs:
         with:
           go-version-file: go.mod
       # apic's own action: a released binary, checked against its checksums.
-      - uses: hungovercoders/apic/setup-apic@df8a34c831e87bb01268ccad758c20b1214606ea # v0.4.0
+      - uses: hungovercoders/apic/setup-apic@6637a8112596467bb9f984e3ae23a6cd300553bb # v0.6.0
       - run: go run ./scripts/integration
         env:
           EVIC_EMULATOR: compose
