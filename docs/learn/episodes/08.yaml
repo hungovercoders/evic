@@ -83,5 +83,5 @@ shots:
         Every command in this episode: `evic.sh/learn/08-mock/`
         The whole course: `evic.sh/learn/`
     say:
-      - "Next, the last lesson: handing evic to an AI agent. The tools, the briefing, and errors it can act on."
+      - "Next, lesson nine: handing evic to an AI agent. The tools, the briefing, and errors it can act on."
       - Every command from this episode is on the lesson page. See you there.
