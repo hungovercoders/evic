@@ -1,8 +1,8 @@
 ---
 title: "From zero to evic"
-description: "From zero to evic, a course in nine short lessons that takes you from nothing installed to tests that say which events a service published, and which it did not."
+description: "From zero to evic, a course in ten short lessons that takes you from nothing installed to tests that say which events a service published, and which it did not."
 ---
-A course in nine short lessons. You start with nothing installed and
+A course in ten short lessons. You start with nothing installed and
 finish able to catch the events a service publishes, ask precise
 questions about them, prove that something did not happen, check
 payloads against their contracts, and do all of it from a test, a
@@ -46,6 +46,7 @@ ask it.
 | 7 | [Assert on events from apic](07-apic.md) | `evic init --apic`, the phrases, a feature that passes |
 | 8 | [Mock a publisher](08-mock.md) | `evic mock`, payloads built from a contract, the event a test needs |
 | 9 | [Work with agents](09-agents.md) | `evic mcp`, `evic init --agents` and the Agent Skills, errors a script can read |
+| 10 | [Run it in a pipeline](10-ci.md) | `evic check`, a step that starts evic, waits for it and stops it, `setup-evic` |
 
 Start with [lesson 1](01-what-is-evic.md).
 

@@ -48,6 +48,8 @@ var setup = map[string][]record.Step{
 	// the feature the tape runs; the lesson runs it as it writes it, the
 	// tape shows it first
 	"07": {{Lesson: "07", Blocks: []int{4}, Replace: [2]string{"apic test -C shop | tail -3\n", ""}}},
+	// lesson 5's contract, the request with a slip in it and the step
+	"10": {{Lesson: "05", Blocks: []int{2}}, {Lesson: "10", Blocks: []int{2, 6}}},
 }
 
 // needs is what a tape runs besides evic, curl and jq: a missing tool

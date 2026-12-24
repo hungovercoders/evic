@@ -26,6 +26,7 @@ export const sidebar = [
 			{ label: '7. From apic', slug: 'learn/07-apic' },
 			{ label: '8. Mock a publisher', slug: 'learn/08-mock' },
 			{ label: '9. Work with agents', slug: 'learn/09-agents' },
+			{ label: '10. In a pipeline', slug: 'learn/10-ci' },
 		],
 	},
 	{
