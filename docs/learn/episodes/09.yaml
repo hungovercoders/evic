@@ -15,7 +15,7 @@ shots:
       title: "Work with\nagents"
       text: "$ `evic mcp`"
     say:
-      - This is the last lesson of From zero to evic. Everything so far, you asked with curl. An AI agent can ask the same evic the same questions, once it has the tools and knows when to reach for them.
+      - This is lesson nine of From zero to evic. Everything so far, you asked with curl. An AI agent can ask the same evic the same questions, once it has the tools and knows when to reach for them.
 
   - chapter: Give an agent the tools
     card:
@@ -113,12 +113,11 @@ shots:
 
   - chapter: Checkpoint and exercise
     card:
-      series: From zero to evic
-      title: "That is\nthe course"
+      series: Next · lesson 10
+      title: "Run it in\na pipeline"
       text: |-
-        Recipes: `evic.sh/cookbook/`
-        For agents and scripts: `evic.sh/agents/`
-        evic on one page: `evic.sh/cheatsheet/`
+        Every command in this episode: `evic.sh/learn/09-agents/`
+        The whole course: `evic.sh/learn/`
     say:
-      - That is the course. You can catch events, ask which were published and which were not, check them against their contracts, mock a publisher, and hand all of it to an agent.
-      - The cookbook has recipes, and the cheat sheet is evic on one page. Thank you for watching.
+      - "Next, lesson ten: running evic in a pipeline, where nobody is watching it."
+      - Every command from this episode is on the lesson page. See you there.
