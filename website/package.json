@@ -16,7 +16,7 @@
 		"@astrojs/markdown-remark": "^7.4.0",
 		"@astrojs/starlight": "^0.43.3",
 		"@fontsource/ibm-plex-mono": "^5.3.2",
-		"astro": "^7.5.2",
+		"astro": "^7.5.3",
 		"starlight-links-validator": "^0.27.2",
 		"unist-util-visit": "^5.2.0"
 	},
